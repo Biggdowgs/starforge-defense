@@ -4471,4 +4471,5 @@ body.home-active #home-screen .pof-rail-right { right: 6px; }
 #home-screen .pof-home .pof-arrow-prev { left: 58px; }
 #home-screen .pof-home .pof-arrow-next { right: 58px; }
 .rail-btn .rail-lbl { font-size: 0.52rem; letter-spacing: 0; }
-#home-screen .pof-home .motion-pill { top: 46px; right: auto; left: 50%; transform: translateX(-50%); }
+/* v0.5.18: tuck iOS Motion button neatly into bottom-right corner of Home showcase, clear of Champion faces */
+#home-screen .pof-home .motion-pill { top: auto; bottom: 10px; left: auto; right: 10px; transform: none; opacity: 0.88; font-size: 0.66rem; padding: 3px 8px; }

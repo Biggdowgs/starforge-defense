@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.17";
-import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.17";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.5.17";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.18";
+import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.18";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.5.18";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.5.17";
+} from "./engine.js?v=0.5.18";
 
 const imageCache = new Map();
 

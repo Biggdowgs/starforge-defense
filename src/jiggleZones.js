@@ -68,126 +68,126 @@ export const SPRITE_JIGGLE_ZONES = {
   "aurelia-verdant_s1": makeZone("aurelia-verdant", [0.370, 0.415, 0.068], [0.530, 0.415, 0.068], [0.53, 0.19]),
   "aurelia-verdant_s3": makeZone("aurelia-verdant", [0.340, 0.405, 0.075], [0.520, 0.410, 0.078], [0.54, 0.19]),
   "aurelia-verdant_s5": makeZone("aurelia-verdant", [0.340, 0.410, 0.075], [0.505, 0.415, 0.075], [0.54, 0.19]),
-  "aurelia-verdant_s7": makeZone("aurelia-verdant", [0.340, 0.410, 0.075], [0.515, 0.410, 0.078], [0.54, 0.19]),
-  "aurelia-verdant_sT": makeZone("aurelia-verdant", [0.380, 0.425, 0.075], [0.560, 0.425, 0.078], [0.55, 0.20], { weight: 1.24 }),
+  "aurelia-verdant_s7": makeZone("aurelia-verdant",  [0.495, 0.435, 0.075], [0.725, 0.440, 0.072], [0.53, 0.19], { hair: [{ x: 0.24, y: 0.28, r: 0.13, weight: 1.05 }, { x: 0.78, y: 0.24, r: 0.13, weight: 1.00 }] }),
+  "aurelia-verdant_sT": makeZone("aurelia-verdant",  [0.390, 0.445, 0.078], [0.585, 0.445, 0.078], [0.50, 0.21], { weight: 1.24, hair: [{ x: 0.24, y: 0.28, r: 0.13, weight: 1.05 }, { x: 0.76, y: 0.28, r: 0.13, weight: 1.05 }] }),
 
   // ---- BRINELLE FROST ----
   "brinelle-frost_s1":  makeZone("brinelle-frost",  [0.340, 0.405, 0.072], [0.510, 0.405, 0.072], [0.48, 0.19]),
   "brinelle-frost_s3":  makeZone("brinelle-frost",  [0.350, 0.400, 0.075], [0.530, 0.400, 0.075], [0.49, 0.19]),
   "brinelle-frost_s5":  makeZone("brinelle-frost",  [0.360, 0.400, 0.078], [0.545, 0.395, 0.078], [0.58, 0.19]),
-  "brinelle-frost_s7":  makeZone("brinelle-frost",  [0.350, 0.405, 0.075], [0.530, 0.405, 0.075], [0.50, 0.19]),
+  "brinelle-frost_s7":  makeZone("brinelle-frost",   [0.535, 0.405, 0.072], [0.715, 0.405, 0.074], [0.51, 0.22], { hair: [{ x: 0.26, y: 0.26, r: 0.13, weight: 1.00 }, { x: 0.78, y: 0.26, r: 0.14, weight: 1.05 }] }),
 
   // ---- CASSIA COMBO ----
   "cassia-combo_s1":    makeZone("cassia-combo",    [0.550, 0.420, 0.070], [0.730, 0.415, 0.070], [0.55, 0.21]),
   "cassia-combo_s3":    makeZone("cassia-combo",    [0.560, 0.440, 0.072], [0.745, 0.435, 0.074], [0.58, 0.21]),
   "cassia-combo_s5":    makeZone("cassia-combo",    [0.380, 0.445, 0.075], [0.570, 0.445, 0.075], [0.60, 0.22]),
-  "cassia-combo_s7":    makeZone("cassia-combo",    [0.280, 0.440, 0.075], [0.455, 0.445, 0.078], [0.42, 0.21]),
+  "cassia-combo_s7":    makeZone("cassia-combo",     [0.465, 0.445, 0.072], [0.655, 0.450, 0.072], [0.49, 0.23], { hair: [{ x: 0.28, y: 0.22, r: 0.12, weight: 0.90 }, { x: 0.68, y: 0.22, r: 0.12, weight: 0.90 }] }),
 
   // ---- COIN SPRITE ----
   "coin-sprite_s1":     makeZone("coin-sprite",     [0.520, 0.430, 0.072], [0.700, 0.430, 0.072], [0.56, 0.20]),
   "coin-sprite_s3":     makeZone("coin-sprite",     [0.420, 0.410, 0.075], [0.600, 0.415, 0.075], [0.57, 0.20]),
   "coin-sprite_s5":     makeZone("coin-sprite",     [0.400, 0.415, 0.078], [0.580, 0.420, 0.078], [0.55, 0.19]),
-  "coin-sprite_s7":     makeZone("coin-sprite",     [0.560, 0.425, 0.078], [0.745, 0.425, 0.078], [0.45, 0.19]),
+  "coin-sprite_s7":     makeZone("coin-sprite",      [0.555, 0.445, 0.074], [0.745, 0.455, 0.076], [0.57, 0.20], { hair: [{ x: 0.30, y: 0.24, r: 0.14, weight: 1.05 }, { x: 0.80, y: 0.24, r: 0.14, weight: 1.05 }] }),
 
   // ---- EMBER SCOUT ----
   "ember-scout_s1":     makeZone("ember-scout",     [0.410, 0.460, 0.072], [0.580, 0.460, 0.072], [0.50, 0.20]),
   "ember-scout_s3":     makeZone("ember-scout",     [0.515, 0.460, 0.074], [0.700, 0.455, 0.074], [0.48, 0.20]),
   "ember-scout_s5":     makeZone("ember-scout",     [0.430, 0.455, 0.075], [0.620, 0.455, 0.075], [0.50, 0.20]),
-  "ember-scout_s7":     makeZone("ember-scout",     [0.480, 0.460, 0.078], [0.690, 0.460, 0.078], [0.48, 0.21]),
+  "ember-scout_s7":     makeZone("ember-scout",      [0.360, 0.450, 0.072], [0.555, 0.450, 0.072], [0.47, 0.23], { hair: [{ x: 0.26, y: 0.18, r: 0.13, weight: 0.90 }, { x: 0.66, y: 0.18, r: 0.13, weight: 0.90 }] }),
 
   // ---- FROSTLING ----
   "frostling_s1":       makeZone("frostling",       [0.475, 0.440, 0.066], [0.625, 0.440, 0.066], [0.53, 0.20]),
   "frostling_s3":       makeZone("frostling",       [0.330, 0.415, 0.075], [0.520, 0.415, 0.075], [0.50, 0.19]),
   "frostling_s5":       makeZone("frostling",       [0.460, 0.425, 0.074], [0.650, 0.425, 0.074], [0.53, 0.19]),
-  "frostling_s7":       makeZone("frostling",       [0.580, 0.425, 0.078], [0.770, 0.420, 0.078], [0.52, 0.18]),
+  "frostling_s7":       makeZone("frostling",        [0.415, 0.480, 0.075], [0.630, 0.485, 0.075], [0.53, 0.23], { hair: [{ x: 0.30, y: 0.20, r: 0.13, weight: 0.95 }, { x: 0.75, y: 0.20, r: 0.13, weight: 0.95 }] }),
 
   // ---- IRON STRIKER ----
   "iron-striker_s1":    makeZone("iron-striker",    [0.350, 0.380, 0.072], [0.520, 0.385, 0.072], [0.48, 0.18]),
   "iron-striker_s3":    makeZone("iron-striker",    [0.350, 0.390, 0.076], [0.520, 0.395, 0.076], [0.48, 0.18]),
   "iron-striker_s5":    makeZone("iron-striker",    [0.340, 0.390, 0.076], [0.520, 0.390, 0.076], [0.48, 0.18]),
-  "iron-striker_s7":    makeZone("iron-striker",    [0.610, 0.395, 0.076], [0.790, 0.395, 0.076], [0.50, 0.18]),
+  "iron-striker_s7":    makeZone("iron-striker",     [0.380, 0.415, 0.074], [0.575, 0.415, 0.074], [0.54, 0.20], { hair: [{ x: 0.34, y: 0.15, r: 0.12, weight: 0.75 }, { x: 0.72, y: 0.15, r: 0.12, weight: 0.75 }] }),
 
   // ---- ISOLDE SOLACE ----
   "isolde-solace_s1":   makeZone("isolde-solace",   [0.720, 0.420, 0.050], [0.840, 0.420, 0.050], [0.62, 0.18], { weight: 0.0 }),
   "isolde-solace_s3":   makeZone("isolde-solace",   [0.310, 0.410, 0.076], [0.490, 0.410, 0.076], [0.47, 0.19]),
   "isolde-solace_s5":   makeZone("isolde-solace",   [0.300, 0.410, 0.076], [0.480, 0.410, 0.076], [0.47, 0.19]),
-  "isolde-solace_s7":   makeZone("isolde-solace",   [0.300, 0.405, 0.076], [0.490, 0.400, 0.076], [0.54, 0.19]),
+  "isolde-solace_s7":   makeZone("isolde-solace",    [0.540, 0.440, 0.074], [0.735, 0.445, 0.074], [0.56, 0.22], { hair: [{ x: 0.26, y: 0.28, r: 0.14, weight: 1.05 }, { x: 0.80, y: 0.28, r: 0.14, weight: 1.05 }] }),
 
   // ---- KAELIS GEARHART ----
   "kaelis-gearhart_s1": makeZone("kaelis-gearhart", [0.630, 0.420, 0.050], [0.750, 0.420, 0.050], [0.55, 0.19], { weight: 0.0 }),
   "kaelis-gearhart_s3": makeZone("kaelis-gearhart", [0.330, 0.410, 0.075], [0.510, 0.415, 0.075], [0.55, 0.19]),
   "kaelis-gearhart_s5": makeZone("kaelis-gearhart", [0.330, 0.415, 0.075], [0.500, 0.420, 0.075], [0.46, 0.20]),
-  "kaelis-gearhart_s7": makeZone("kaelis-gearhart", [0.580, 0.425, 0.076], [0.755, 0.425, 0.076], [0.54, 0.20]),
-  "kaelis-gearhart_sT": makeZone("kaelis-gearhart", [0.610, 0.425, 0.075], [0.785, 0.425, 0.075], [0.55, 0.20], { weight: 1.24 }),
+  "kaelis-gearhart_s7": makeZone("kaelis-gearhart",  [0.275, 0.435, 0.074], [0.475, 0.440, 0.078], [0.51, 0.21], { hair: [{ x: 0.26, y: 0.21, r: 0.13, weight: 0.90 }, { x: 0.74, y: 0.21, r: 0.13, weight: 0.90 }] }),
+  "kaelis-gearhart_sT": makeZone("kaelis-gearhart",  [0.360, 0.425, 0.076], [0.565, 0.425, 0.076], [0.50, 0.23], { weight: 1.24, hair: [{ x: 0.30, y: 0.22, r: 0.13, weight: 0.95 }, { x: 0.70, y: 0.22, r: 0.13, weight: 0.95 }] }),
 
   // ---- LUNESSA MOON ----
   "lunessa-moon_s1":    makeZone("lunessa-moon",    [0.300, 0.405, 0.074], [0.480, 0.405, 0.074], [0.58, 0.19]),
   "lunessa-moon_s3":    makeZone("lunessa-moon",    [0.310, 0.410, 0.074], [0.490, 0.410, 0.074], [0.46, 0.19]),
   "lunessa-moon_s5":    makeZone("lunessa-moon",    [0.290, 0.400, 0.074], [0.470, 0.405, 0.074], [0.47, 0.19]),
-  "lunessa-moon_s7":    makeZone("lunessa-moon",    [0.620, 0.405, 0.078], [0.800, 0.400, 0.078], [0.45, 0.18]),
+  "lunessa-moon_s7":    makeZone("lunessa-moon",     [0.335, 0.465, 0.074], [0.540, 0.465, 0.074], [0.55, 0.25], { hair: [{ x: 0.28, y: 0.28, r: 0.14, weight: 1.05 }, { x: 0.78, y: 0.28, r: 0.14, weight: 1.05 }] }),
 
   // ---- MIMELLE JINX ----
   "mimelle-jinx_s1":    makeZone("mimelle-jinx",    [0.420, 0.425, 0.070], [0.590, 0.425, 0.070], [0.50, 0.20]),
   "mimelle-jinx_s3":    makeZone("mimelle-jinx",    [0.390, 0.435, 0.075], [0.570, 0.435, 0.075], [0.51, 0.20]),
   "mimelle-jinx_s5":    makeZone("mimelle-jinx",    [0.400, 0.430, 0.075], [0.580, 0.430, 0.075], [0.52, 0.20]),
-  "mimelle-jinx_s7":    makeZone("mimelle-jinx",    [0.580, 0.435, 0.078], [0.770, 0.435, 0.078], [0.49, 0.20]),
+  "mimelle-jinx_s7":    makeZone("mimelle-jinx",     [0.340, 0.450, 0.074], [0.545, 0.450, 0.074], [0.50, 0.23], { hair: [{ x: 0.22, y: 0.22, r: 0.15, weight: 1.15 }, { x: 0.78, y: 0.22, r: 0.15, weight: 1.15 }] }),
 
   // ---- MINTARA COIL ----
   "mintara-coil_s1":    makeZone("mintara-coil",    [0.350, 0.415, 0.075], [0.530, 0.415, 0.075], [0.53, 0.18]),
   "mintara-coil_s3":    makeZone("mintara-coil",    [0.340, 0.405, 0.078], [0.520, 0.405, 0.078], [0.50, 0.19]),
   "mintara-coil_s5":    makeZone("mintara-coil",    [0.340, 0.405, 0.078], [0.520, 0.405, 0.078], [0.50, 0.19]),
-  "mintara-coil_s7":    makeZone("mintara-coil",    [0.340, 0.405, 0.078], [0.530, 0.405, 0.078], [0.50, 0.19]),
+  "mintara-coil_s7":    makeZone("mintara-coil",     [0.510, 0.445, 0.074], [0.710, 0.445, 0.074], [0.53, 0.24], { hair: [{ x: 0.28, y: 0.20, r: 0.14, weight: 1.05 }, { x: 0.74, y: 0.20, r: 0.14, weight: 1.05 }] }),
 
   // ---- NYXARA BLADE ----
   "nyxara-blade_s1":    makeZone("nyxara-blade",    [0.550, 0.440, 0.070], [0.720, 0.440, 0.070], [0.48, 0.23]),
   "nyxara-blade_s3":    makeZone("nyxara-blade",    [0.340, 0.405, 0.072], [0.510, 0.405, 0.072], [0.44, 0.19]),
   "nyxara-blade_s5":    makeZone("nyxara-blade",    [0.340, 0.400, 0.072], [0.510, 0.400, 0.072], [0.47, 0.19]),
-  "nyxara-blade_s7":    makeZone("nyxara-blade",    [0.310, 0.400, 0.074], [0.490, 0.400, 0.074], [0.47, 0.18]),
+  "nyxara-blade_s7":    makeZone("nyxara-blade",     [0.480, 0.430, 0.074], [0.680, 0.430, 0.074], [0.53, 0.22], { hair: [{ x: 0.26, y: 0.22, r: 0.13, weight: 1.00 }, { x: 0.76, y: 0.22, r: 0.13, weight: 1.00 }] }),
 
   // ---- ORBITRA VALE ----
   "orbitra-vale_s1":    makeZone("orbitra-vale",    [0.540, 0.395, 0.072], [0.710, 0.395, 0.072], [0.56, 0.17]),
   "orbitra-vale_s3":    makeZone("orbitra-vale",    [0.360, 0.365, 0.074], [0.540, 0.365, 0.074], [0.55, 0.17]),
   "orbitra-vale_s5":    makeZone("orbitra-vale",    [0.540, 0.385, 0.074], [0.720, 0.385, 0.074], [0.50, 0.18]),
-  "orbitra-vale_s7":    makeZone("orbitra-vale",    [0.600, 0.395, 0.076], [0.780, 0.395, 0.076], [0.50, 0.18]),
+  "orbitra-vale_s7":    makeZone("orbitra-vale",     [0.510, 0.430, 0.076], [0.715, 0.435, 0.076], [0.53, 0.22], { hair: [{ x: 0.26, y: 0.25, r: 0.14, weight: 1.00 }, { x: 0.78, y: 0.25, r: 0.14, weight: 1.00 }] }),
 
   // ---- PETALIA LUME ----
   "petalia-lume_s1":    makeZone("petalia-lume",    [0.590, 0.415, 0.074], [0.770, 0.410, 0.074], [0.54, 0.18]),
   "petalia-lume_s3":    makeZone("petalia-lume",    [0.370, 0.390, 0.078], [0.570, 0.390, 0.078], [0.54, 0.18]),
   "petalia-lume_s5":    makeZone("petalia-lume",    [0.340, 0.410, 0.078], [0.530, 0.410, 0.078], [0.50, 0.19]),
-  "petalia-lume_s7":    makeZone("petalia-lume",    [0.320, 0.405, 0.078], [0.500, 0.405, 0.078], [0.54, 0.18]),
+  "petalia-lume_s7":    makeZone("petalia-lume",     [0.315, 0.465, 0.080], [0.545, 0.470, 0.080], [0.50, 0.24], { hair: [{ x: 0.22, y: 0.30, r: 0.14, weight: 1.05 }, { x: 0.78, y: 0.30, r: 0.14, weight: 1.05 }] }),
 
   // ---- RAVELLE NOCTURNE ----
   "ravelle-nocturne_s1":makeZone("ravelle-nocturne",[0.370, 0.385, 0.074], [0.560, 0.385, 0.074], [0.52, 0.18]),
   "ravelle-nocturne_s3":makeZone("ravelle-nocturne",[0.390, 0.395, 0.076], [0.580, 0.395, 0.076], [0.51, 0.18]),
   "ravelle-nocturne_s5":makeZone("ravelle-nocturne",[0.360, 0.395, 0.076], [0.550, 0.395, 0.076], [0.50, 0.18]),
-  "ravelle-nocturne_s7":makeZone("ravelle-nocturne",[0.350, 0.395, 0.076], [0.540, 0.395, 0.076], [0.51, 0.18]),
-  "ravelle-nocturne_sT":makeZone("ravelle-nocturne",[0.320, 0.435, 0.075], [0.510, 0.435, 0.075], [0.49, 0.21], { weight: 1.24 }),
+  "ravelle-nocturne_s7":makeZone("ravelle-nocturne", [0.535, 0.445, 0.074], [0.740, 0.450, 0.076], [0.56, 0.21], { hair: [{ x: 0.28, y: 0.24, r: 0.14, weight: 0.95 }, { x: 0.78, y: 0.24, r: 0.14, weight: 0.95 }] }),
+  "ravelle-nocturne_sT":makeZone("ravelle-nocturne", [0.535, 0.385, 0.074], [0.735, 0.390, 0.076], [0.50, 0.19], { weight: 1.24, hair: [{ x: 0.26, y: 0.24, r: 0.14, weight: 0.95 }, { x: 0.76, y: 0.24, r: 0.14, weight: 0.95 }] }),
 
   // ---- SOLENNE PYRA ----
   "solenne-pyra_s1":    makeZone("solenne-pyra",    [0.560, 0.425, 0.072], [0.735, 0.420, 0.072], [0.55, 0.19]),
   "solenne-pyra_s3":    makeZone("solenne-pyra",    [0.360, 0.415, 0.076], [0.540, 0.415, 0.076], [0.56, 0.19]),
   "solenne-pyra_s5":    makeZone("solenne-pyra",    [0.370, 0.415, 0.076], [0.560, 0.415, 0.076], [0.53, 0.19]),
-  "solenne-pyra_s7":    makeZone("solenne-pyra",    [0.330, 0.415, 0.078], [0.520, 0.415, 0.078], [0.57, 0.20]),
-  "solenne-pyra_sT":    makeZone("solenne-pyra",    [0.610, 0.415, 0.076], [0.790, 0.415, 0.076], [0.54, 0.20], { weight: 1.24 }),
+  "solenne-pyra_s7":    makeZone("solenne-pyra",     [0.300, 0.440, 0.076], [0.505, 0.440, 0.078], [0.47, 0.21], { hair: [{ x: 0.20, y: 0.26, r: 0.15, weight: 1.10 }, { x: 0.74, y: 0.24, r: 0.14, weight: 1.05 }] }),
+  "solenne-pyra_sT":    makeZone("solenne-pyra",     [0.475, 0.445, 0.078], [0.685, 0.445, 0.078], [0.52, 0.25], { weight: 1.24, hair: [{ x: 0.24, y: 0.30, r: 0.15, weight: 1.10 }, { x: 0.78, y: 0.30, r: 0.15, weight: 1.10 }] }),
 
   // ---- SPARK LINK ----
   "spark-link_s1":      makeZone("spark-link",      [0.565, 0.430, 0.070], [0.735, 0.430, 0.070], [0.53, 0.20]),
   "spark-link_s3":      makeZone("spark-link",      [0.565, 0.415, 0.072], [0.745, 0.415, 0.072], [0.52, 0.20]),
   "spark-link_s5":      makeZone("spark-link",      [0.520, 0.425, 0.072], [0.700, 0.425, 0.072], [0.52, 0.20]),
-  "spark-link_s7":      makeZone("spark-link",      [0.410, 0.420, 0.076], [0.600, 0.415, 0.076], [0.53, 0.20]),
+  "spark-link_s7":      makeZone("spark-link",       [0.520, 0.460, 0.076], [0.725, 0.460, 0.076], [0.51, 0.22], { hair: [{ x: 0.26, y: 0.18, r: 0.14, weight: 1.10 }, { x: 0.74, y: 0.18, r: 0.14, weight: 1.10 }] }),
 
   // ---- SYLVARA THORN ----
   "sylvara-thorn_s1":   makeZone("sylvara-thorn",   [0.350, 0.415, 0.075], [0.530, 0.415, 0.075], [0.48, 0.18]),
   "sylvara-thorn_s3":   makeZone("sylvara-thorn",   [0.360, 0.415, 0.076], [0.550, 0.415, 0.076], [0.48, 0.18]),
   "sylvara-thorn_s5":   makeZone("sylvara-thorn",   [0.360, 0.415, 0.076], [0.550, 0.415, 0.076], [0.49, 0.18]),
-  "sylvara-thorn_s7":   makeZone("sylvara-thorn",   [0.350, 0.415, 0.076], [0.540, 0.415, 0.076], [0.49, 0.18]),
-  "sylvara-thorn_sT":   makeZone("sylvara-thorn",   [0.330, 0.440, 0.078], [0.530, 0.435, 0.078], [0.47, 0.19], { weight: 1.26 }),
+  "sylvara-thorn_s7":   makeZone("sylvara-thorn",    [0.305, 0.440, 0.078], [0.520, 0.440, 0.078], [0.48, 0.21], { hair: [{ x: 0.24, y: 0.26, r: 0.14, weight: 1.05 }, { x: 0.74, y: 0.26, r: 0.14, weight: 1.05 }] }),
+  "sylvara-thorn_sT":   makeZone("sylvara-thorn",    [0.475, 0.440, 0.078], [0.690, 0.440, 0.078], [0.50, 0.22], { weight: 1.24, hair: [{ x: 0.24, y: 0.28, r: 0.14, weight: 1.05 }, { x: 0.78, y: 0.28, r: 0.14, weight: 1.05 }] }),
 
   // ---- YINELLE HARMONY ----
   "yinelle-harmony_s1": makeZone("yinelle-harmony", [0.380, 0.410, 0.074], [0.570, 0.410, 0.074], [0.53, 0.19]),
   "yinelle-harmony_s3": makeZone("yinelle-harmony", [0.350, 0.405, 0.076], [0.560, 0.405, 0.076], [0.52, 0.19]),
   "yinelle-harmony_s5": makeZone("yinelle-harmony", [0.370, 0.415, 0.078], [0.570, 0.415, 0.078], [0.50, 0.20]),
-  "yinelle-harmony_s7": makeZone("yinelle-harmony", [0.340, 0.420, 0.078], [0.540, 0.420, 0.078], [0.51, 0.20]),
+  "yinelle-harmony_s7": makeZone("yinelle-harmony",  [0.530, 0.480, 0.072], [0.720, 0.485, 0.072], [0.56, 0.27], { hair: [{ x: 0.34, y: 0.24, r: 0.12, weight: 0.90 }, { x: 0.76, y: 0.24, r: 0.12, weight: 0.90 }] }),
 };
 
 // v0.5.16: Back-turned / rear-view portraits get dedicated LEFT & RIGHT booty lobes.

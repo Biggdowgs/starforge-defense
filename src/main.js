@@ -26,10 +26,10 @@ import {
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
   computeSkillBonuses,
-} from "./data.js?v=0.5.17";
-import { MatchController } from "./engine.js?v=0.5.17";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.17";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.5.17";
+} from "./data.js?v=0.5.18";
+import { MatchController } from "./engine.js?v=0.5.18";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.18";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.5.18";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -381,7 +381,7 @@ function renderHome() {
       th.style.setProperty("--fac", (cf && cf.color) || "#f5b942");
       th.title = c.name;
       th.setAttribute("aria-label", "Feature " + c.name);
-      th.innerHTML = '<img src="' + getChampionSprite(c.id, c.isTranscendentCard ? 7 : 5) + '" alt="' + c.name + '" />';
+      th.innerHTML = '<img src="' + getChampionSprite(c.id, 7) + '" alt="' + c.name + '" />';
       th.addEventListener("click", (ev) => {
         ev.stopPropagation();
         if (homeFeaturedId === id) return;
@@ -407,7 +407,7 @@ function renderHome() {
     tile.className = "home-deck-mini" + (isBlessed ? " blessed" : "") + (c.id === hero.id ? " featured" : "");
     tile.style.setProperty("--fac", (cf && cf.color) || "#94a3b8");
     tile.innerHTML =
-      '<img src="' + getChampionSprite(c.id, c.isTranscendentCard ? 7 : 5) + '" alt="' + c.name + '" />' +
+      '<img src="' + getChampionSprite(c.id, 7) + '" alt="' + c.name + '" />' +
       '<span class="home-deck-mini-tag">' + (isBlessed ? "🌸" : (cf ? cf.icon : "")) + "</span>" +
       '<span class="home-deck-lv">Lv.' + getCardLevel(c.id) + "</span>" +
       '<div class="home-deck-mini-label">' + c.name.split(" ")[0] + "</div>";
@@ -436,7 +436,7 @@ function renderHome() {
     const chip = document.createElement("div");
     chip.className = "season-champ-chip";
     chip.innerHTML =
-      '<img src="' + getChampionSprite(c.id, 5) + '" alt="' + c.name + '" />' +
+      '<img src="' + getChampionSprite(c.id, 7) + '" alt="' + c.name + '" />' +
       "<span>" + c.name.split(" ")[0] + "</span>";
     chip.title = c.name;
     chip.style.cursor = "pointer";
@@ -710,7 +710,7 @@ function renderLoadout() {
       const fDef = FACTION_MAP[c.factionId];
       slot.className = "deck-slot" + (c.isTranscendentCard ? " transcendent-slot" : "") + (pendingSwapId ? " swap-target" : "");
       slot.innerHTML =
-        '<img src="' + getChampionSprite(id, c.isTranscendentCard ? 7 : 5) + '" alt="' + c.name + '" />' +
+        '<img src="' + getChampionSprite(id, 7) + '" alt="' + c.name + '" />' +
         '<span class="slot-badge">' + (c.isTranscendentCard ? "✦" : (fDef ? fDef.icon : "") + " " + (i + 1)) + "</span>" +
         (pendingSwapId ? '<span class="slot-swap-hint">⇄</span>' : '<span class="slot-remove" title="Remove">✕</span>') +
         '<div class="slot-name">' + (blessedSet.has(id) ? "🌸 " : "") + c.name.split(" ")[0] + "</div>";
@@ -849,7 +849,7 @@ function renderLoadout() {
       (!unlocked ? " locked-card" : "") +
       (pendingSwapId === c.id ? " swap-pending" : "");
 
-    const thumbStage = c.isTranscendentCard ? 7 : 3;
+    const thumbStage = 7;
     let lockTag = "";
     if (!unlocked) {
       lockTag = c.isTranscendentCard
@@ -998,7 +998,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== v0.5.13: PLANTS ON FIRE-STYLE CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.5.17";
+const INFO_ASSET_V = "?v=0.5.18";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1125,8 +1125,8 @@ function openChampionModal(c, initialStar = null) {
   const isTrans = Boolean(c.isTranscendentCard);
   const tModes = TRANSCENDENT_MODES[c.id] || null;
   const tiers = getInfoTiers(c);
-  // Default view starts at the base tier (1★ / 1 Gear), like Plants on Fire.
-  let tier = tiers[0];
+  // v0.5.18: Default view opens on the pinnacle glossy anime portrait (7★ / 5-Gear), while keeping 1★–7★/T tier tabs.
+  let tier = tiers[tiers.length - 1];
   if (initialStar && initialStar !== "T") {
     const found = tiers.find((t) => t.key === String(initialStar));
     if (found) tier = found;
@@ -1223,7 +1223,7 @@ function openChampionModal(c, initialStar = null) {
           const synNames = p.synergies.map((s) => s.icon + " " + s.name).join(", ");
           return (
             '<button class="partner-chip" data-partner-id="' + pc.id + '" title="' + synNames + '">' +
-            '<img src="' + getChampionSprite(pc.id, pc.isTranscendentCard ? 7 : 5) + '" alt="' + pc.name + '" />' +
+            '<img src="' + getChampionSprite(pc.id, 7) + '" alt="' + pc.name + '" />' +
             "<span>" + pc.name + "</span>" +
             "</button>"
           );
@@ -1341,7 +1341,7 @@ function openChampionModal(c, initialStar = null) {
       ? '<div class="modal-swap-picker"><span>⇄ Tap a slot to replace with <strong>' + c.name + "</strong>:</span><div class=\"modal-swap-slots\">" +
         loadoutState.deck.map((id, i) => {
           const dc = CHAMPION_MAP[id];
-          return '<button class="modal-swap-slot" data-slot="' + i + '"><img src="' + getChampionSprite(id, dc.isTranscendentCard ? 7 : 5) + '" alt="' + dc.name + '" /><span>' + dc.name.split(" ")[0] + "</span></button>";
+          return '<button class="modal-swap-slot" data-slot="' + i + '"><img src="' + getChampionSprite(id, 7) + '" alt="' + dc.name + '" /><span>' + dc.name.split(" ")[0] + "</span></button>";
         }).join("") +
         '</div><button class="swap-cancel-btn" id="btn-modal-cancel-swap">Cancel</button></div>'
       : "";
@@ -1532,7 +1532,7 @@ function buildUpgradeBar() {
     btn.className = "upg-card";
     btn.dataset.champId = id;
     btn.innerHTML =
-      '<img class="upg-thumb" src="' + getChampionSprite(id, c.isTranscendentCard ? 7 : 5) + '" alt="' + c.name + '" />' +
+      '<img class="upg-thumb" src="' + getChampionSprite(id, 7) + '" alt="' + c.name + '" />' +
       '<span class="upg-lv">Lv.1</span>' +
       '<span class="upg-cost">100 SP</span>';
     btn.addEventListener("click", () => {
@@ -1770,7 +1770,7 @@ function renderBattleUpgradePopup() {
   battleUpgradeCard.innerHTML =
     '<button class="bu-close" id="bu-close" aria-label="Close">✕</button>' +
     '<div class="bu-head">' +
-    '<img class="bu-thumb" src="' + getChampionSprite(id, c.isTranscendentCard ? 7 : 5) + '" alt="' + escHtml(c.name) + '" />' +
+    '<img class="bu-thumb" src="' + getChampionSprite(id, 7) + '" alt="' + escHtml(c.name) + '" />' +
     '<div><div class="bu-name">' + escHtml(c.name) + "</div>" +
     '<div class="bu-badges"><span class="bu-badge faction">' + escHtml((f.icon ? f.icon + " " : "") + (f.name || c.faction)) + "</span>" +
     '<span class="bu-badge">' + escHtml(c.role || "") + "</span>" +
@@ -2607,7 +2607,7 @@ function renderClans() {
       row.className = "clan-member" + (m.name === "You" ? " you" : "");
       const trophies = m.name === "You" ? getBestWave(STORAGE_BEST_WAVE) * 10 : m.trophies;
       row.innerHTML =
-        '<img src="' + getChampionSprite(cid, 3) + '" alt="" />' +
+        '<img src="' + getChampionSprite(cid, 7) + '" alt="" />' +
         '<div class="clan-member-info"><strong>' + (m.name === "You" ? "You (" + (joined ? name : "") + ")" : m.name) + "</strong><span>" + (m.name === "You" ? "Member" : m.role) + "</span></div>" +
         '<span class="clan-member-trophies">🏆 ' + trophies.toLocaleString() + "</span>";
       roster.appendChild(row);
