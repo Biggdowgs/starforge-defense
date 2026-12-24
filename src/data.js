@@ -1,4 +1,4 @@
-export const GAME_VERSION = "v0.5.12";
+export const GAME_VERSION = "v0.5.13";
 
 // Starforge Defense — RD2-First Game Data
 // 5 Factions (Magic, Nature, Engineer, Order, Chaos) × (4 Base + 1 Transcendent) = 25 Champions
@@ -838,17 +838,17 @@ for (const c of CHAMPIONS) {
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.5.12`;
-  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.5.12`;
-  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.5.12`;
-  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.5.12`;
-  return `assets/champions/${id}_s1.jpg?v=0.5.12`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.5.13`;
+  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.5.13`;
+  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.5.13`;
+  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.5.13`;
+  return `assets/champions/${id}_s1.jpg?v=0.5.13`;
 }
 
 export function getChampionBattleSprite(id) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return getChampionSprite(id, 1);
-  return `assets/chibis/${id}.png?v=0.5.12`;
+  return `assets/chibis/${id}.png?v=0.5.13`;
 }
 
 export function getKaelisVisualStage(chainSize = 1) {
@@ -1336,3 +1336,200 @@ export const BOSS_TYPES = [
     abilityInterval: 6.5,
   },
 ];
+
+// ==================== v0.5.13: STAR / MERGE TIER PROGRESSION (Plants on Fire-style Info Page) ====================
+// Per-Champion tier perks grounded in the engine's real star mechanics.
+// "statStar" = the in-match star rank used to compute ATK / Fire Rate for that tier.
+// Kaelis Gearhart's tiers are connected-Gear counts (her outfit & power scale with linked Gears).
+export const TIER_KEYS = [1, 2, 3, 5, 7];
+export const KAELIS_GEAR_TIERS = [
+  { key: "g1", label: "1 Gear", statStar: 1, gears: 1, art: 1 },
+  { key: "g2", label: "2 Gears", statStar: 3, gears: 2, art: 3 },
+  { key: "g34", label: "3–4 Gears", statStar: 5, gears: 4, art: 5 },
+  { key: "g5", label: "5+ Gears", statStar: 7, gears: 5, art: 7 },
+];
+
+export const STAR_TIER_PERKS = {
+  "solenne-pyra": {
+    1: { trait: "Solar Overdrive at 1/4/7 copies", text: "Solar bolts. At 1, 4 or 7 Solennes on board she enters Solar Overdrive (+110% speed & AoE splash)." },
+    2: { trait: "Heat builds on one target", text: "Repeated hits on the same enemy build Heat, ramping her damage higher the longer she focuses." },
+    3: { trait: "Burn splash to nearby foes", text: "Overdrive splash ignites nearby enemies, and her splash radius widens with every star." },
+    5: { trait: "Bigger solar splash", text: "Projectiles grow larger and her Overdrive splash hits 60% of her damage to every enemy in range." },
+    7: { trait: "Scorching solar rings", text: "Heat cap rises to 14 stacks and Overdrive bursts become golden scorching solar rings." },
+  },
+  "mimelle-jinx": {
+    1: { trait: "Copies any same-★ ally", text: "Drag Mimelle onto ANY same-★ Champion (except Mimelle) to transform into an exact copy — zero RNG." },
+    2: { trait: "Copies a 2★ ally", text: "Can copy any 2★ ally, letting you duplicate a key carry one merge earlier." },
+    3: { trait: "Copies a 3★ ally", text: "Copies 3★ allies exactly, keeping their star rank and abilities." },
+    5: { trait: "Copies start with 6s haste", text: "Copies made from 5★+ Mimelle start with a 6s +30% attack speed burst." },
+    7: { trait: "Instant 7★ copy", text: "Turns into any 7★ ally on the board — the fastest way to double your top carry." },
+  },
+  "cassia-combo": {
+    1: { trait: "+1 global Combo per merge", text: "Every Cassia merge adds +1 permanent global Combo stack that multiplies ALL Cassia shots." },
+    2: { trait: "Combo scaling ×1.25", text: "Each Combo stack scales +25% harder per star, so her damage climbs faster as merges pile up." },
+    3: { trait: "Combo scaling ×1.50", text: "Combo stacks scale +50% harder; with the Lv.3 upgrade her hits also splash at 10+ Combo." },
+    5: { trait: "Combo scaling ×2.00", text: "Combo stacks scale twice as hard as at 1★, turning long merge chains into huge hits." },
+    7: { trait: "Combo scaling ×2.50", text: "Maximum Combo scaling (+150%), so every permanent Combo stack counts for far more." },
+  },
+  "ember-scout": {
+    1: { trait: "Merge spawns free 1★ + SP", text: "Rapid Burn bolts. Merging Ember Scout spawns a FREE random 1★ Champion on an empty tile + refunds SP." },
+    2: { trait: "Stronger Burn bolts", text: "Burn DoT rises to 18 DPS (8 + 5 per ★) while her merge engine keeps feeding the board." },
+    3: { trait: "Shots splash Burn", text: "Shots splash 45% damage to nearby enemies." },
+    5: { trait: "Splash spreads Burn", text: "Splash victims are also set on fire with her full Burn DoT." },
+    7: { trait: "Wide Burn splash", text: "Splash radius grows to 0.11 and Burn reaches 43 DPS before upgrades." },
+  },
+  "t-solenne-pyra": {
+    1: { trait: "Flare / Lance mode roll", text: "Transcendent Solenne rolls Flare (massive AoE solar rings) or Lance (boss-shredding beam) on summon." },
+    2: { trait: "Wider Overdrive splash", text: "Overdrive splash radius grows with each star and hits for 75% splash damage." },
+    3: { trait: "Overdrive splash expands", text: "Splash radius keeps expanding; Lance mode shreds bosses with bonus boss damage." },
+    5: { trait: "Larger solar projectiles", text: "Projectiles grow larger and Overdrive splash covers a wide area around each hit." },
+    7: { trait: "Maximum solar radius", text: "Largest Overdrive splash radius — Flare rings blanket the lane and Lance pierces boss armor." },
+  },
+  "sylvara-thorn": {
+    1: { trait: "Corruption +28% dmg taken", text: "Marks enemies with Corruption (ALL allies deal +28% damage) and stacks Venom." },
+    2: { trait: "Corruption +38% dmg taken", text: "Corruption rises to +38% damage taken from all allies; Venom DPS increases." },
+    3: { trait: "Corruption +48% dmg taken", text: "Corruption reaches +48%; with Lv.3 it spreads to 2 nearby enemies." },
+    5: { trait: "Venom +2 stacks per hit", text: "Each hit adds 2 Venom stacks and Corruption reaches +68% damage taken." },
+    7: { trait: "Venom bursts every 3rd shot", text: "Corruption hits +88%; 5+ Venom stacks trigger an AoE burst every 3rd shot." },
+  },
+  "petalia-lume": {
+    1: { trait: "Board-wide +14% speed aura", text: "Resonance aura: +10% + 4% per ★ attack speed to the whole board." },
+    2: { trait: "Board-wide +18% speed aura", text: "Global speed aura rises to +18%." },
+    3: { trait: "Board-wide +22% speed aura", text: "Global speed aura rises to +22%." },
+    5: { trait: "+12% crit to neighbors", text: "Global aura +30%, and adjacent allies also gain +12% crit chance." },
+    7: { trait: "Aura reaches past neighbors", text: "Global aura +38%, and her crit aura extends beyond adjacent tiles." },
+  },
+  "brinelle-frost": {
+    1: { trait: "22% freeze chance", text: "Periodic Blizzard freezes the lane; each hit has an 18% + 4% per ★ chance to freeze." },
+    2: { trait: "26% freeze chance", text: "Freeze chance rises to 26% and frozen enemies take +35% shatter damage." },
+    3: { trait: "30% freeze chance", text: "Freeze chance rises to 30%, clumping runners for your carries." },
+    5: { trait: "Frost splash 55%", text: "Hits splash 55% frost damage to nearby enemies; freeze chance 38%." },
+    7: { trait: "46% freeze chance", text: "Freeze chance peaks at 46% with frost splash on every hit." },
+  },
+  "frostling": {
+    1: { trait: "Banks +12 ATK per trigger", text: "Banks permanent flat ATK (+8 + 4 per ★) onto your highest-★ ally each wave & merge. Chills enemies." },
+    2: { trait: "Banks +16 ATK per trigger", text: "Banked ATK rises to +16 per trigger; chill slows enemies by 30%." },
+    3: { trait: "Banks +20 ATK per trigger", text: "Banked ATK rises to +20; chill slows by 34%." },
+    5: { trait: "Chill spreads to neighbors", text: "Banks +28 ATK per trigger and her chill splashes to nearby enemies." },
+    7: { trait: "Every 4th shot freezes", text: "Banks +36 ATK per trigger and every 4th shot freezes non-boss enemies for 1.2s." },
+  },
+  "t-sylvara-thorn": {
+    1: { trait: "Corruption +36% dmg taken", text: "Massive Corruption (+24% + 12% per ★). Rolls Acid (toxic pools) or Neurotoxin (slow + crit amp)." },
+    2: { trait: "Corruption +48%", text: "Corruption rises to +48%; Acid + Neurotoxin together trigger Blight Detonation." },
+    3: { trait: "Corruption +60%", text: "Corruption reaches +60% and Venom DPS climbs." },
+    5: { trait: "Venom +2 stacks per hit", text: "Each hit adds 2 Venom stacks from 4★ up; Corruption reaches +84%." },
+    7: { trait: "Corruption +108%", text: "Corruption peaks at +108% damage taken from all allies." },
+  },
+  "kaelis-gearhart": {
+    g1: { trait: "Solo Gear — base power", text: "Fires on her own. Link her orthogonally to other Kaelis to start a Gear chain." },
+    g2: { trait: "+30% DMG from 1 link", text: "Each orthogonally linked Kaelis adds +30% damage; 2 connected Gears unlock her mid-tier look." },
+    g34: { trait: "+60–90% DMG from links", text: "3–4 connected Gears: +30% damage per link, and 3+ linked Kaelis gain +15% attack speed (in-match Lv.3)." },
+    g5: { trait: "+120% DMG from 4 links", text: "5+ connected Gears: +120% damage or more. At 7+ linked Gears she enters Chain Overdrive (+35% speed & damage)." },
+  },
+  "spark-link": {
+    1: { trait: "Swap tiles + 3s haste", text: "Drag onto a same-★ ally to swap tiles and give a 3s +35% speed burst — snap Kaelis chains into place. Chain lightning." },
+    2: { trait: "Repositions 2★ allies", text: "Swaps 2★ allies to fix formations without losing star rank." },
+    3: { trait: "Repositions 3★ allies", text: "Swaps 3★ allies; chain lightning keeps bouncing between enemies." },
+    5: { trait: "+22% crit chance", text: "Gains +22% crit chance at 5★+, and can reposition 5★ carries." },
+    7: { trait: "Repositions 7★ carries", text: "+22% crit chance and swaps 7★ carries beside Lunessa or into Kaelis chains." },
+  },
+  "mintara-coil": {
+    1: { trait: "+22 SP per passive tick", text: "Generates passive SP every ~9s (+22 × ★) and bursts SP on merge." },
+    2: { trait: "+44 SP per passive tick", text: "Passive SP payout doubles to +44 per tick." },
+    3: { trait: "+66 SP per passive tick", text: "Passive SP payout rises to +66 per tick." },
+    5: { trait: "Ticks zap lead enemy", text: "+110 SP per tick, and every SP tick zaps the lead enemy with coil lightning." },
+    7: { trait: "+154 SP per passive tick", text: "Massive +154 SP per tick plus stronger coil zaps on the lead enemy." },
+  },
+  "orbitra-vale": {
+    1: { trait: "1 orbiting sphere", text: "1 orbiting sphere per ★ deals % current HP on contact, no matter how huge enemy HP climbs." },
+    2: { trait: "2 orbiting spheres", text: "2 spheres orbit faster and hit up to 2 enemies per pulse." },
+    3: { trait: "3 orbiting spheres", text: "3 spheres and faster orbit pulses (every ~0.57s)." },
+    5: { trait: "5 orbiting spheres", text: "5 spheres hitting up to 5 enemies per pulse — strong boss shred." },
+    7: { trait: "7 orbiting spheres", text: "7 spheres with the fastest pulses (every ~0.33s)." },
+  },
+  "t-kaelis-gearhart": {
+    1: { trait: "Speed / Power Core roll", text: "Rolls Speed Core (+28% chain speed) or Power Core (+55% chain damage). +40% DMG per linked T-Kaelis." },
+    2: { trait: "Core chain grows", text: "Links with other T-Kaelis for exponential chain scaling." },
+    3: { trait: "3+ links: +22% speed", text: "3+ linked T-Kaelis gain +22% attack speed (in-match Lv.3)." },
+    5: { trait: "Piercing Dual-Core beams", text: "5★+ T-Kaelis fire piercing Dual-Core rail beams through enemy lines." },
+    7: { trait: "Max Dual-Core rail beams", text: "Rail beams at full star power; 5-target Prismatic beams with the Lv.5 upgrade." },
+  },
+  "aurelia-verdant": {
+    1: { trait: "Auto-evolves +1★ in ~15s", text: "Auto-evolves +1★ into a random deck Champion after ~15s (faster at higher ★)." },
+    2: { trait: "Evolves in ~14.3s, 14% +2★", text: "Growth timer shortens by 0.7s per star, and at 1★–3★ she has a 14% chance to jump +2★ at once." },
+    3: { trait: "Evolves in ~13.6s, 14% +2★", text: "Faster growth with a 14% chance to jump +2★ at once." },
+    5: { trait: "Evolves in ~12.2s", text: "Faster growth; at 5★+ adjacent allies evolve faster with her Lv.9 milestone." },
+    7: { trait: "Fully evolved 7★", text: "Reaches her final 7★ form — maximum stats from auto-evolution." },
+  },
+  "lunessa-moon": {
+    1: { trait: "Adjacent +24% speed, +11% crit", text: "Boosts adjacent allies' speed (+16% + 8% per ★) and crit (+8% + 3% per ★). Overdrive at 3/5/7 Lunessas." },
+    2: { trait: "Adjacent +32% speed, +14% crit", text: "Adjacent aura grows to +32% speed and +14% crit." },
+    3: { trait: "Adjacent +40% speed, +17% crit", text: "Adjacent aura grows to +40% speed and +17% crit." },
+    5: { trait: "Adjacent +56% speed, +23% crit", text: "Adjacent aura grows to +56% speed and +23% crit." },
+    7: { trait: "Adjacent +72% speed, +29% crit", text: "Maximum aura: +72% speed and +29% crit for neighbors — park 7★ carries beside her." },
+  },
+  "yinelle-harmony": {
+    1: { trait: "Row +180% DMG / Col +150% SPD", text: "Completing a full row grants +180% DMG, a full column +150% SPD; both = Harmony beams." },
+    2: { trait: "Harmony lines scale", text: "Stronger shots while working toward full rows and columns with Spark Link or Coin Sprite." },
+    3: { trait: "Harmony lines scale", text: "Higher star power makes completed Harmony lines hit harder." },
+    5: { trait: "Larger Harmony shots", text: "Projectiles grow larger; Harmony beams melt entire waves." },
+    7: { trait: "Peak Harmony power", text: "Maximum star stats on top of full-row and full-column Harmony bonuses." },
+  },
+  "coin-sprite": {
+    1: { trait: "+12 SP per passive tick", text: "Drag onto a same-★ ally for a safe +1★ (no RNG!) + 30 SP. Passive SP tick of +12 × ★." },
+    2: { trait: "+24 SP per passive tick", text: "Passive SP doubles to +24 per tick (every ~7.5s)." },
+    3: { trait: "+36 SP, faster tick", text: "Passive SP +36 per tick and the tick interval drops by 0.5s." },
+    5: { trait: "+60 SP, faster tick", text: "Passive SP +60 per tick and the interval drops by 1.0s." },
+    7: { trait: "+84 SP, fastest tick", text: "Passive SP +84 per tick with the fastest interval (−1.5s)." },
+  },
+  "t-aurelia-verdant": {
+    1: { trait: "Evolves every ~11.5s", text: "Auto-evolves every ~11.5s, rolling Double-Jump (55% chance +2★) or Siphon (+1★ + instant SP burst)." },
+    2: { trait: "Evolves every ~10.9s", text: "Growth timer shortens by 0.65s per star; Siphon burst grows with star (+50 + 25 × ★ SP)." },
+    3: { trait: "Evolves every ~10.2s", text: "Faster evolution; Siphon grants about +125 SP per evolution." },
+    5: { trait: "Evolves every ~8.9s", text: "Faster evolution; Siphon grants about +175 SP per evolution." },
+    7: { trait: "+45 SP every 6s", text: "Fully evolved 7★ stops transforming and instead radiates +45 SP every 6s." },
+  },
+  "ravelle-nocturne": {
+    1: { trait: "+5 permanent ATK per kill", text: "Permanently gains +5 flat ATK on every Ravelle kill, shared across all Ravelles." },
+    2: { trait: "Kill stacks keep growing", text: "Permanent kill stacks keep raising every Ravelle's damage." },
+    3: { trait: "Kill stacks keep growing", text: "Higher star damage stacks on top of permanent kill bonuses." },
+    5: { trait: "Larger shadow projectiles", text: "Projectiles grow larger as kill stacks build." },
+    7: { trait: "Executes below 15% HP", text: "Executes non-boss enemies under 15% HP and gains +45% crit damage." },
+  },
+  "iron-striker": {
+    1: { trait: "2.0× Boss damage", text: "Drag onto ANY ally to swap Star levels! Heavy shells deal 2.0× damage to Bosses." },
+    2: { trait: "2.25× Boss damage", text: "Boss multiplier rises to 2.25×." },
+    3: { trait: "2.5× Boss damage", text: "Boss multiplier rises to 2.5×." },
+    5: { trait: "Cracks Boss armor", text: "3.0× Boss damage and cracks Boss armor (+25% damage taken) for 4s." },
+    7: { trait: "3.5× Boss damage", text: "3.5× Boss damage with armor crack — transfer 6★/7★ onto Kaelis or Solenne." },
+  },
+  "isolde-solace": {
+    1: { trait: "Overcharge per SP spent", text: "Gains Overcharge ATK every time you spend SP, and multiplies total ATK including banked Frostling ATK." },
+    2: { trait: "Overcharge scaling grows", text: "Each star adds more weight to her Overcharge and banked-ATK scaling." },
+    3: { trait: "Overcharge scaling grows", text: "Stronger hits as SP spending stacks up over the match." },
+    5: { trait: "Hits splash 50%", text: "Shots splash 50% damage to nearby enemies." },
+    7: { trait: "Peak Overcharge carry", text: "Maximum star stats on her quadratic Frostling + Lunessa + SP scaling." },
+  },
+  "nyxara-blade": {
+    1: { trait: "Merge triggers Assassin strike", text: "Merge triggers an Assassin strike: PvP −1★ enemy / Co-op +1★ partner / Solo 15% HP slice." },
+    2: { trait: "Strikes from 2★ merges", text: "Merging 2★ Nyxaras triggers the Assassin strike at higher star power." },
+    3: { trait: "Strikes from 3★ merges", text: "Merging 3★ Nyxaras triggers the strike; bleed with the Lv.3 upgrade." },
+    5: { trait: "Larger assassin blades", text: "Projectiles grow larger and merge strikes hit harder." },
+    7: { trait: "Peak Assassin power", text: "Maximum star stats on every strike and merge." },
+  },
+  "t-ravelle-nocturne": {
+    1: { trait: "Reaper / Berserker roll", text: "+8 permanent DMG per kill. Rolls Reaper (executes non-bosses under 18% HP, 2× stacks) or Berserker (+speed & +crit per kill)." },
+    2: { trait: "Kill stacks keep growing", text: "Permanent kill stacks raise all T-Ravelle damage." },
+    3: { trait: "Kill stacks keep growing", text: "Higher star damage stacks on top of permanent kill bonuses." },
+    5: { trait: "+55% crit damage", text: "Gains +55% crit damage at 5★+ and fires larger shadow projectiles." },
+    7: { trait: "Peak Devour scaling", text: "Maximum star stats with +55% crit damage and full Reaper/Berserker scaling." },
+  },
+};
+
+export const TRANSCENDENT_TIER_TEXT = {
+  "t-solenne-pyra": "Transcends into Dual-Mode Solenne: rolls Flare (massive AoE solar rings) or Lance (+85% Boss beam) with Overdrive at 1/4/7 copies.",
+  "t-sylvara-thorn": "Transcends into Dual-Mode Sylvara: Corruption +24% + 12%/★, rolling Acid Strain or Neurotoxin — together they trigger Blight Detonation.",
+  "t-kaelis-gearhart": "Transcends into Dual-Core Kaelis: rolls Speed Core (+28% chain speed) or Power Core (+55% chain damage); 5★+ fires piercing rail beams.",
+  "t-aurelia-verdant": "Transcends into Dual-Mode Aurelia: auto-evolves every ~11.5s rolling Double-Jump (55% +2★) or Siphon (+1★ + SP burst).",
+  "t-ravelle-nocturne": "Transcends into Dual-Mode Ravelle: +8 DMG per kill, rolling Reaper (18% execute, 2× stacks) or Berserker (+speed & +crit per kill).",
+};

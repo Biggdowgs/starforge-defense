@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0e17" />
   <link rel="icon" href="data:," />
   <title>Starforge Defense — RD2 Tactical Gacha Tower Defense</title>
-  <link rel="stylesheet" href="styles.css?v=0.5.12" />
+  <link rel="stylesheet" href="styles.css?v=0.5.13" />
 </head>
 <body>
   <div id="app">
@@ -15,7 +15,7 @@
       <div class="brand">
         <div class="brand-emblem">✦</div>
         <div>
-          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.12</span></div>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.13</span></div>
           <p class="subtitle">RD2 Tactical Synergy • 5 Factions • Transcendents</p>
         </div>
       </div>
@@ -356,49 +356,53 @@
     <!-- ==================== DECK BUILDER / LOADOUT SCREEN ==================== -->
     <section id="loadout-screen" class="screen">
       <div class="deck-seg" role="tablist" aria-label="Deck section">
-        <button class="deck-seg-btn active" data-deck-view="deck">🃏 Champions</button>
-        <button class="deck-seg-btn" data-deck-view="skills">🌳 Skill Tree</button>
+        <button class="deck-seg-btn active" data-deck-view="deck">📚 Collection &amp; Deck</button>
+        <button class="deck-seg-btn" data-deck-view="skills">🌳 Skill Tree &amp; Global Boosts</button>
       </div>
       <div class="loadout-scroll">
-        <!-- Active 5-Champion Deck Bar -->
-        <div class="panel deck-panel">
-          <div class="panel-header">
-            <h2>Active Deck (<span id="deck-count">5</span>/5)</h2>
-            <span class="hint">No rarity caps! Slot 1 = Primary Carry (Weighted Deck target)</span>
+        <!-- v0.5.13: Compact Active 5-Champion Deck Bar -->
+        <div class="panel deck-panel compact-deck-panel">
+          <div class="panel-header compact-head">
+            <h2>🃏 Active Deck (<span id="deck-count">5</span>/5)</h2>
+            <span class="hint">No rarity caps • Slot 1 = Primary Carry • Tap a slot to inspect</span>
           </div>
           <div id="active-deck-slots" class="deck-slots"></div>
-          <div id="deck-synergy-bar" class="deck-synergy-bar"></div>
+          <div id="deck-swap-banner" class="deck-swap-banner hidden"></div>
+          <div id="deck-synergy-bar" class="deck-synergy-bar compact-synergy"></div>
           <div id="deck-toast" class="deck-toast hidden"></div>
-          <div class="preset-row" id="preset-buttons"></div>
+          <details class="preset-details">
+            <summary>⚡ Preset Decks</summary>
+            <div class="preset-row" id="preset-buttons"></div>
+          </details>
         </div>
 
-        <!-- Board & Commander Selectors -->
-        <div class="config-grid two-col-config">
-          <div class="panel">
-            <div class="panel-header"><h2>Arena Board (RD1 Ability)</h2></div>
-            <div id="board-list" class="chip-grid"></div>
-          </div>
-          <div class="panel">
-            <div class="panel-header"><h2>Commander (Active Skill)</h2></div>
-            <div id="commander-list" class="chip-grid"></div>
-          </div>
-        </div>
-
-        <!-- All 25 Champions Roster (5 Factions + Transcendent) -->
-        <div class="panel roster-panel">
-          <div class="panel-header">
-            <h2 id="roster-title">Champion Roster (25 Unlocked)</h2>
+        <!-- v0.5.13: Champion Collection Grid -->
+        <div class="panel roster-panel collection-panel">
+          <div class="panel-header collection-head">
+            <h2 id="roster-title">Champion Collection (25 Unlocked)</h2>
+            <span class="hint">Tap a Champion to read her star-by-star info • Use + Add / ⇄ Swap to build your deck</span>
             <div class="filter-tabs" id="faction-filters">
-              <button class="filter-btn active" data-faction="all">All (25)</button>
-              <button class="filter-btn" data-faction="magic">✨ Magic (5)</button>
-              <button class="filter-btn" data-faction="nature">🌿 Nature (5)</button>
-              <button class="filter-btn" data-faction="engineer">⚙️ Engineer (5)</button>
-              <button class="filter-btn" data-faction="order">☀️ Order (5)</button>
-              <button class="filter-btn" data-faction="chaos">🔥 Chaos (5)</button>
-              <button class="filter-btn trans-filter" data-faction="transcendent">✦ Transcendent (5)</button>
+              <button class="filter-btn active" data-faction="all">All</button>
+              <button class="filter-btn" data-faction="engineer">⚙️ Engineer</button>
+              <button class="filter-btn" data-faction="magic">✨ Magic</button>
+              <button class="filter-btn" data-faction="nature">🌿 Nature</button>
+              <button class="filter-btn" data-faction="order">☀️ Order</button>
+              <button class="filter-btn" data-faction="chaos">🔥 Chaos</button>
             </div>
           </div>
           <div id="roster-grid" class="roster-grid"></div>
+        </div>
+
+        <!-- Board & Commander Selectors (compact) -->
+        <div class="config-grid two-col-config compact-config">
+          <div class="panel compact-panel">
+            <div class="panel-header compact-head"><h2>🗺️ Arena Board</h2></div>
+            <div id="board-list" class="chip-grid compact-chips"></div>
+          </div>
+          <div class="panel compact-panel">
+            <div class="panel-header compact-head"><h2>🎖️ Commander</h2></div>
+            <div id="commander-list" class="chip-grid compact-chips"></div>
+          </div>
         </div>
       </div>
 
@@ -413,10 +417,12 @@
     <!-- ==================== 5-BRANCH SKILL TREE SCREEN ==================== -->
     <section id="skill-tree-screen" class="screen">
       <div class="deck-seg" role="tablist" aria-label="Deck section">
-        <button class="deck-seg-btn" data-deck-view="deck">🃏 Champions</button>
-        <button class="deck-seg-btn active" data-deck-view="skills">🌳 Skill Tree</button>
+        <button class="deck-seg-btn" data-deck-view="deck">📚 Collection &amp; Deck</button>
+        <button class="deck-seg-btn active" data-deck-view="skills">🌳 Skill Tree &amp; Global Boosts</button>
       </div>
       <div class="skill-tree-scroll">
+        <!-- v0.5.13: Account-Wide Global Boosts (not tied to one Champion) -->
+        <div id="global-boosts-panel" class="panel global-boosts-panel"></div>
         <div class="panel skill-tree-header-panel">
           <div class="panel-header">
             <div>
@@ -594,6 +600,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=0.5.12"></script>
+  <script type="module" src="src/main.js?v=0.5.13"></script>
 </body>
 </html>

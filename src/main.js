@@ -20,10 +20,16 @@ import {
   getChampionSynergyPartners,
   computeGlobalCritPct,
   GLOBAL_CRIT_PER_LEVEL,
-} from "./data.js?v=0.5.12";
-import { MatchController } from "./engine.js?v=0.5.12";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.12";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.12";
+  BASE_GLOBAL_CRIT_PCT,
+  STAR_TIER_PERKS,
+  TIER_KEYS,
+  KAELIS_GEAR_TIERS,
+  TRANSCENDENT_TIER_TEXT,
+  computeSkillBonuses,
+} from "./data.js?v=0.5.13";
+import { MatchController } from "./engine.js?v=0.5.13";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.13";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.13";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -470,8 +476,57 @@ function isSkillNodeUnlocked(factionId, tier) {
   return prev ? (progression.skillRanks[prev.id] || 0) >= 1 : true;
 }
 
+
+// ==================== v0.5.13: ACCOUNT-WIDE GLOBAL BOOSTS PANEL ====================
+function renderGlobalBoosts() {
+  const panel = document.getElementById("global-boosts-panel");
+  if (!panel) return;
+  const critPct = computeGlobalCritPct(progression.levels);
+  const totalLevels = CHAMPIONS.reduce((s, c) => s + (getCardLevel(c.id) - 1), 0);
+  const bonuses = computeSkillBonuses(progression.skillRanks);
+  const season = getActiveSeason();
+  const pct = (v) => "+" + Math.round(v * 100) + "%";
+
+  const factionRows = FACTIONS.map((f) => {
+    const b = bonuses[f.id] || {};
+    const parts = [];
+    if (b.atk) parts.push(pct(b.atk) + " ATK");
+    if (b.speed) parts.push(pct(b.speed) + " Speed");
+    if (b.crit) parts.push(pct(b.crit) + " Crit");
+    if (b.critDmg) parts.push(pct(b.critDmg) + " Crit DMG");
+    if (b.specialty) parts.push("Specialty ×" + b.specialty);
+    if (b.trans) parts.push(pct(b.trans) + " Transcendent");
+    const ranks = (SKILL_TREE[f.id] || []).reduce((s, n) => s + (progression.skillRanks[n.id] || 0), 0);
+    return (
+      '<div class="gb-faction-row' + (parts.length ? " active" : "") + '" style="--fac-col:' + f.color + ';">' +
+      '<span class="gb-faction-name">' + f.icon + " " + f.name + "</span>" +
+      '<span class="gb-faction-bonus">' + (parts.length ? parts.join(" • ") : "No ranks yet") + "</span>" +
+      '<span class="gb-faction-ranks">' + ranks + " ranks</span>" +
+      "</div>"
+    );
+  }).join("");
+
+  const blessed = season.champions.map((id) => (CHAMPION_MAP[id] ? CHAMPION_MAP[id].name : id)).join(" & ");
+  const { sum, max } = getTotalSkillRanks();
+
+  panel.innerHTML =
+    '<div class="panel-header compact-head"><h2>🌐 Account-Wide Global Boosts</h2>' +
+    '<span class="hint">Overall boosts that power up your whole account — not tied to one specific Champion.</span></div>' +
+    '<div class="gb-grid">' +
+    '<div class="gb-card gb-crit"><span class="gb-ico">💥</span><div><span class="gb-lbl">Global Crit Damage</span>' +
+    '<strong class="gb-val">' + critPct + "%</strong>" +
+    '<span class="gb-sub">Base ' + BASE_GLOBAL_CRIT_PCT + "% + " + GLOBAL_CRIT_PER_LEVEL + "% per Champion level (" + totalLevels + " levels across roster)</span></div></div>" +
+    '<div class="gb-card gb-season"><span class="gb-ico">' + season.icon + '</span><div><span class="gb-lbl">Active Seasonal Blessing</span>' +
+    '<strong class="gb-val">' + season.name + "</strong>" +
+    '<span class="gb-sub">🌸 ' + blessed + ": " + season.perkText + "</span></div></div>" +
+    "</div>" +
+    '<div class="gb-skill-block"><div class="gb-skill-head"><span>🌳 Faction Skill Tree Bonuses</span><span class="gb-faction-ranks">' + sum + "/" + max + " ranks</span></div>" +
+    '<div class="gb-faction-list">' + factionRows + "</div></div>";
+}
+
 function renderSkillTree() {
   syncHubHeader();
+  renderGlobalBoosts();
   const { sum, max } = getTotalSkillRanks();
   skillTreeHint.textContent = progression.sandbox
     ? "Sandbox ON — click any node freely to test full RD2 Skill Tree builds (" + sum + "/" + max + " ranks active)!"
@@ -561,42 +616,129 @@ btnSkillReset.addEventListener("click", () => {
   renderSkillTree();
 });
 
-// ==================== DECK BUILDER RENDER ====================
+
+// ==================== v0.5.13: DECK COLLECTION + DECK BUILDER ====================
+const deckSwapBannerEl = document.getElementById("deck-swap-banner");
+// When set, the next tapped Active Deck slot is replaced by this Champion.
+let pendingSwapId = null;
+
+function deckActionLabel(c) {
+  if (!isChampionUnlocked(c)) return c.isTranscendentCard ? "🔒 Locked" : "🪙 Unlock";
+  if (loadoutState.deck.includes(c.id)) return "✓ In Deck";
+  if (pendingSwapId === c.id) return "⇄ Pick slot";
+  return loadoutState.deck.length < 5 ? "+ Add" : "⇄ Swap";
+}
+
+// Adds / removes / starts a swap for Champion c. Returns true if the deck changed.
+function toggleDeckMembership(c) {
+  if (!isChampionUnlocked(c)) {
+    if (!c.isTranscendentCard && unlockBaseChampion(c)) {
+      showDeckToast("🎉 Unlocked " + c.name + "!");
+      return true;
+    }
+    openChampionModal(c);
+    return false;
+  }
+  if (loadoutState.deck.includes(c.id)) {
+    loadoutState.deck = loadoutState.deck.filter((x) => x !== c.id);
+    if (pendingSwapId === c.id) pendingSwapId = null;
+    showDeckToast("Removed " + c.name + " from your Active Deck");
+    return true;
+  }
+  const counterpart = getCounterpartId(c.id);
+  if (counterpart && loadoutState.deck.includes(counterpart)) {
+    const cpName = CHAMPION_MAP[counterpart].name;
+    loadoutState.deck = loadoutState.deck.map((x) => (x === counterpart ? c.id : x));
+    pendingSwapId = null;
+    showDeckToast("Swapped " + cpName + " → " + c.name + " (can't field both forms together)");
+    return true;
+  }
+  if (loadoutState.deck.length < 5) {
+    loadoutState.deck.push(c.id);
+    pendingSwapId = null;
+    showDeckToast("➕ Added " + c.name + " to your Active Deck");
+    return true;
+  }
+  pendingSwapId = pendingSwapId === c.id ? null : c.id;
+  if (pendingSwapId) showDeckToast("⇄ Deck full — tap the Active Deck slot to replace with " + c.name);
+  return false;
+}
+
+function completeSwap(slotIdx) {
+  const incoming = CHAMPION_MAP[pendingSwapId];
+  if (!incoming) { pendingSwapId = null; return; }
+  const outgoingId = loadoutState.deck[slotIdx];
+  const counterpart = getCounterpartId(incoming.id);
+  if (counterpart && loadoutState.deck.includes(counterpart) && outgoingId !== counterpart) {
+    showDeckToast("Can't field both " + incoming.name + " and " + CHAMPION_MAP[counterpart].name + " — replace " + CHAMPION_MAP[counterpart].name + "'s slot");
+    return;
+  }
+  if (outgoingId) loadoutState.deck[slotIdx] = incoming.id;
+  else loadoutState.deck.push(incoming.id);
+  pendingSwapId = null;
+  showDeckToast("⇄ " + incoming.name + " replaced " + (outgoingId ? CHAMPION_MAP[outgoingId].name : "an empty slot") + " in Slot " + (slotIdx + 1));
+  renderLoadout();
+}
+
 function renderLoadout() {
   syncHubHeader();
+  if (pendingSwapId && (loadoutState.deck.includes(pendingSwapId) || loadoutState.deck.length < 5)) pendingSwapId = null;
   deckCountEl.textContent = String(loadoutState.deck.length);
   btnStartMatch.disabled = loadoutState.deck.length !== 5;
 
   const unlockedCount = CHAMPIONS.filter((c) => isChampionUnlocked(c)).length;
-  rosterTitleEl.textContent = "Champion Roster (" + unlockedCount + "/25 Unlocked • No Rarity Caps)";
+  rosterTitleEl.textContent = "Champion Collection (" + unlockedCount + "/25 Unlocked • " + loadoutState.deck.length + "/5 in Deck)";
 
   const season = getActiveSeason();
   const blessedSet = new Set(season.champions);
 
   activeDeckEl.innerHTML = "";
+  activeDeckEl.classList.toggle("swap-mode", Boolean(pendingSwapId));
   for (let i = 0; i < 5; i++) {
     const id = loadoutState.deck[i];
     const slot = document.createElement("div");
     if (id) {
       const c = CHAMPION_MAP[id];
       const fDef = FACTION_MAP[c.factionId];
-      slot.className = "deck-slot" + (c.isTranscendentCard ? " transcendent-slot" : "");
+      slot.className = "deck-slot" + (c.isTranscendentCard ? " transcendent-slot" : "") + (pendingSwapId ? " swap-target" : "");
       slot.innerHTML =
         '<img src="' + getChampionSprite(id, c.isTranscendentCard ? 7 : 5) + '" alt="' + c.name + '" />' +
-        '<span class="slot-badge">' + (c.isTranscendentCard ? "✦T" : (fDef ? fDef.icon : "#" + (i + 1))) + "</span>" +
-        '<span class="slot-remove" title="Remove">✕</span>' +
+        '<span class="slot-badge">' + (c.isTranscendentCard ? "✦" : (fDef ? fDef.icon : "") + " " + (i + 1)) + "</span>" +
+        (pendingSwapId ? '<span class="slot-swap-hint">⇄</span>' : '<span class="slot-remove" title="Remove">✕</span>') +
         '<div class="slot-name">' + (blessedSet.has(id) ? "🌸 " : "") + c.name.split(" ")[0] + "</div>";
-      slot.querySelector(".slot-remove").addEventListener("click", (e) => {
-        e.stopPropagation();
-        loadoutState.deck.splice(i, 1);
-        renderLoadout();
+      const rm = slot.querySelector(".slot-remove");
+      if (rm) {
+        rm.addEventListener("click", (e) => {
+          e.stopPropagation();
+          loadoutState.deck.splice(i, 1);
+          renderLoadout();
+        });
+      }
+      slot.addEventListener("click", () => {
+        if (pendingSwapId) completeSwap(i);
+        else openChampionModal(c);
       });
-      slot.addEventListener("click", () => openChampionModal(c));
     } else {
-      slot.className = "deck-slot empty";
-      slot.textContent = "+ Slot " + (i + 1);
+      slot.className = "deck-slot empty" + (pendingSwapId ? " swap-target" : "");
+      slot.textContent = pendingSwapId ? "⇄ Here" : "+ Slot " + (i + 1);
+      slot.addEventListener("click", () => { if (pendingSwapId) completeSwap(i); });
     }
     activeDeckEl.appendChild(slot);
+  }
+
+  if (deckSwapBannerEl) {
+    if (pendingSwapId && CHAMPION_MAP[pendingSwapId]) {
+      deckSwapBannerEl.classList.remove("hidden");
+      deckSwapBannerEl.innerHTML = '<span>⇄ Tap a slot above to swap in <strong>' + CHAMPION_MAP[pendingSwapId].name + "</strong></span>" +
+        '<button class="swap-cancel-btn" id="btn-cancel-swap">Cancel</button>';
+      deckSwapBannerEl.querySelector("#btn-cancel-swap").addEventListener("click", () => {
+        pendingSwapId = null;
+        renderLoadout();
+      });
+    } else {
+      deckSwapBannerEl.classList.add("hidden");
+      deckSwapBannerEl.innerHTML = "";
+    }
   }
 
   // Cross-Champion Deck Synergies bar
@@ -607,7 +749,7 @@ function renderLoadout() {
     }
     const sel = activeSyns.find((s) => s.id === loadoutState.selectedSynergyId) || activeSyns[0];
     deckSynergyBarEl.innerHTML =
-      '<div class="syn-label">⚡ Active Deck Synergies (' + activeSyns.length + "):</div>" +
+      '<div class="syn-label">⚡ Deck Synergies (' + activeSyns.length + "):</div>" +
       '<div class="syn-pills">' +
       activeSyns
         .map(
@@ -646,17 +788,19 @@ function renderLoadout() {
       loadoutState.deck = [...p.champions];
       loadoutState.boardId = p.board;
       loadoutState.commanderId = p.commander;
+      pendingSwapId = null;
       renderLoadout();
     });
     presetRowEl.appendChild(btn);
   }
 
-  // Boards
+  // Boards (compact selectors)
   boardListEl.innerHTML = "";
   for (const b of ARENA_BOARDS) {
     const chip = document.createElement("button");
-    chip.className = "chip" + (loadoutState.boardId === b.id ? " active" : "");
-    chip.innerHTML = '<div class="chip-title">' + b.icon + " " + b.name + '</div><div class="chip-desc">' + b.desc + "</div>";
+    chip.className = "chip compact-chip" + (loadoutState.boardId === b.id ? " active" : "");
+    chip.title = b.desc;
+    chip.innerHTML = '<div class="chip-title">' + b.icon + " " + b.name + "</div>";
     chip.addEventListener("click", () => {
       loadoutState.boardId = b.id;
       renderLoadout();
@@ -664,12 +808,13 @@ function renderLoadout() {
     boardListEl.appendChild(chip);
   }
 
-  // Commanders
+  // Commanders (compact selectors)
   commanderListEl.innerHTML = "";
   for (const c of COMMANDERS) {
     const chip = document.createElement("button");
-    chip.className = "chip" + (loadoutState.commanderId === c.id ? " active" : "");
-    chip.innerHTML = '<div class="chip-title">' + c.icon + " " + c.name + '</div><div class="chip-desc">' + c.desc + "</div>";
+    chip.className = "chip compact-chip" + (loadoutState.commanderId === c.id ? " active" : "");
+    chip.title = c.desc;
+    chip.innerHTML = '<div class="chip-title">' + c.icon + " " + c.name + "</div>";
     chip.addEventListener("click", () => {
       loadoutState.commanderId = c.id;
       renderLoadout();
@@ -677,13 +822,9 @@ function renderLoadout() {
     commanderListEl.appendChild(chip);
   }
 
-  // Roster (filtered by 5 Factions or Transcendent — NO rarity caps!)
+  // Champion Collection (filtered by the 5 Factions — NO rarity caps!)
   rosterGridEl.innerHTML = "";
-  const list = CHAMPIONS.filter((c) => {
-    if (loadoutState.factionFilter === "all") return true;
-    if (loadoutState.factionFilter === "transcendent") return Boolean(c.isTranscendentCard);
-    return c.factionId === loadoutState.factionFilter;
-  });
+  const list = CHAMPIONS.filter((c) => loadoutState.factionFilter === "all" || c.factionId === loadoutState.factionFilter);
 
   for (const c of list) {
     const inDeck = loadoutState.deck.includes(c.id);
@@ -692,13 +833,15 @@ function renderLoadout() {
     const fDef = FACTION_MAP[c.factionId];
     const isBlessed = blessedSet.has(c.id);
     const card = document.createElement("div");
+    card.dataset.champId = c.id;
     card.className =
-      "champ-card" +
+      "champ-card collection-card" +
       (inDeck ? " in-deck" : "") +
       (c.isTranscendentCard ? " transcendent-card" : "") +
-      (!unlocked ? " locked-card" : "");
+      (!unlocked ? " locked-card" : "") +
+      (pendingSwapId === c.id ? " swap-pending" : "");
 
-    const thumbStage = c.isTranscendentCard ? 7 : 5;
+    const thumbStage = c.isTranscendentCard ? 7 : 3;
     let lockTag = "";
     if (!unlocked) {
       lockTag = c.isTranscendentCard
@@ -710,44 +853,22 @@ function renderLoadout() {
       '<div class="thumb-wrap">' +
       '<img class="thumb" src="' + getChampionSprite(c.id, thumbStage) + '" alt="' + c.name + '" loading="lazy" />' +
       '<span class="faction-chip-badge" style="color:' + (fDef ? fDef.color : "#fff") + ';">' + (isBlessed ? "🌸 " : "") + (fDef ? fDef.icon : "") + "</span>" +
-      (c.isTranscendentCard ? '<span class="trans-pill">✦ TRANSCENDENT</span>' : "") +
+      (inDeck ? '<span class="in-deck-badge">IN DECK</span>' : "") +
+      (c.isTranscendentCard ? '<span class="trans-badge-corner" title="Transcendent">✦</span>' : "") +
       lockTag +
       "</div>" +
       '<div class="champ-card-body">' +
-      '<span class="rarity-tag ' + c.rarity + '">' + (c.isTranscendentCard ? "Transcendent" : c.faction) + "</span>" +
       '<div class="champ-name">' + c.name + "</div>" +
       '<div class="champ-role">' + c.role + (!progression.sandbox && unlocked ? " · Lv." + cardLv : "") + "</div>" +
       '<div class="card-actions">' +
-      '<button class="card-btn toggle-btn">' + (!unlocked ? (c.isTranscendentCard ? "🔒 Locked" : "🪙 Unlock") : inDeck ? "✓ In Deck" : "+ Add") + "</button>" +
-      '<button class="card-btn info-btn">2.5D</button>' +
+      '<button class="card-btn toggle-btn' + (inDeck ? " is-in" : "") + '">' + deckActionLabel(c) + "</button>" +
+      '<button class="card-btn info-btn" title="Character Info">ℹ️</button>' +
       "</div>" +
       "</div>";
 
     card.querySelector(".toggle-btn").addEventListener("click", (e) => {
       e.stopPropagation();
-      if (!unlocked) {
-        if (!c.isTranscendentCard && unlockBaseChampion(c)) {
-          showDeckToast("🎉 Unlocked " + c.name + "!");
-          renderLoadout();
-        } else {
-          openChampionModal(c);
-        }
-        return;
-      }
-      if (inDeck) {
-        loadoutState.deck = loadoutState.deck.filter((x) => x !== c.id);
-      } else {
-        const counterpart = getCounterpartId(c.id);
-        if (counterpart && loadoutState.deck.includes(counterpart)) {
-          const cpName = CHAMPION_MAP[counterpart].name;
-          loadoutState.deck = loadoutState.deck.map((x) => (x === counterpart ? c.id : x));
-          showDeckToast("Swapped " + cpName + " → " + c.name + " (can't field both forms together)");
-        } else if (loadoutState.deck.length < 5) {
-          loadoutState.deck.push(c.id);
-        } else {
-          showDeckToast("Deck is full (5/5) — remove a Champion first!");
-        }
-      }
+      toggleDeckMembership(c);
       renderLoadout();
     });
     card.querySelector(".info-btn").addEventListener("click", (e) => {
@@ -867,11 +988,142 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
   modalParticleRaf = requestAnimationFrame(tick);
 }
 
+
+// ==================== v0.5.13: PLANTS ON FIRE-STYLE CHARACTER INFO PAGE ====================
+const INFO_ASSET_V = "?v=0.5.13";
+
+function isKaelisGearChamp(c) {
+  return c.id === "kaelis-gearhart";
+}
+
+// Tier options for a Champion's Info page.
+function getInfoTiers(c) {
+  if (isKaelisGearChamp(c)) return KAELIS_GEAR_TIERS.map((g) => ({ key: g.key, label: g.label, statStar: g.statStar, art: g.art }));
+  return TIER_KEYS.map((s) => ({ key: String(s), label: s + "★", statStar: s, art: s }));
+}
+
+function hasTranscendentTier(c) {
+  return Boolean(c.isTranscendentCard || (c.transcendentId && CHAMPION_MAP[c.transcendentId]));
+}
+
+function getTranscendentIdFor(c) {
+  return c.isTranscendentCard ? c.id : c.transcendentId || null;
+}
+
+// Portrait for a tier. There is no _s2.jpg, so 2★ reuses the 1★ art.
+function getInfoPortrait(c, tier) {
+  if (c.isTranscendentCard || tier.key === "T") {
+    const baseId = c.isTranscendentCard ? c.baseId : c.id;
+    return "assets/champions/" + baseId + "_sT.jpg" + INFO_ASSET_V;
+  }
+  const art = tier.art;
+  const suffix = art >= 6 ? "s7" : art >= 4 ? "s5" : art >= 3 ? "s3" : "s1";
+  return "assets/champions/" + c.id + "_" + suffix + ".jpg" + INFO_ASSET_V;
+}
+
+function computeTierStats(c, tier, cardLv) {
+  const star = tier.statStar;
+  let atk = c.baseDamage * (1 + Math.max(0, cardLv - 1) * 0.03) * (1 + (star - 1) * 0.32);
+  let rate = c.fireRate * (1 + (star - 1) * 0.48);
+  if (isKaelisGearChamp(c)) {
+    const g = KAELIS_GEAR_TIERS.find((x) => x.key === tier.key) || KAELIS_GEAR_TIERS[0];
+    atk *= 1 + Math.max(0, g.gears - 1) * 0.30;
+  }
+  return { atk, rate, dps: atk * rate };
+}
+
+function tierBadgeText(c, tier) {
+  if (tier.key === "T") return "✦ Transcendent";
+  if (isKaelisGearChamp(c)) return "⚙️ " + tier.label + " Connected";
+  return tier.label + " Preview";
+}
+
+function fmtNum(n, d = 0) {
+  return n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+function renderTierReadout(c, tier, cardLv) {
+  const tiers = getInfoTiers(c);
+  const base = computeTierStats(c, tiers[0], cardLv);
+  const isT = tier.key === "T";
+  const st = computeTierStats(c, isT ? tiers[tiers.length - 1] : tier, cardLv);
+  const perkMap = STAR_TIER_PERKS[c.id] || {};
+  const tId = getTranscendentIdFor(c);
+  let trait;
+  if (isT) {
+    const tp = STAR_TIER_PERKS[tId] || {};
+    trait = c.isTranscendentCard ? (perkMap[tiers[tiers.length - 1].key] || {}).trait : (tp["1"] || {}).trait;
+  } else {
+    trait = (perkMap[tier.key] || {}).trait || c.role;
+  }
+  const showDelta = isT ? true : tier.key !== tiers[0].key;
+  const delta = (val, baseVal, d) => {
+    if (!showDelta) return "";
+    const diff = val - baseVal;
+    if (Math.abs(diff) < 0.005) return "";
+    const pct = baseVal > 0 ? Math.round((diff / baseVal) * 100) : 0;
+    return '<span class="tier-delta">+' + fmtNum(diff, d) + " (+" + pct + "%)</span>";
+  };
+  const vsLabel = isKaelisGearChamp(c) ? "vs 1 Gear" : "vs 1★";
+  return (
+    '<div class="tier-readout-head"><span>📊 Live Stats — <strong id="tier-readout-label">' + (isT ? "✦ Transcendent" : tier.label) + "</strong></span>" +
+    '<span class="tier-readout-note">Champion Lv.' + cardLv + (showDelta ? " • gains " + vsLabel : " • base tier") + "</span></div>" +
+    '<div class="tier-stats-grid" id="tier-stats-grid">' +
+    '<div class="tier-stat"><span class="tier-stat-lbl">⚔️ ATK</span><span class="tier-stat-val" data-stat="atk">' + fmtNum(st.atk, 1) + "</span>" + delta(st.atk, base.atk, 1) + "</div>" +
+    '<div class="tier-stat"><span class="tier-stat-lbl">⏱️ Fire Rate</span><span class="tier-stat-val" data-stat="rate">' + fmtNum(st.rate, 2) + '/s</span>' + delta(st.rate, base.rate, 2) + "</div>" +
+    '<div class="tier-stat"><span class="tier-stat-lbl">💥 Est. DPS</span><span class="tier-stat-val" data-stat="dps">' + fmtNum(st.dps, 1) + "</span>" + delta(st.dps, base.dps, 1) + "</div>" +
+    '<div class="tier-stat tier-stat-trait"><span class="tier-stat-lbl">✨ Special / Merge Trait</span><span class="tier-stat-val trait-val" data-stat="trait">' + trait + "</span></div>" +
+    "</div>"
+  );
+}
+
+function renderTierProgression(c, tier) {
+  const tiers = getInfoTiers(c);
+  const perkMap = STAR_TIER_PERKS[c.id] || {};
+  const isT = tier.key === "T";
+  const selIdx = isT ? tiers.length : tiers.findIndex((t) => t.key === tier.key);
+  const rows = tiers.map((t, idx) => {
+    const p = perkMap[t.key] || { trait: "", text: "" };
+    const state = idx === selIdx ? "selected" : idx < selIdx ? "reached" : "locked";
+    const tag = idx === 0 ? "Base" : idx === selIdx ? "NEW" : idx < selIdx ? "✓" : "🔒";
+    return (
+      '<div class="tier-prog-row ' + state + '" data-tier-row="' + t.key + '">' +
+      '<span class="tier-prog-badge">' + t.label + "</span>" +
+      '<div class="tier-prog-text"><strong>' + p.trait + "</strong><span>" + p.text + "</span></div>" +
+      '<span class="tier-prog-state">' + tag + "</span>" +
+      "</div>"
+    );
+  });
+  const tId = getTranscendentIdFor(c);
+  if (tId && TRANSCENDENT_TIER_TEXT[tId]) {
+    const state = isT ? "selected" : "locked trans-row";
+    rows.push(
+      '<div class="tier-prog-row ' + state + '" data-tier-row="T">' +
+      '<span class="tier-prog-badge">✦ T</span>' +
+      '<div class="tier-prog-text"><strong>Transcendent Form</strong><span>' + TRANSCENDENT_TIER_TEXT[tId] + "</span></div>" +
+      '<span class="tier-prog-state">' + (isT ? "NEW" : "🔒") + "</span>" +
+      "</div>"
+    );
+  }
+  return (
+    '<div class="tier-prog-section"><div class="tier-prog-head"><h3>⭐ ' + (isKaelisGearChamp(c) ? "Connected Gear Progression" : "Star / Merge Progression") + "</h3>" +
+    '<span class="tier-prog-legend">Highlighted = selected tier</span></div>' +
+    '<div class="tier-prog-list" id="tier-prog-list">' + rows.join("") + "</div></div>"
+  );
+}
+
 function openChampionModal(c, initialStar = null) {
   stopModalParticles();
   const isTrans = Boolean(c.isTranscendentCard);
   const tModes = TRANSCENDENT_MODES[c.id] || null;
-  let previewStar = initialStar || (isTrans ? 7 : 5);
+  const tiers = getInfoTiers(c);
+  // Default view starts at the base tier (1★ / 1 Gear), like Plants on Fire.
+  let tier = tiers[0];
+  if (initialStar && initialStar !== "T") {
+    const found = tiers.find((t) => t.key === String(initialStar));
+    if (found) tier = found;
+  }
+  if (isTrans && (initialStar === null || initialStar === "T")) tier = { key: "T", label: "✦ Transcendent", statStar: 7, art: 7 };
   let activeModeIdx = 0;
 
   const partners = getChampionSynergyPartners(c.id);
@@ -883,26 +1135,25 @@ function openChampionModal(c, initialStar = null) {
   const baseDef = c.baseId ? CHAMPION_MAP[c.baseId] : null;
   const baseLv = c.baseId ? getCardLevel(c.baseId) : 0;
 
+  // Champion Level (compact) — no account-wide boost numbers here.
   let progHtml = "";
   if (!unlocked && isTrans && baseDef) {
     progHtml =
-      '<div class="prog-upgrade-box">' +
+      '<div class="prog-upgrade-box compact-level-box">' +
       '<div><strong>🔒 Transcendent Locked</strong><br/><span style="color:#94a3b8;">Upgrade ' + baseDef.name + " to Lv.10 (" + baseLv + "/10) to unlock!</span></div>" +
       '<button class="prog-upgrade-btn" id="btn-jump-base">View Base</button>' +
       "</div>";
   } else if (!unlocked && !isTrans) {
     const uCost = c.unlockCost || 250;
     progHtml =
-      '<div class="prog-upgrade-box">' +
+      '<div class="prog-upgrade-box compact-level-box">' +
       '<div><strong>🔒 Champion Locked</strong><br/><span style="color:#94a3b8;">Unlock permanently for Progression Mode (🪙 ' + progression.gold.toLocaleString() + " available)</span></div>" +
       '<button class="prog-upgrade-btn" id="btn-unlock-card"' + (progression.gold < uCost ? " disabled" : "") + ">Unlock 🪙 " + uCost + "</button>" +
       "</div>";
   } else {
-    const globalCritNow = computeGlobalCritPct(progression.levels);
-    const critContrib = (cardLv - 1) * GLOBAL_CRIT_PER_LEVEL;
     const actionBtns = progression.sandbox
       ? '<div class="prog-upgrade-actions">' +
-        (cardLv < 10 ? '<button class="prog-upgrade-btn" id="btn-upgrade-card">⬆ Lv.' + (cardLv + 1) + ' (Free)</button>' : '<span style="color:#4ade80;font-weight:900;font-size:11px;">✦ MAX LV.10</span>') +
+        (cardLv < 10 ? '<button class="prog-upgrade-btn" id="btn-upgrade-card">⬆ Lv.' + (cardLv + 1) + " (Free)</button>" : '<span style="color:#4ade80;font-weight:900;font-size:11px;">✦ MAX LV.10</span>') +
         (cardLv < 10 ? '<button class="prog-upgrade-btn secondary" id="btn-max-card">MAX</button>' : "") +
         (cardLv > 1 ? '<button class="prog-upgrade-btn secondary" id="btn-reset-card">Reset Lv.1</button>' : "") +
         "</div>"
@@ -910,8 +1161,8 @@ function openChampionModal(c, initialStar = null) {
         ? '<button class="prog-upgrade-btn" id="btn-upgrade-card"' + (progression.gold < upgCost ? " disabled" : "") + ">⬆ Lv." + (cardLv + 1) + " • 🪙 " + upgCost + "</button>"
         : '<span style="color:#4ade80;font-weight:900;font-size:11px;">✦ MAX LV.10</span>');
     progHtml =
-      '<div class="prog-upgrade-box">' +
-      '<div><strong>Champion Level: Lv.' + cardLv + '/10</strong><br/><span style="color:#cbd5e1;">+' + ((cardLv - 1) * 3) + "% Base ATK • <span style=\"color:#fda4af;\">+" + critContrib + "% Global Crit</span> (Total " + globalCritNow + "%)</span></div>" +
+      '<div class="prog-upgrade-box compact-level-box">' +
+      '<div><strong>Champion Level: Lv.' + cardLv + '/10</strong><br/><span style="color:#cbd5e1;">+' + ((cardLv - 1) * 3) + "% Base ATK from her Champion Level</span></div>" +
       actionBtns +
       "</div>";
   }
@@ -924,8 +1175,8 @@ function openChampionModal(c, initialStar = null) {
     { lv: 10, text: mDef.lv10 },
   ].filter((m) => m.text);
   const milestonesHtml = milestoneRows.length > 0
-    ? '<div class="milestone-section">' +
-      '<div class="milestone-header"><h3>✦ Individual Ability Milestones</h3><span class="milestone-crit-badge">💥 Global Crit: ' + computeGlobalCritPct(progression.levels) + "%</span></div>" +
+    ? '<div class="milestone-section compact-milestones">' +
+      '<div class="milestone-header"><h3>✦ Ability Milestones (Lv. 3 / 6 / 9 / 10)</h3></div>' +
       '<div class="milestone-list">' +
       milestoneRows.map((m) => {
         const isOn = cardLv >= m.lv;
@@ -938,42 +1189,18 @@ function openChampionModal(c, initialStar = null) {
       "</div></div>"
     : "";
 
-  let stageButtonsHtml = "";
-  if (isTrans && tModes) {
-    stageButtonsHtml =
-      tModes
-        .map(
-          (m, idx) =>
-            '<button class="stage-pill-btn' + (idx === 0 ? " active" : "") + '" data-mode-idx="' + idx + '" style="border-color:' + m.color + ';">' +
-            m.icon + " " + m.name +
-            "</button>"
-        )
-        .join("") +
-      '<button class="stage-pill-btn" id="btn-view-base-card">← Base Form</button>';
-  } else {
-    const stages = c.id === "kaelis-gearhart"
-      ? [
-          { label: "1 Gear", star: 1 },
-          { label: "2 Gears", star: 3 },
-          { label: "3–4 Gears", star: 5 },
-          { label: "5+ Gears", star: 7 },
-        ]
-      : [
-          { label: "1★", star: 1 },
-          { label: "3★", star: 3 },
-          { label: "5★", star: 5 },
-          { label: "7★", star: 7 },
-        ];
-    stageButtonsHtml = stages
-      .map(
-        (s) =>
-          '<button class="stage-pill-btn' + (s.star === previewStar ? " active" : "") + '" data-star="' + s.star + '">' + s.label + "</button>"
-      )
-      .join("");
-    if (c.transcendentId && CHAMPION_MAP[c.transcendentId]) {
-      stageButtonsHtml += '<button class="stage-pill-btn trans-jump" id="btn-view-trans-card">✦ View Transcendent</button>';
-    }
+  // Star / Merge tier selector pills
+  let stageButtonsHtml = tiers
+    .map((t) => '<button class="stage-pill-btn tier-pill' + (t.key === tier.key ? " active" : "") + '" data-tier="' + t.key + '">' + t.label + "</button>")
+    .join("");
+  if (hasTranscendentTier(c)) {
+    stageButtonsHtml += '<button class="stage-pill-btn tier-pill trans-jump' + (tier.key === "T" ? " active" : "") + '" data-tier="T">✦ Transcendent</button>';
   }
+  const modeButtonsHtml = isTrans && tModes
+    ? '<div class="stage-pills mode-pills">' +
+      tModes.map((m, idx) => '<button class="stage-pill-btn mode-pill' + (idx === 0 ? " active" : "") + '" data-mode-idx="' + idx + '" style="border-color:' + m.color + ';">' + m.icon + " " + m.name + "</button>").join("") +
+      '<button class="stage-pill-btn" id="btn-view-base-card">← Base Form</button></div>'
+    : "";
 
   const dualModeHtml = tModes
     ? '<div class="dual-mode-box" id="dual-mode-box"><strong>' + tModes[0].icon + " Dual-Mode Twist (" + tModes[0].name + "):</strong> " + tModes[0].desc + "</div>"
@@ -999,33 +1226,36 @@ function openChampionModal(c, initialStar = null) {
 
   const accentColor = isTrans && tModes ? tModes[0].color : c.color;
   const fDef = FACTION_MAP[c.factionId];
+  const inDeck = loadoutState.deck.includes(c.id);
 
   champModalBody.innerHTML =
-    '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">' +
+    '<div class="info-title-row">' +
     '<span class="rarity-tag ' + c.rarity + '">' + (isTrans ? "✦ TRANSCENDENT" : (fDef ? fDef.icon + " " + fDef.name : c.faction)) + "</span>" +
-    '<span style="font-size:11px;color:#94a3b8;">' + c.role + "</span>" +
+    '<span class="info-role">' + c.role + "</span>" +
+    (inDeck ? '<span class="in-deck-badge inline">IN DECK</span>' : "") +
     "</div>" +
-    '<h2 style="font-size:19px;margin-bottom:2px;">' + c.name + "</h2>" +
-    '<div class="stage-25d-wrap">' +
+    '<h2 class="info-name">' + c.name + "</h2>" +
+    '<div class="stage-25d-wrap info-stage-wrap">' +
     '<div class="stage-25d-card' + (isTrans ? " is-trans" : "") + '" id="stage-25d-card" style="--stage-accent:' + accentColor + ";--stage-glow:" + accentColor + '66;">' +
     '<canvas class="stage-particles back" id="stage-p-back"></canvas>' +
-    '<img class="stage-25d-img" id="stage-25d-img" src="' + getChampionSprite(c.id, previewStar) + '" alt="' + c.name + '" />' +
+    '<img class="stage-25d-img" id="stage-25d-img" src="' + getInfoPortrait(c, tier) + '" alt="' + c.name + '" />' +
     '<canvas class="stage-particles front" id="stage-p-front"></canvas>' +
     '<div class="stage-holo-sheen"></div>' +
-    '<div class="stage-badge-bottom" id="stage-badge-bottom">' +
-    (isTrans && tModes ? tModes[0].icon + " " + tModes[0].name : (c.id === "kaelis-gearhart" ? "Connected Tier " + previewStar + "★" : previewStar + "★ Glamour")) +
+    '<div class="stage-badge-bottom" id="stage-badge-bottom">' + tierBadgeText(c, tier) + "</div>" +
     "</div>" +
     "</div>" +
-    '<div class="stage-pills">' + stageButtonsHtml + "</div>" +
-    "</div>" +
+    '<div class="stage-pills tier-pills" id="tier-pills" role="tablist" aria-label="Star / merge tier">' + stageButtonsHtml + "</div>" +
+    modeButtonsHtml +
+    '<div class="tier-readout" id="tier-readout">' + renderTierReadout(c, tier, cardLv) + "</div>" +
+    '<div id="tier-progression">' + renderTierProgression(c, tier) + "</div>" +
+    '<div class="info-deck-actions" id="info-deck-actions"></div>' +
     dualModeHtml +
+    '<p class="info-summary">' + c.summary + "</p>" +
     progHtml +
     milestonesHtml +
-    '<p style="font-size:13px;color:#cbd5e1;margin-top:8px;">' + c.summary + "</p>" +
-    '<p style="font-size:12px;color:#94a3b8;margin-top:4px;"><strong>Scaling:</strong> ' + c.starNotes + "</p>" +
     partnerHtml +
-    '<h3 style="font-size:12px;color:#fde047;margin-top:10px;text-transform:uppercase;">In-Match SP Upgrade Perks (Lv.1–Lv.5)</h3>' +
-    '<ul class="perk-list">' + perksHtml + "</ul>";
+    '<details class="info-sp-perks"><summary>In-Match SP Upgrade Perks (Lv.1–Lv.5)</summary>' +
+    '<ul class="perk-list">' + perksHtml + "</ul></details>";
 
   const stageCard = champModalBody.querySelector("#stage-25d-card");
   const stageImg = champModalBody.querySelector("#stage-25d-img");
@@ -1035,19 +1265,104 @@ function openChampionModal(c, initialStar = null) {
 
   startStageParticles(backCanvas, frontCanvas, getParticleTheme(c, isTrans && tModes ? tModes[0].color : null));
 
-  // v0.5.9: live spring physics (tilt + phone-motion/tap/drag jiggle) replaces the old static tilt
   if (stageCard && stageImg) attachLiveStage(stageCard, stageImg, { champId: c.id });
 
-  champModalBody.querySelectorAll(".stage-pill-btn[data-star]").forEach((btn) => {
+  const refreshTier = () => {
+    stageImg.src = getInfoPortrait(c, tier);
+    stageBadge.textContent = tierBadgeText(c, tier);
+    champModalBody.querySelector("#tier-readout").innerHTML = renderTierReadout(c, tier, cardLv);
+    champModalBody.querySelector("#tier-progression").innerHTML = renderTierProgression(c, tier);
+    champModalBody.querySelectorAll(".tier-pill").forEach((b) => b.classList.toggle("active", b.dataset.tier === tier.key));
+    stageCard.classList.toggle("is-trans", isTrans || tier.key === "T");
+    champModalBody.dataset.tier = tier.key;
+    popLiveStage(stageCard, 1.0);
+  };
+  champModalBody.dataset.tier = tier.key;
+  champModalBody.dataset.champId = c.id;
+
+  champModalBody.querySelectorAll(".tier-pill[data-tier]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      previewStar = Number(btn.dataset.star);
-      stageImg.src = getChampionSprite(c.id, previewStar);
-      stageBadge.textContent = c.id === "kaelis-gearhart" ? btn.textContent + " Art" : previewStar + "★ Glamour";
-      champModalBody.querySelectorAll(".stage-pill-btn[data-star]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      popLiveStage(stageCard, 1.0);
+      const key = btn.dataset.tier;
+      if (key === "T") {
+        if (isTrans) {
+          tier = { key: "T", label: "✦ Transcendent", statStar: 7, art: 7 };
+          refreshTier();
+          return;
+        }
+        const tc = CHAMPION_MAP[c.transcendentId];
+        if (tc) openChampionModal(tc, "T");
+        return;
+      }
+      const found = tiers.find((t) => t.key === key);
+      if (!found) return;
+      if (isTrans) {
+        // Star tiers on a Transcendent card preview that star of her Transcendent form.
+        tier = found;
+        refreshTier();
+        // keep the Transcendent art on every star of the T card
+        stageImg.src = getInfoPortrait(c, { key: "T" });
+        return;
+      }
+      tier = found;
+      refreshTier();
     });
   });
+
+  // Equip / Swap in Deck button
+  const actionsEl = champModalBody.querySelector("#info-deck-actions");
+  const renderDeckActions = () => {
+    const nowIn = loadoutState.deck.includes(c.id);
+    let label;
+    let cls = "btn-primary";
+    if (!unlocked) {
+      label = c.isTranscendentCard ? "🔒 Transcendent Locked" : "🪙 Unlock to Equip";
+      cls = "btn-secondary";
+    } else if (nowIn) {
+      label = "✓ In Deck — Remove";
+      cls = "btn-secondary in-deck-remove";
+    } else if (loadoutState.deck.length < 5) {
+      label = "➕ Equip in Deck";
+    } else {
+      label = "⇄ Swap into Deck";
+    }
+    const swapPicker = pendingSwapId === c.id && !nowIn
+      ? '<div class="modal-swap-picker"><span>⇄ Tap a slot to replace with <strong>' + c.name + "</strong>:</span><div class=\"modal-swap-slots\">" +
+        loadoutState.deck.map((id, i) => {
+          const dc = CHAMPION_MAP[id];
+          return '<button class="modal-swap-slot" data-slot="' + i + '"><img src="' + getChampionSprite(id, dc.isTranscendentCard ? 7 : 5) + '" alt="' + dc.name + '" /><span>' + dc.name.split(" ")[0] + "</span></button>";
+        }).join("") +
+        '</div><button class="swap-cancel-btn" id="btn-modal-cancel-swap">Cancel</button></div>'
+      : "";
+    actionsEl.innerHTML = '<button class="' + cls + ' info-equip-btn" id="btn-info-equip">' + label + "</button>" + swapPicker;
+    const eq = actionsEl.querySelector("#btn-info-equip");
+    eq.addEventListener("click", () => {
+      if (!unlocked) {
+        if (!c.isTranscendentCard && unlockBaseChampion(c)) {
+          renderLoadout();
+          openChampionModal(c, tier.key);
+        }
+        return;
+      }
+      toggleDeckMembership(c);
+      renderLoadout();
+      openChampionModal(c, tier.key);
+    });
+    actionsEl.querySelectorAll(".modal-swap-slot").forEach((b) => {
+      b.addEventListener("click", () => {
+        completeSwap(Number(b.dataset.slot));
+        openChampionModal(c, tier.key);
+      });
+    });
+    const cancel = actionsEl.querySelector("#btn-modal-cancel-swap");
+    if (cancel) {
+      cancel.addEventListener("click", () => {
+        pendingSwapId = null;
+        renderLoadout();
+        openChampionModal(c, tier.key);
+      });
+    }
+  };
+  renderDeckActions();
 
   champModalBody.querySelectorAll(".stage-pill-btn[data-mode-idx]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1055,7 +1370,6 @@ function openChampionModal(c, initialStar = null) {
       const m = tModes[activeModeIdx];
       stageCard.style.setProperty("--stage-accent", m.color);
       stageCard.style.setProperty("--stage-glow", m.color + "66");
-      stageBadge.textContent = m.icon + " " + m.name;
       const box = champModalBody.querySelector("#dual-mode-box");
       if (box) box.innerHTML = "<strong>" + m.icon + " Dual-Mode Twist (" + m.name + "):</strong> " + m.desc;
       champModalBody.querySelectorAll(".stage-pill-btn[data-mode-idx]").forEach((b) => b.classList.remove("active"));
@@ -1065,13 +1379,6 @@ function openChampionModal(c, initialStar = null) {
     });
   });
 
-  const btnViewTrans = champModalBody.querySelector("#btn-view-trans-card");
-  if (btnViewTrans) {
-    btnViewTrans.addEventListener("click", () => {
-      const tc = CHAMPION_MAP[c.transcendentId];
-      if (tc) openChampionModal(tc);
-    });
-  }
   const btnViewBase = champModalBody.querySelector("#btn-view-base-card") || champModalBody.querySelector("#btn-jump-base");
   if (btnViewBase && baseDef) {
     btnViewBase.addEventListener("click", () => openChampionModal(baseDef));
@@ -1082,7 +1389,7 @@ function openChampionModal(c, initialStar = null) {
     btnUnlockCard.addEventListener("click", () => {
       if (unlockBaseChampion(c)) {
         renderLoadout();
-        openChampionModal(c, previewStar);
+        openChampionModal(c, tier.key);
       }
     });
   }
@@ -1092,7 +1399,7 @@ function openChampionModal(c, initialStar = null) {
     syncHubHeader();
     if (loadoutState.activeScreen === "home") renderHome();
     else renderLoadout();
-    openChampionModal(c, previewStar);
+    openChampionModal(c, tier.key);
   };
   const btnUpgradeCard = champModalBody.querySelector("#btn-upgrade-card");
   if (btnUpgradeCard && cardLv < 10) {
