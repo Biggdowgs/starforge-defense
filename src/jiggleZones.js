@@ -1,4 +1,4 @@
-// Starforge Defense v0.5.15 — Per-Outfit-Photo Anatomical Soft-Body Jiggle Zones
+// Starforge Defense v0.5.16 — Per-Outfit-Photo Anatomical Soft-Body Jiggle Zones
 // Every individual portrait (all 85 _s1, _s3, _s5, _s7, and _sT JPGs at 240x460)
 // has its own measured bust (left & right), face-guard, hair, and hip coordinates
 // in true source-image UV space (u: 0..1 left->right, v: 0..1 top->bottom).
@@ -189,6 +189,33 @@ export const SPRITE_JIGGLE_ZONES = {
   "yinelle-harmony_s5": makeZone("yinelle-harmony", [0.370, 0.415, 0.078], [0.570, 0.415, 0.078], [0.50, 0.20]),
   "yinelle-harmony_s7": makeZone("yinelle-harmony", [0.340, 0.420, 0.078], [0.540, 0.420, 0.078], [0.51, 0.20]),
 };
+
+// v0.5.16: Back-turned / rear-view portraits get dedicated LEFT & RIGHT booty lobes.
+// Separate springs per side with a midline (gluteal cleft) damping band, tightly
+// localized so arms, shoulders, waist, hair, and background never warp. On these
+// photos the front bust is hidden, so the bust weight is already 0.
+const BACK_TURNED_BOOTY = {
+  // Kaelis (s1): rear 3/4 view looking back over her shoulder; shorts seat ~ v 0.60-0.79
+  "kaelis-gearhart_s1": {
+    left:  { x: 0.405, y: 0.695, r: 0.088 },
+    right: { x: 0.595, y: 0.695, r: 0.088 },
+    weight: 1.30, stiffness: 40, damping: 4.1,
+    top: 0.575, bottom: 0.815,
+  },
+  // Isolde (s1): rear view looking back; skirt/seat ~ v 0.56-0.76
+  "isolde-solace_s1": {
+    left:  { x: 0.405, y: 0.665, r: 0.090 },
+    right: { x: 0.590, y: 0.665, r: 0.090 },
+    weight: 1.30, stiffness: 40, damping: 4.1,
+    top: 0.545, bottom: 0.785,
+  },
+};
+for (const [k, b] of Object.entries(BACK_TURNED_BOOTY)) {
+  if (SPRITE_JIGGLE_ZONES[k]) {
+    SPRITE_JIGGLE_ZONES[k] = { ...SPRITE_JIGGLE_ZONES[k], backTurned: true, booty: b };
+  }
+}
+export const BACK_TURNED_SPRITE_KEYS = Object.keys(BACK_TURNED_BOOTY);
 
 // Backwards-compatible Champion-ID fallback table (defaults to _s7 or _sT)
 export const JIGGLE_ZONES = Object.fromEntries([

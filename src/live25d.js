@@ -6,7 +6,7 @@
 // left-bust, right-bust, hair, and hip damped springs while her face, eyes,
 // background, and frame remain 100% steady and distortion-free.
 
-import { getJiggleZone, resolveJiggleZoneKey } from "./jiggleZones.js?v=0.5.15";
+import { getJiggleZone, resolveJiggleZoneKey } from "./jiggleZones.js?v=0.5.16";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -209,6 +209,12 @@ uniform vec2 u_bustDispL;
 uniform vec2 u_bustDispR;
 uniform vec2 u_hairDisp;
 uniform vec2 u_hipsDisp;
+// v0.5.16: back-turned booty lobes (left/right) — vec4(cx, cy, r, weight); weight 0 = disabled
+uniform vec4 u_bootyL;
+uniform vec4 u_bootyR;
+uniform vec2 u_bootyBand;   // (top v, bottom v) vertical localization
+uniform vec2 u_bootyDispL;
+uniform vec2 u_bootyDispR;
 uniform float u_breath;
 
 float gauss(vec2 uv, vec2 center, float radius) {
@@ -289,7 +295,34 @@ void main() {
   float gHips = gauss(uv, u_hips.xy, u_hips.z) * u_hips.w * hipsMask;
   vec2 dHips = u_hipsDisp * gHips;
 
-  vec2 totalDisp = dBustL + dBustR + dHair + dHips;
+  // v0.5.16: SEPARATE left & right booty lobes for back-turned portraits.
+  // Same lobe logic as the bust: aspect-corrected midline split + cleft damping,
+  // plus a vertical band so the waist/lower back above and thighs below stay locked.
+  vec2 dBootyL = vec2(0.0);
+  vec2 dBootyR = vec2(0.0);
+  if (u_bootyL.w > 0.0 || u_bootyR.w > 0.0) {
+    vec2 bLA = vec2(u_bootyL.x, u_bootyL.y * u_invAspect);
+    vec2 bRA = vec2(u_bootyR.x, u_bootyR.y * u_invAspect);
+    vec2 bAxis = bRA - bLA;
+    float bSep = max(0.02, length(bAxis));
+    bAxis /= bSep;
+    vec2 bMid = 0.5 * (bLA + bRA);
+    float bt = dot(pA - bMid, bAxis) / (0.5 * bSep);
+    float bSplitL = 1.0 - smoothstep(-0.30, 0.40, bt);
+    float bSplitR = smoothstep(-0.40, 0.30, bt);
+    float cleft = mix(0.14, 1.0, smoothstep(0.0, 0.55, abs(bt)));
+    float band = smoothstep(u_bootyBand.x - 0.035, u_bootyBand.x + 0.035, uv.y) *
+                 (1.0 - smoothstep(u_bootyBand.y - 0.035, u_bootyBand.y + 0.035, uv.y));
+    // Lateral falloff: never reach the arms / hands / outer silhouette
+    float lat = 1.0 - smoothstep(1.25, 1.95, abs(bt));
+    float bMask = edgeMask * band * lat;
+    float gTL = gauss(uv, u_bootyL.xy, u_bootyL.z) * u_bootyL.w * bSplitL * cleft * bMask;
+    float gTR = gauss(uv, u_bootyR.xy, u_bootyR.z) * u_bootyR.w * bSplitR * cleft * bMask;
+    dBootyL = u_bootyDispL * gTL + (pA - bLA) * (u_bootyDispL.y * 0.55 + abs(u_bootyDispL.x) * 0.25) * gTL;
+    dBootyR = u_bootyDispR * gTR + (pA - bRA) * (u_bootyDispR.y * 0.55 + abs(u_bootyDispR.x) * 0.25) * gTR;
+  }
+
+  vec2 totalDisp = dBustL + dBustR + dHair + dHips + dBootyL + dBootyR;
   // Convert horizontal UV displacement units to portrait UV space
   vec2 uvDisp = vec2(totalDisp.x, totalDisp.y * u_aspect);
 
@@ -374,6 +407,7 @@ class MeshRenderer {
         "u_tex", "u_coverScale", "u_coverOffset", "u_aspect", "u_invAspect",
         "u_bustL", "u_bustR", "u_hair0", "u_hair1", "u_hips", "u_face",
         "u_bustDispL", "u_bustDispR", "u_hairDisp", "u_hipsDisp", "u_breath",
+        "u_bootyL", "u_bootyR", "u_bootyBand", "u_bootyDispL", "u_bootyDispR",
       ];
       for (const n of names) this.u[n] = gl.getUniformLocation(prog, n);
 
@@ -506,11 +540,29 @@ class MeshRenderer {
     const S_BUST = 0.032;
     const S_HAIR = 0.024;
     const S_HIPS = 0.014;
+    const S_BOOTY = 0.034;
     gl.uniform2f(u.u_bustDispL, state.blx * S_BUST, state.bly * S_BUST);
     gl.uniform2f(u.u_bustDispR, state.brx * S_BUST, state.bry * S_BUST);
     gl.uniform2f(u.u_hairDisp,  state.hx  * S_HAIR, state.hy  * S_HAIR);
     gl.uniform2f(u.u_hipsDisp,  state.px  * S_HIPS, state.py  * S_HIPS);
     gl.uniform1f(u.u_breath, breath);
+
+    // v0.5.16: back-turned booty lobes
+    const bt = zone.booty;
+    if (bt && bt.left && bt.right) {
+      const tw = bt.weight != null ? bt.weight : 1.3;
+      gl.uniform4f(u.u_bootyL, bt.left.x, bt.left.y, bt.left.r, tw);
+      gl.uniform4f(u.u_bootyR, bt.right.x, bt.right.y, bt.right.r, tw);
+      gl.uniform2f(u.u_bootyBand, bt.top != null ? bt.top : 0.56, bt.bottom != null ? bt.bottom : 0.80);
+      gl.uniform2f(u.u_bootyDispL, (state.tlx || 0) * S_BOOTY, (state.tly || 0) * S_BOOTY);
+      gl.uniform2f(u.u_bootyDispR, (state.trx || 0) * S_BOOTY, (state.try_ || 0) * S_BOOTY);
+    } else {
+      gl.uniform4f(u.u_bootyL, 0.5, 0.68, 0.08, 0.0);
+      gl.uniform4f(u.u_bootyR, 0.5, 0.68, 0.08, 0.0);
+      gl.uniform2f(u.u_bootyBand, 0.56, 0.80);
+      gl.uniform2f(u.u_bootyDispL, 0, 0);
+      gl.uniform2f(u.u_bootyDispR, 0, 0);
+    }
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
@@ -557,6 +609,9 @@ class LiveStage {
       brx: 0, bry: 0, vbrx: 0, vbry: 0,
       hx:  0, hy:  0, vhx:  0, vhy:  0,
       px:  0, py:  0, vpx:  0, vpy:  0,
+      // v0.5.16: independent left/right booty springs (back-turned portraits)
+      tlx: 0, tly: 0, vtlx: 0, vtly: 0,
+      trx: 0, try_: 0, vtrx: 0, vtry: 0,
     };
 
     this.tiltX = 0; this.tiltY = 0;
@@ -611,6 +666,14 @@ class LiveStage {
     // Hips get subtle secondary bounce
     st.vpx  = clamp(st.vpx  + ix * 0.45, -10, 10);
     st.vpy  = clamp(st.vpy  + iy * 0.50, -10, 10);
+    // v0.5.16: booty lobes swing independently on back-turned portraits (mirrored outward sway)
+    if (this.zone.booty) {
+      const bw = this.zone.booty.weight != null ? this.zone.booty.weight : 1.3;
+      st.vtlx = clamp(st.vtlx + (ix * 1.00 - lat * swing) * bw, -18, 18);
+      st.vtly = clamp(st.vtly + (iy * 1.10 + lat * dip) * bw, -20, 20);
+      st.vtrx = clamp(st.vtrx + (ix * 0.86 + lat * swing) * bw, -18, 18);
+      st.vtry = clamp(st.vtry + (iy * 0.95 + lat * dip * 0.8) * bw, -20, 20);
+    }
   }
 
   /** Targeted poke impulse at portrait UV (u, v). */
@@ -655,6 +718,22 @@ class LiveStage {
 
     st.vpx  = clamp(st.vpx + pushX * 0.35, -10, 10);
     st.vpy  = clamp(st.vpy + pushY * 0.38, -10, 10);
+
+    // v0.5.16: poking one booty lobe bounces mostly that side
+    if (z.booty && z.booty.left && z.booty.right) {
+      const dTL = dist(z.booty.left);
+      const dTR = dist(z.booty.right);
+      const rTL = (z.booty.left.r || 0.09) * 1.05;
+      const rTR = (z.booty.right.r || 0.09) * 1.05;
+      const wTL = Math.exp(-(dTL * dTL) / (2 * rTL * rTL));
+      const wTR = Math.exp(-(dTR * dTR) / (2 * rTR * rTR));
+      const bTL = 0.12 + wTL * 2.0 + wTR * symp;
+      const bTR = 0.12 + wTR * 2.0 + wTL * symp;
+      st.vtlx = clamp(st.vtlx + pushX * bTL - wTL * 0.9, -20, 20);
+      st.vtly = clamp(st.vtly + pushY * bTL, -22, 22);
+      st.vtrx = clamp(st.vtrx + pushX * bTR + wTR * 0.9, -20, 20);
+      st.vtry = clamp(st.vtry + pushY * bTR * 0.97, -22, 22);
+    }
   }
 
   pop(strength = 1) {
@@ -807,6 +886,26 @@ class LiveStage {
       st.hx   += st.vhx * h;
       st.hy   += st.vhy * h;
 
+      // v0.5.16: left/right booty springs (slightly softer than the bust, right side ~16% lower freq)
+      if (this.zone.booty) {
+        const tz = this.zone.booty;
+        const ktL = tz.stiffness || 40;
+        const ctL = tz.damping || 4.1;
+        const ktR = ktL * 0.706;
+        const ctR = ctL * 0.84;
+        const ktc = ktL * 0.12;
+        const tcX = (st.trx - st.tlx) * ktc;
+        const tcY = (st.try_ - st.tly) * ktc;
+        st.vtlx += (-ktL * st.tlx - ctL * st.vtlx + tcX) * h;
+        st.vtly += (-ktL * st.tly - ctL * st.vtly + tcY) * h;
+        st.tlx  += st.vtlx * h;
+        st.tly  += st.vtly * h;
+        st.vtrx += (-ktR * st.trx - ctR * st.vtrx - tcX) * h;
+        st.vtry += (-ktR * st.try_ - ctR * st.vtry - tcY) * h;
+        st.trx  += st.vtrx * h;
+        st.try_ += st.vtry * h;
+      }
+
       // Hips spring (tighter secondary follow-through)
       st.vpx  += (-64 * st.px - 6.0 * st.vpx) * h;
       st.vpy  += (-68 * st.py - 6.2 * st.vpy) * h;
@@ -823,6 +922,10 @@ class LiveStage {
     st.hy  = clamp(st.hy,  -1.25, 1.25);
     st.px  = clamp(st.px,  -0.90, 0.90);
     st.py  = clamp(st.py,  -0.90, 0.90);
+    st.tlx = clamp(st.tlx, -1.35, 1.35);
+    st.tly = clamp(st.tly, -1.45, 1.45);
+    st.trx = clamp(st.trx, -1.35, 1.35);
+    st.try_ = clamp(st.try_, -1.45, 1.45);
 
     // Subtle, rock-solid 3D card parallax tilt (NO squash/stretch on the photo!)
     const idle  = this.autoTilt ? Math.sin(this.t * 0.85 + this.phase) : 0;
@@ -912,6 +1015,13 @@ export function getMotionState() {
     gyroFresh: performance.now() - motion.lastEventAt < 1500,
     impulseSeq: motion.impulseSeq,
   };
+}
+
+/** v0.5.16: pointer/touch sway on the battle canvas feeds the same battle impulse pool as phone motion. */
+export function addBattleMotionImpulse(ix = 0, iy = 0) {
+  motion.battleIx = clamp(motion.battleIx + ix, -12, 12);
+  motion.battleIy = clamp(motion.battleIy + iy, -12, 12);
+  motion.impulseSeq++;
 }
 
 export function consumeBattleMotionImpulse() {

@@ -3688,7 +3688,7 @@ button.chip.compact-chip { width: auto; display: inline-flex; align-items: cente
 .collection-panel { padding: 8px 10px; }
 .collection-head h2 { font-size: 14px; }
 
-/* ==================== v0.5.15: IN-BATTLE READABILITY POPUPS ==================== */
+/* ==================== v0.5.16: IN-BATTLE READABILITY POPUPS ==================== */
 .modal.battle-upgrade-overlay {
   background: rgba(5, 7, 13, 0.62);
   backdrop-filter: blur(2px);
@@ -3876,3 +3876,176 @@ button.chip.compact-chip { width: auto; display: inline-flex; align-items: cente
 .fi-ability { font-size: 11px; line-height: 1.35; margin-top: 5px; color: #dbe3ef; }
 .fi-ability b { color: var(--gold-bright, #f5b942); }
 .fi-hint { font-size: 9.5px; color: #94a3b8; margin-top: 3px; }
+
+/* ==================== v0.5.16: RANDOM DICE 2-STYLE TOP-DOCKED FIELD INSPECTOR ==================== */
+#battle-screen { position: relative; }
+.field-inspector {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(96%, 430px);
+  margin: 0;
+  padding: 0;
+  max-height: none;
+  overflow: visible;
+  border: none;
+  background: none;
+  box-shadow: none;
+  z-index: 40;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.6));
+}
+.field-inspector.hidden { display: none; }
+.fi-card {
+  position: relative;
+  pointer-events: auto;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px 8px;
+  border-radius: 14px;
+  border: 1.5px solid var(--fc, #38bdf8);
+  background:
+    linear-gradient(180deg, rgba(51, 65, 85, 0.55), rgba(15, 23, 42, 0) 40%),
+    linear-gradient(180deg, rgba(30, 41, 59, 0.94), rgba(9, 12, 22, 0.95));
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 18px color-mix(in srgb, var(--fc, #38bdf8) 35%, transparent);
+  color: #e2e8f0;
+}
+.fi-close { position: absolute; width: 26px; height: 26px; font-size: 12px; top: 6px; right: 6px; z-index: 2; }
+.fi-head { display: flex; gap: 8px; align-items: center; padding-right: 30px; }
+.fi-thumb {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 9px;
+  border: 1.5px solid var(--fc, #38bdf8);
+  background: #0b0f1a;
+}
+.fi-name { font-size: 15px; font-weight: 900; color: #f8fafc; line-height: 1.1; letter-spacing: 0.2px; }
+.fi-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.fi-pill {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+}
+.fi-pill.star { color: #fde047; border-color: rgba(253, 224, 71, 0.55); }
+.fi-pill.lv { color: #a5f3fc; border-color: rgba(34, 211, 238, 0.5); }
+.fi-pill.faction { color: var(--fc, #38bdf8); border-color: var(--fc, #38bdf8); }
+.fi-ability {
+  font-size: 10.5px;
+  line-height: 1.3;
+  margin-top: 5px;
+  color: #dbe3ef;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.fi-ability b { color: var(--gold-bright, #f5b942); }
+.fi-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.fi-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.fi-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 6px;
+  margin-top: 6px;
+}
+.fi-stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  min-width: 0;
+}
+.fi-stat .k { font-size: 9.5px; color: #94a3b8; font-weight: 800; white-space: nowrap; }
+.fi-stat .v { font-size: 12px; color: #f8fafc; font-weight: 900; text-align: right; white-space: nowrap; }
+.fi-stat.fi-special { grid-column: 1 / -1; border-color: rgba(245, 185, 66, 0.35); }
+.fi-stat.fi-special .v .fi-base { color: #fde68a; }
+.fi-bonus { font-size: 11px; font-weight: 900; }
+.fi-bonus.up { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.45); }
+.fi-bonus.down { color: #fb7185; }
+.fi-bonus.zero { color: #64748b; }
+.fi-mult { color: #fda4af; margin-left: 2px; }
+.fi-buffs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.fi-buff {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #bbf7d0;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+/* Hanging perk callout: tucked under the card like a sub-ribbon */
+.fi-perk {
+  pointer-events: auto;
+  position: relative;
+  margin-top: -2px;
+  width: 88%;
+  box-sizing: border-box;
+  padding: 5px 10px 5px;
+  border-radius: 0 0 12px 12px;
+  border: 1.5px solid rgba(245, 185, 66, 0.6);
+  border-top: none;
+  background: linear-gradient(180deg, rgba(30, 27, 15, 0.96), rgba(15, 12, 6, 0.96));
+  color: #fef3c7;
+  font-size: 10px;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.fi-perk b { color: #fde047; }
+.fi-perk-tag {
+  display: inline-block;
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(245, 185, 66, 0.2);
+  border: 1px solid rgba(245, 185, 66, 0.5);
+  color: #fde68a;
+  margin-right: 3px;
+}
+.fi-perk-lv { color: #fcd34d; }
+
+/* v0.5.16 compact pass: keep the top-docked card + hanging perk above the player grid */
+.field-inspector { top: 3px; }
+.fi-card { padding: 5px 9px 5px; border-radius: 12px; }
+.fi-thumb { width: 30px; height: 30px; border-radius: 7px; }
+.fi-name { font-size: 14px; }
+.fi-meta { margin-top: 2px; }
+.fi-ability { margin-top: 3px; line-height: 1.25; -webkit-line-clamp: 1; }
+.fi-tags { margin-top: 3px; max-height: 16px; overflow: hidden; }
+.fi-stats { margin-top: 4px; gap: 2px 6px; }
+.fi-stat { padding: 1px 7px; }
+.fi-stat .v { font-size: 11.5px; }
+.fi-buffs { display: none; }
+.fi-perk { padding: 2px 9px 3px; font-size: 9.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+/* Short phones: scale the floating card down so the hanging perk stays above the back row */
+@media (max-height: 900px) {
+  .field-inspector { transform: translateX(-50%) scale(0.86); transform-origin: top center; width: min(112%, 480px); }
+}

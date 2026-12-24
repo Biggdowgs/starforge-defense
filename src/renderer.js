@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.15";
-import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.15";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.5.15";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.16";
+import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.16";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.5.16";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.5.15";
+} from "./engine.js?v=0.5.16";
 
 const imageCache = new Map();
 
@@ -45,7 +45,7 @@ export class GameRenderer {
     this.width = 400;
     this.height = 500;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    // v0.5.15: per-tile planted-feet upper-body/bust & hair jiggle springs for battle Chibis
+    // v0.5.16: per-tile planted-feet upper-body/bust & hair jiggle springs for battle Chibis
     this.chibiSprings = new Map();
     this._lastSpringT = 0;
     this._frameDt = 1 / 60;
@@ -561,12 +561,14 @@ export class GameRenderer {
       skewX += 0.07 * Math.sin(sp * 18) * Math.exp(-sp * 5.5);
     }
 
-    // v0.5.15: Live per-tile elastic upper-body / bust & hair jiggle spring
+    // v0.5.16: punchy, mobile-visible per-tile upper-body / bust-band jiggle spring
     // Triggers on EVERY attack/cast, summon/merge landing, AND live phone tilt/shake!
     let springScaleX = 1;
     let springScaleY = 1;
     let springSkewX = 0;
     let springRot = 0;
+    let chibiUpperX = 0;
+    let chibiUpperY = 0;
     if (tileIdx >= 0) {
       const springKey = (engine.isAI ? "ai:" : "pl:") + tileIdx;
       let sp = this.chibiSprings.get(springKey);
@@ -585,13 +587,14 @@ export class GameRenderer {
       if (anim > sp.lastAnim + 0.14) {
         const dirX = Math.cos(ang);
         const dirY = Math.sin(ang);
-        sp.vjx = Math.max(-14, Math.min(14, sp.vjx + (dirX * 5.2 + (Math.random() - 0.5) * 1.8)));
-        sp.vjy = Math.max(-16, Math.min(16, sp.vjy + (6.8 + Math.abs(dirY) * 2.6)));
+        // v0.5.16: strong recoil kick on EVERY attack so the bounce reads on a phone
+        sp.vjx = Math.max(-34, Math.min(34, sp.vjx + (dirX * 11.0 + (Math.random() - 0.5) * 3.0)));
+        sp.vjy = Math.max(-40, Math.min(40, sp.vjy + (19.0 + Math.abs(dirY) * 5.0)));
       }
       // Rising-edge summon / merge landing impulse
       if (spawn > sp.lastSpawn + 0.14) {
-        sp.vjx = Math.max(-14, Math.min(14, sp.vjx + (Math.sin(sp.phase) * 3.4)));
-        sp.vjy = Math.max(-16, Math.min(16, sp.vjy + 9.2));
+        sp.vjx = Math.max(-34, Math.min(34, sp.vjx + (Math.sin(sp.phase) * 7.0)));
+        sp.vjy = Math.max(-40, Math.min(40, sp.vjy + 22.0));
       }
       sp.lastAnim = anim;
       sp.lastSpawn = spawn;
@@ -600,17 +603,19 @@ export class GameRenderer {
       const fm = this._frameMotion;
       if (Math.abs(fm.ix) > 0.02 || Math.abs(fm.iy) > 0.02) {
         const sens = 0.85 + 0.30 * Math.sin(sp.phase + 0.7);
-        sp.vjx = Math.max(-14, Math.min(14, sp.vjx + fm.ix * 0.95 * sens));
-        sp.vjy = Math.max(-16, Math.min(16, sp.vjy + (fm.iy * 1.05 + Math.abs(fm.ix) * 0.32) * sens));
+        // v0.5.16: phone tilt / shake / touch-sway now visibly jiggles the Chibis
+        sp.vjx = Math.max(-34, Math.min(34, sp.vjx + fm.ix * 2.6 * sens));
+        sp.vjy = Math.max(-40, Math.min(40, sp.vjy + (fm.iy * 2.8 + Math.abs(fm.ix) * 0.9) * sens));
       }
       // Continuous subtle gravity-lean target when phone is tilted
-      const targetX = fm.gyroFresh ? Math.max(-0.55, Math.min(0.55, fm.tiltY * 0.042)) : 0;
-      const targetY = fm.gyroFresh ? Math.max(-0.45, Math.min(0.45, fm.tiltX * 0.036)) : 0;
+      const targetX = fm.gyroFresh ? Math.max(-1.1, Math.min(1.1, fm.tiltY * 0.10)) : 0;
+      const targetY = fm.gyroFresh ? Math.max(-0.9, Math.min(0.9, fm.tiltX * 0.08)) : 0;
 
       // Sub-stepped damped harmonic spring (60fps rock-solid)
       const dt = this._frameDt || (1 / 60);
-      const k = 78 * sp.freq * sp.freq;
-      const c = 5.6 * sp.freq;
+      // Slightly springier (lower damping) so each kick rings for ~0.5s of visible bounce
+      const k = 70 * sp.freq * sp.freq;
+      const c = 4.4 * sp.freq;
       const sub = 2;
       const h = dt / sub;
       for (let i = 0; i < sub; i++) {
@@ -619,14 +624,16 @@ export class GameRenderer {
         sp.jx  += sp.vjx * h;
         sp.jy  += sp.vjy * h;
       }
-      sp.jx = Math.max(-1.25, Math.min(1.25, sp.jx));
-      sp.jy = Math.max(-1.25, Math.min(1.25, sp.jy));
+      sp.jx = Math.max(-3.0, Math.min(3.0, sp.jx));
+      sp.jy = Math.max(-3.2, Math.min(3.2, sp.jy));
 
       // Volume-preserving upper-body bounce + elastic shear (feet stay anchored at feetY!)
-      springScaleY = 1 - sp.jy * 0.11;
-      springScaleX = 1 / Math.max(0.78, Math.min(1.25, springScaleY));
-      springSkewX = sp.jx * 0.11;
-      springRot = sp.jx * 0.055;
+      springScaleY = 1 - sp.jy * 0.075;
+      springScaleX = 1 / Math.max(0.72, Math.min(1.35, springScaleY));
+      springSkewX = sp.jx * 0.05;
+      springRot = sp.jx * 0.035;
+      chibiUpperX = sp.jx;
+      chibiUpperY = sp.jy;
     }
 
     const scaleX = idleScaleX * jiggleScaleX * spawnScaleX * springScaleX;
@@ -724,7 +731,40 @@ export class GameRenderer {
     const spriteStage = isBaseKaelis && uStats && uStats.kaelisVisualStage ? uStats.kaelisVisualStage : u.star;
     const chibiImg = getImage(getChampionBattleSprite(u.id));
     const img = chibiImg || getImage(getChampionSprite(u.id, spriteStage));
-    if (img) {
+    if (img && chibiImg && tileIdx >= 0 && (Math.abs(chibiUpperX) > 0.01 || Math.abs(chibiUpperY) > 0.01)) {
+      // v0.5.16: band-deformed Chibi — three clipped horizontal bands drawn from the full
+      // sprite (no strip seams): legs/boots stay planted, the torso/bust band gets the
+      // strongest bounce & sway, head/hair follow slightly less. Offsets ease to 0 at the feet.
+      const feetSrc = 238 / 256;
+      const feetLocalY = spriteTop + feetSrc * spriteSize;
+      const ampX = spriteSize * 0.085;
+      const ampY = spriteSize * 0.070;
+      const wOf = (ly) => {
+        let hgt = Math.max(0, Math.min(1, (feetLocalY - ly) / (feetSrc * spriteSize)));
+        hgt = hgt * hgt * (3 - 2 * hgt);
+        const bustBand = Math.exp(-Math.pow((hgt - 0.52) / 0.26, 2));
+        return hgt * (0.78 + 0.42 * bustBand);
+      };
+      const bands = [
+        { a: 0.70, b: 1.0, k: 0.0 },   // legs + boots: planted
+        { a: 0.36, b: 0.705, k: 1.0 }, // torso / bust band: full jiggle
+        { a: 0.0, b: 0.365, k: 0.82 }, // head / hair: follow-through
+      ];
+      const seam = 0.6;
+      for (const bd of bands) {
+        const yA = spriteTop + bd.a * spriteSize;
+        const yB = spriteTop + bd.b * spriteSize;
+        const wgt = bd.k * wOf((yA + yB) / 2);
+        const dx = chibiUpperX * ampX * wgt;
+        const dy = chibiUpperY * ampY * wgt;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-spriteSize * 1.2, yA - seam, spriteSize * 2.4, (yB - yA) + seam * 2);
+        ctx.clip();
+        ctx.drawImage(img, -spriteSize / 2 + dx, spriteTop + dy, spriteSize, spriteSize);
+        ctx.restore();
+      }
+    } else if (img) {
       // Full transparent PNG drawn as-is: head/weapon pop past the tile top for 2.5D depth.
       ctx.drawImage(img, -spriteSize / 2, spriteTop, spriteSize, spriteSize);
     } else {

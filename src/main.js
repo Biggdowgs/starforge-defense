@@ -26,10 +26,10 @@ import {
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
   computeSkillBonuses,
-} from "./data.js?v=0.5.15";
-import { MatchController } from "./engine.js?v=0.5.15";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.15";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.15";
+} from "./data.js?v=0.5.16";
+import { MatchController } from "./engine.js?v=0.5.16";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.16";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.5.16";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -990,7 +990,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== v0.5.13: PLANTS ON FIRE-STYLE CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.5.15";
+const INFO_ASSET_V = "?v=0.5.16";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1528,7 +1528,7 @@ function buildUpgradeBar() {
       '<span class="upg-lv">Lv.1</span>' +
       '<span class="upg-cost">100 SP</span>';
     btn.addEventListener("click", () => {
-      // v0.5.15: open the In-Battle Upgrade Popup instead of spending SP instantly
+      // v0.5.16: open the In-Battle Upgrade Popup instead of spending SP instantly
       openBattleUpgradePopup(id);
     });
     upgradeBar.appendChild(btn);
@@ -1581,7 +1581,7 @@ function syncHud() {
     btn.classList.toggle("can-afford", Boolean(cost && eng.sp >= cost));
     btn.classList.toggle("maxed", !cost);
   });
-  // v0.5.15: keep open popups in sync with live SP / levels / buffs
+  // v0.5.16: keep open popups in sync with live SP / levels / buffs
   if (battleUpgradeChampId) renderBattleUpgradePopup();
   renderFieldInspector();
 }
@@ -1658,7 +1658,7 @@ function loop(ts) {
 }
 
 
-// ==================== v0.5.15: IN-BATTLE READABILITY POPUPS ====================
+// ==================== v0.5.16: IN-BATTLE READABILITY POPUPS ====================
 const battleUpgradeModal = document.getElementById("battle-upgrade-modal");
 const battleUpgradeCard = document.getElementById("battle-upgrade-card");
 const fieldInspector = document.getElementById("field-inspector");
@@ -1927,6 +1927,66 @@ function unitAbilityHtml(u) {
   return html;
 }
 
+// v0.5.16: Random Dice 2-style top-docked inspector helpers
+function unitTargetLabel(u, eng, lv, stats) {
+  const progLv = eng.cardLv(u.id);
+  if (u.id === "coin-sprite") return "— (SP Mine)";
+  if (u.id === "mintara-coil") return u.star >= 5 ? (lv >= 4 ? "Multi ×3" : "Front") : "— (SP Gen)";
+  if (u.id === "aurelia-verdant" && u.star < 7) return "— (Growth)";
+  if (u.id === "t-aurelia-verdant" && u.star < 7) return "— (Growth)";
+  if (u.id === "orbitra-vale") return "Area (orbit)";
+  if (u.id === "spark-link") return "Multi ×" + (u.star + 1 + (lv >= 4 ? 1 : 0) + (progLv >= 3 ? 1 : 0));
+  if ((u.id === "kaelis-gearhart" && (u.star >= 7 || (progLv >= 9 && (stats.kaelisChainSize || 1) >= 5))) || (u.id === "t-kaelis-gearhart" && u.star >= 5)) {
+    const isT = u.id === "t-kaelis-gearhart";
+    return "Multi ×" + ((isT && lv >= 5 ? 5 : 4) + (isT && progLv >= 9 ? 1 : 0));
+  }
+  if (u.id === "t-solenne-pyra" && eng.synergy && eng.synergy.solenneActive && u.tMode === "lance") return "Boss / Front";
+  return "Front";
+}
+
+function unitSpecialStat(u, eng, lv, stats) {
+  const id = u.id;
+  if (id === "kaelis-gearhart" || id === "t-kaelis-gearhart") return { k: "⚙️ Connected Gears", v: "×" + (stats.kaelisChainSize || 1) };
+  if (id === "solenne-pyra" || id === "t-solenne-pyra") return { k: "🔥 Heat Stacks", v: (u.heatStacks || 0) + (id === "solenne-pyra" && u.star >= 7 ? " / 14" : " / 10") };
+  if (id === "cassia-combo") return { k: "🥊 Combo Stacks", v: "×" + (eng.cassiaCombo || 0) };
+  if (id === "frostling" || id === "brinelle-frost") {
+    const slow = Math.min(0.58, 0.22 + u.star * 0.04 + (lv >= 2 ? 0.06 : 0) + (lv >= 5 ? 0.1 : 0));
+    return { k: "❄️ Frost Slow", v: pctTxt(slow) };
+  }
+  if (id === "isolde-solace") return { k: "💠 Overcharge Stacks", v: "×" + (eng.isoldeOvercharge || 0) };
+  if (id === "ravelle-nocturne" || id === "t-ravelle-nocturne") return { k: "🩸 Devour Bonus ATK", v: "+" + fmtNum(eng.ravelleBonusDmg || 0, 1) };
+  if (id === "yinelle-harmony") return { k: "☯️ Row+Col Harmony", v: stats.yinelleHarmony ? "Active" : "Inactive" };
+  if (id === "aurelia-verdant" || id === "t-aurelia-verdant") return { k: "🌱 Growth Timer", v: fmtNum(u.timer || 0, 1) + "s" };
+  if (id === "orbitra-vale") return { k: "🛰️ Orbit Hits / Pulse", v: "≤ " + u.star };
+  return { k: "🎯 Shots Fired", v: String(u.shots || 0) };
+}
+
+function unitKeywordTags(u, eng, lv, stats) {
+  const c = CHAMPION_MAP[u.id];
+  const tags = [];
+  const tgt = unitTargetLabel(u, eng, lv, stats);
+  if (tgt.startsWith("Multi")) tags.push("Multi Target");
+  else if (tgt.startsWith("Area")) tags.push("AoE");
+  else if (tgt.startsWith("Boss")) tags.push("Boss Shred");
+  else if (tgt === "Front") tags.push("Single Target");
+  const txt = [c.role, c.summary, c.starNotes, (c.perks || []).join(" "), Object.values(STAR_TIER_PERKS[u.id] || {}).map((p) => p.trait + " " + p.text).join(" ")].join(" ").toLowerCase();
+  const kw = [
+    ["gear", "Gear Link"], ["splash", "Splash"], ["slow", "Slow"], ["freeze", "Freeze"], ["frost", "Frost"],
+    ["burn", "Burn"], ["heat", "Heat"], ["crit", "Crit"], ["combo", "Combo"], ["haste", "Haste"],
+    [" sp", "SP Gen"], ["copy", "Copy"], ["merge", "Merge"], ["boss", "Boss DMG"], ["adjacent", "Adjacent Buff"],
+    ["aura", "Aura"], ["devour", "Devour"], ["overcharge", "Overcharge"], ["swap", "Swap"],
+  ];
+  for (const [needle, label] of kw) if (txt.includes(needle) && !tags.includes(label)) tags.push(label);
+  return tags.slice(0, 6);
+}
+
+function bbHtml(base, bonus, digits, suffix = "") {
+  const b = Math.abs(bonus) < 0.05 ? 0 : bonus;
+  const cls = b > 0 ? "fi-bonus up" : b < 0 ? "fi-bonus down" : "fi-bonus zero";
+  const sign = b < 0 ? "−" : "+";
+  return '<span class="fi-base">' + fmtNum(base, digits) + suffix + '</span> <span class="' + cls + '">(' + sign + fmtNum(Math.abs(b), digits) + suffix + ")</span>";
+}
+
 function renderFieldInspector() {
   if (!match || !renderer) return hideFieldInspector();
   const eng = match.player;
@@ -1937,38 +1997,88 @@ function renderFieldInspector() {
   const c = CHAMPION_MAP[u.id];
   const f = factionOf(c);
   const live = liveUnitStats(eng, idx);
-  const buffs = activeUnitBuffs(eng, idx, live.stats);
+  const stats = live.stats;
+  const buffs = activeUnitBuffs(eng, idx, stats);
   const lv = eng.levels[u.id] || 1;
-  const isKaelis = u.id === "kaelis-gearhart";
-  const starLabel = isKaelis ? u.star + "★ • ⚙️ " + (live.stats.kaelisChainSize || 1) + " Gear" + ((live.stats.kaelisChainSize || 1) === 1 ? "" : "s") : u.star + "★";
+  const progLv = eng.cardLv(u.id);
+
+  // Base = this unit's own star + in-match level + card progression, before battlefield buffs / links / stacks
+  let progMult = 1 + Math.max(0, progLv - 1) * 0.03;
+  if (progLv >= 10) progMult *= c.transcendentId ? 1.2 : 1.25;
+  if (u.id === "coin-sprite" && progLv >= 6) progMult *= 1.2;
+  if (u.id === "iron-striker" && progLv >= 9) progMult *= 1.25;
+  if (u.id === "nyxara-blade" && progLv >= 3) progMult *= 1.25;
+  const baseAtk = c.baseDamage * progMult * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22);
+  const baseAps = c.fireRate * (1 + (u.star - 1) * 0.48);
+
+  let baseCrit = 0.08;
+  if (progLv >= 10 && !c.transcendentId) baseCrit += 0.1;
+  if (u.id === "spark-link" && (u.star >= 5 || lv >= 5)) baseCrit += 0.22;
+  if (u.id === "spark-link" && progLv >= 9) baseCrit += 0.15;
+  if (["mimelle-jinx", "iron-striker", "nyxara-blade"].includes(u.id) && progLv >= 9) baseCrit += 0.15;
+  if (u.id === "ravelle-nocturne" && progLv >= 6) baseCrit += 0.15;
+  if (u.id === "t-ravelle-nocturne" && progLv >= 9) baseCrit += 0.15;
+  if ((u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") && lv >= 4) baseCrit += u.id === "t-ravelle-nocturne" ? 0.2 : 0.15;
+  baseCrit = Math.min(0.95, baseCrit);
+  const baseCritMult = eng.globalCritMult || 1.5;
+
+  const isEcon = u.id === "coin-sprite" || (u.id === "mintara-coil" && u.star < 5) || (u.id === "aurelia-verdant" && u.star < 7);
+  const special = unitSpecialStat(u, eng, lv, stats);
+  const tags = unitKeywordTags(u, eng, lv, stats);
+  const perkMap = STAR_TIER_PERKS[u.id] || {};
+  const key = starPerkKeyFor(u.star);
+  let cur = perkMap[key];
+  let perkTierLabel = u.star + "★ Perk";
+  if (!cur && (u.id === "kaelis-gearhart")) {
+    // Kaelis perks are keyed by connected Gear count (g1 / g2 / g34 / g5)
+    const g = stats.kaelisChainSize || 1;
+    cur = g >= 5 ? perkMap.g5 : g >= 3 ? perkMap.g34 : g >= 2 ? perkMap.g2 : perkMap.g1;
+    perkTierLabel = "⚙️ " + g + " Gear" + (g === 1 ? "" : "s");
+  }
+  if (!cur) cur = { trait: c.role || "Ability", text: c.summary || "" };
+  const spPerk = perkLines(c).filter((p) => p.lv <= lv).pop();
+  const ability = (cur && cur.text) || c.summary || "";
+
+  const critBonus = live.crit - baseCrit;
+  const cmBonus = live.critMult - baseCritMult;
+  const signed = (x, txt) => (x > 0 ? "+" : "−") + txt;
+  const critCell =
+    '<span class="fi-base">' + pctTxt(live.crit) + "</span>" +
+    (Math.abs(critBonus) > 0.004 ? ' <span class="fi-bonus ' + (critBonus > 0 ? "up" : "down") + '">(' + signed(critBonus, pctTxt(Math.abs(critBonus))) + ")</span>" : "") +
+    ' <span class="fi-mult">×' + fmtNum(live.critMult, 2) + "</span>" +
+    (Math.abs(cmBonus) > 0.004 ? '<span class="fi-bonus ' + (cmBonus > 0 ? "up" : "down") + '">(' + signed(cmBonus, fmtNum(Math.abs(cmBonus), 2)) + ")</span>" : "");
+
   const html =
+    '<div class="fi-card">' +
     '<button class="fi-close" id="fi-close" aria-label="Close inspector">✕</button>' +
-    '<div class="fi-head"><img class="fi-thumb" src="' + getChampionSprite(u.id, u.star) + '" alt="' + escHtml(c.name) + '" />' +
-    '<div><div class="fi-name">' + escHtml(c.name) + "</div>" +
+    '<div class="fi-head"><img class="fi-thumb" src="' + getChampionSprite(u.id, u.star) + '" alt="" />' +
+    '<div class="fi-title"><div class="fi-name">' + escHtml(c.name) + "</div>" +
     '<div class="fi-meta"><span class="fi-pill faction">' + escHtml((f.icon ? f.icon + " " : "") + (f.name || c.faction)) + "</span>" +
-    '<span class="fi-pill star">' + starLabel + "</span>" +
-    '<span class="fi-pill">In-Match Lv.' + lv + "</span>" +
-    '<span class="fi-pill">' + escHtml(c.role || "") + "</span></div></div></div>" +
+    '<span class="fi-pill star">' + u.star + "★</span>" +
+    '<span class="fi-pill lv">Lv.' + lv + "</span></div></div></div>" +
+    '<div class="fi-ability"><b>' + escHtml((cur && cur.trait) || c.role || "Ability") + ":</b> " + escHtml(ability) + "</div>" +
+    '<div class="fi-tags">' + tags.map((t) => '<span class="fi-tag">' + escHtml(t) + "</span>").join("") + "</div>" +
     '<div class="fi-stats">' +
-    '<div class="fi-stat"><span class="k">⚔️ ATK</span><span class="v">' + fmtNum(live.atk, 1) + "</span></div>" +
-    '<div class="fi-stat"><span class="k">⏱️ Fire Rate</span><span class="v">' + fmtNum(live.aps, 2) + "/s</span></div>" +
-    '<div class="fi-stat"><span class="k">💥 Est. DPS</span><span class="v">' + fmtNum(live.dps, 1) + "</span></div>" +
-    '<div class="fi-stat"><span class="k">🎯 Crit</span><span class="v">' + pctTxt(live.crit) + "</span></div>" +
+    '<div class="fi-stat"><span class="k">⚔️ Attack Power</span><span class="v">' + (isEcon ? '<span class="fi-base">—</span>' : bbHtml(baseAtk, live.atk - baseAtk, 1)) + "</span></div>" +
+    '<div class="fi-stat"><span class="k">⏱️ Attack Speed</span><span class="v">' + (isEcon ? '<span class="fi-base">—</span>' : bbHtml(baseAps, live.aps - baseAps, 2, "/s")) + "</span></div>" +
+    '<div class="fi-stat"><span class="k">🎯 Target</span><span class="v"><span class="fi-base">' + escHtml(unitTargetLabel(u, eng, lv, stats)) + "</span></span></div>" +
+    '<div class="fi-stat"><span class="k">💥 Crit / Skill Mult</span><span class="v">' + critCell + "</span></div>" +
+    '<div class="fi-stat fi-special"><span class="k">' + escHtml(special.k) + '</span><span class="v"><span class="fi-base">' + escHtml(special.v) + "</span></span></div>" +
     "</div>" +
-    '<div class="fi-buffs">' + (buffs.length ? buffs.map((b) => '<span class="fi-buff">' + escHtml(b) + "</span>").join("") : '<span class="fi-buff none">No active battlefield buffs</span>') + "</div>" +
-    '<div class="fi-ability">' + unitAbilityHtml(u) + "</div>" +
-    '<div class="fi-hint">Tap a matching Champion to merge • drag onto a match to merge • tap her again or empty space to close</div>';
+    "</div>" +
+    '<div class="fi-perk"><span class="fi-perk-tag">' + perkTierLabel + "</span> <b>" + escHtml((cur && cur.trait) || "Star perk") + "</b>" +
+    (spPerk ? ' <span class="fi-perk-lv">• Lv.' + spPerk.lv + ": " + escHtml(spPerk.text) + "</span>" : "") + "</div>";
+
   if (html === inspectorHtml && !fieldInspector.classList.contains("hidden")) return;
-  const wasHidden = fieldInspector.classList.contains("hidden");
   inspectorHtml = html;
   fieldInspector.style.setProperty("--fc", c.color || "#38bdf8");
   fieldInspector.innerHTML = html;
   fieldInspector.classList.remove("hidden");
-  fieldInspector.querySelector("#fi-close").addEventListener("click", () => {
+  fieldInspector.querySelector("#fi-close").addEventListener("click", (ev) => {
+    ev.stopPropagation();
     uiState.selectedIdx = -1;
     hideFieldInspector();
   });
-  if (wasHidden) resizeBattleCanvas();
 }
 
 function hideFieldInspector() {
@@ -1976,7 +2086,6 @@ function hideFieldInspector() {
   if (!fieldInspector || fieldInspector.classList.contains("hidden")) return;
   fieldInspector.classList.add("hidden");
   inspectorHtml = "";
-  resizeBattleCanvas();
 }
 
 // ==================== CANVAS POINTER & DRAG-DROP ====================
@@ -2035,7 +2144,18 @@ canvas.addEventListener("pointerdown", (ev) => {
   }
 });
 
+// v0.5.16: pointer/touch sway — swiping a finger across the battlefield jiggles the Chibis
+let battleSwayLast = null;
 canvas.addEventListener("pointermove", (ev) => {
+  {
+    const now = performance.now();
+    if (battleSwayLast && now - battleSwayLast.t < 120) {
+      const dx = ev.clientX - battleSwayLast.x;
+      const dy = ev.clientY - battleSwayLast.y;
+      if (Math.abs(dx) + Math.abs(dy) > 1.5) addBattleMotionImpulse(Math.max(-4, Math.min(4, dx * 0.07)), Math.max(-4, Math.min(4, dy * 0.06)));
+    }
+    battleSwayLast = { x: ev.clientX, y: ev.clientY, t: now };
+  }
   if (uiState.dragFromIdx < 0) return;
   const pt = getCanvasCoords(ev);
   if (Math.hypot(pt.x - uiState.dragX, pt.y - uiState.dragY) > 6) uiState.dragMoved = true;
