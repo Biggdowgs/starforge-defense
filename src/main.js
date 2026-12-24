@@ -26,10 +26,19 @@ import {
   TIER_KEYS,
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
-  computeSkillBonuses, UTILITY_COOLDOWNS } from "./data.js?v=0.6.7";
-import { MatchController } from "./engine.js?v=0.6.7";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.7";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.7";
+  computeSkillBonuses, UTILITY_COOLDOWNS,
+  ROLE_SCALING,
+  getRoleGroup,
+  isSupportChampion,
+  rolePillInfo,
+  championProgMult,
+  roleBattleLevelAtkMult,
+  championCoreAtk,
+  supportSkillMult,
+  supportSkillInfo } from "./data.js?v=0.6.8";
+import { MatchController } from "./engine.js?v=0.6.8";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.8";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.8";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -39,7 +48,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.7";
+} from "./skillWeb.js?v=0.6.8";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -682,7 +691,8 @@ function renderLoadout() {
         '<img src="' + getChampionSprite(id, 7) + '" alt="' + c.name + '" />' +
         '<span class="slot-badge">' + (c.isTranscendentCard ? "✦" : (fDef ? fDef.icon : "") + " " + (i + 1)) + "</span>" +
         (pendingSwapId ? '<span class="slot-swap-hint">⇄</span>' : '<span class="slot-remove" title="Remove">✕</span>') +
-        '<div class="slot-name">' + (blessedSet.has(id) ? "🌸 " : "") + c.name.split(" ")[0] + "</div>";
+        '<div class="slot-name">' + (blessedSet.has(id) ? "🌸 " : "") + c.name.split(" ")[0] + "</div>" +
+        '<span class="slot-role role-' + rolePillInfo(c).cls + '">' + rolePillInfo(c).icon + "</span>";
       const rm = slot.querySelector(".slot-remove");
       if (rm) {
         rm.addEventListener("click", (e) => {
@@ -702,6 +712,7 @@ function renderLoadout() {
     }
     activeDeckEl.appendChild(slot);
   }
+  renderDeckRoleMix();
 
   if (deckSwapBannerEl) {
     if (pendingSwapId && CHAMPION_MAP[pendingSwapId]) {
@@ -864,6 +875,7 @@ function renderLoadout() {
       "</div>" +
       '<div class="champ-card-body">' +
       '<div class="champ-name">' + c.name + "</div>" +
+      rolePillHtml(c, "card-role-pill") +
       '<div class="champ-role">' + c.role + "</div>" +
       '<div class="card-actions">' + actionHtml + "</div>" +
       "</div>";
@@ -1065,7 +1077,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.7";
+const INFO_ASSET_V = "?v=0.6.8";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1101,7 +1113,8 @@ function computeTierStats(c, tier, cardLv) {
   const webB = computeWebBonuses(progression.webRanks);
   const gWeb = webB.global || {};
   const cWeb = (webB.byChamp && webB.byChamp[c.id]) || {};
-  let atk = c.baseDamage * (1 + Math.max(0, cardLv - 1) * 0.03) * (1 + (star - 1) * 0.32) * (1 + (gWeb.atk || 0) + (cWeb.atk || 0));
+  // v0.6.8: role-driven star scaling (in-match Lv.1 reference copy)
+  let atk = championCoreAtk(c, { star, battleLv: 1, cardLv, skipMilestones: true }) * (1 + (gWeb.atk || 0) + (cWeb.atk || 0));
   let rate = c.fireRate * (1 + (star - 1) * 0.48) * (1 + (gWeb.speed || 0) + (cWeb.speed || 0));
   if (isKaelisGearChamp(c)) {
     const g = KAELIS_GEAR_TIERS.find((x) => x.key === tier.key) || KAELIS_GEAR_TIERS[0];
@@ -1143,15 +1156,35 @@ function renderTierReadout(c, tier, cardLv) {
     return '<span class="tier-delta">+' + fmtNum(diff, d) + " (+" + pct + "%)</span>";
   };
   const vsLabel = isKaelisGearChamp(c) ? "vs 1 Gear" : "vs 1★";
+  const support = isSupportChampion(c);
+  const tierStar = isT ? tiers[tiers.length - 1].statStar : tier.statStar;
+  const skill = support ? supportSkillInfo(c, tierStar, 1, cardLv) : null;
+  const baseSkill = support ? supportSkillInfo(c, tiers[0].statStar, 1, cardLv) : null;
+  let skillDelta = "";
+  if (skill && baseSkill && showDelta) {
+    const diff = skill.raw - baseSkill.raw;
+    if (Math.abs(diff) > 0.0001) {
+      const mag = skill.kind === "pct" ? Math.round(Math.abs(diff) * 100) + "%" : skill.kind === "cd" ? fmtNum(Math.abs(diff), 1) + "s" : fmtNum(Math.abs(diff), 0);
+      skillDelta = '<span class="tier-delta skill-delta">' + (diff > 0 ? "+" : "−") + mag + "</span>";
+    }
+  }
+  const roleNote = support
+    ? '<div class="tier-role-note support">🛡️ ' + rolePillInfo(c).tag + ": ATK grows only +" + Math.round(ROLE_SCALING.support.starAtk * 100) + "% per ★ — its Support Skill scales with ★ instead.</div>"
+    : '<div class="tier-role-note carry">⚔️ Damage Carry: ATK grows +' + Math.round(ROLE_SCALING.carry.starAtk * 100) + '% per ★ (steep damage scaling).</div>';
+  const lastCell = skill
+    ? '<div class="tier-stat tier-stat-skill"><span class="tier-stat-lbl">✨ ' + skill.label + '</span><span class="tier-stat-val" data-stat="skill">' + skill.value + "</span>" + skillDelta + "</div>"
+    : '<div class="tier-stat tier-stat-trait"><span class="tier-stat-lbl">✨ Special</span><span class="tier-stat-val trait-val" data-stat="trait">' + trait + "</span></div>";
+  const traitLine = skill ? '<div class="tier-trait-line"><span>✨ ' + trait + "</span><span class='tier-delta'>Crit " + Math.round(computeGlobalCritPct(progression.levels)) + "%</span></div>" : "";
   return (
+    roleNote +
     '<div class="tier-readout-head"><span>📊 Live Stats — <strong id="tier-readout-label">' + (isT ? "✦ Transcendent" : tier.label) + "</strong></span>" +
     '<span class="tier-readout-note">Champion Lv.' + cardLv + (showDelta ? " • gains " + vsLabel : " • base tier") + "</span></div>" +
     '<div class="tier-stats-grid v064-stat-grid-2x2" id="tier-stats-grid">' +
     '<div class="tier-stat"><span class="tier-stat-lbl">⚔️ ATK</span><span class="tier-stat-val" data-stat="atk">' + fmtNum(st.atk, 1) + "</span>" + delta(st.atk, base.atk, 1) + "</div>" +
     '<div class="tier-stat"><span class="tier-stat-lbl">⚡ Speed</span><span class="tier-stat-val" data-stat="rate">' + fmtNum(st.rate, 2) + '/s</span>' + delta(st.rate, base.rate, 2) + "</div>" +
     '<div class="tier-stat"><span class="tier-stat-lbl">💥 Crit • DPS</span><span class="tier-stat-val" data-stat="dps">' + fmtNum(st.dps, 1) + '</span><span class="tier-delta">Crit ' + Math.round(computeGlobalCritPct(progression.levels)) + "%</span></div>" +
-    '<div class="tier-stat tier-stat-trait"><span class="tier-stat-lbl">✨ Special</span><span class="tier-stat-val trait-val" data-stat="trait">' + trait + "</span></div>" +
-    "</div>"
+    lastCell +
+    "</div>" + traitLine
   );
 }
 
@@ -1313,6 +1346,7 @@ function openChampionModal(c, initialStar = null) {
     (inDeck ? '<span class="in-deck-badge inline">IN DECK</span>' : "") +
     "</div>" +
     '<h2 class="info-name">' + c.name + "</h2>" +
+    '<div class="info-role-row">' + rolePillHtml(c) + scalingTagHtml(c) + "</div>" +
     '<div class="stage-25d-wrap info-stage-wrap">' +
     '<div class="stage-25d-card' + (isTrans ? " is-trans" : "") + '" id="stage-25d-card" style="--stage-accent:' + accentColor + ";--stage-glow:" + accentColor + '66;">' +
     '<canvas class="stage-particles back" id="stage-p-back"></canvas>' +
@@ -1809,11 +1843,9 @@ function resizeBattleCanvas() {
 // Reference stats for one copy of this Champion at a given in-match level (1★ base copy).
 function inMatchRefStats(c, lv) {
   const cardLv = getCardLevel(c.isTranscendentCard ? c.baseId : c.id);
-  let progMult = 1 + Math.max(0, cardLv - 1) * 0.03;
-  if (cardLv >= 10) progMult *= c.transcendentId ? 1.2 : 1.25;
-  const atk = c.baseDamage * progMult * (1 + (lv - 1) * 0.22);
+  const atk = championCoreAtk(c, { star: 1, battleLv: lv, cardLv });
   const rate = c.fireRate;
-  return { atk, rate, dps: atk * rate, mult: 1 + (lv - 1) * 0.22 };
+  return { atk, rate, dps: atk * rate, mult: roleBattleLevelAtkMult(c, lv) };
 }
 
 function perkLines(c) {
@@ -1847,12 +1879,19 @@ function renderBattleUpgradePopup() {
     })
     .join("");
 
-  const statCol = (label, s, cls) =>
-    '<div class="bu-lv-col ' + cls + '"><div class="bu-lv-title">' + label + "</div>" +
+  const buCardLv = getCardLevel(c.isTranscendentCard ? c.baseId : c.id);
+  const buStar = onBoard.length ? Math.max(...onBoard.map((u) => u.star)) : 1;
+  const skillAt = (lvl) => (isSupportChampion(c) ? supportSkillInfo(c, buStar, lvl, buCardLv, eng.grid) : null);
+  const statCol = (label, s, cls, lvl) => {
+    const sk = skillAt(lvl);
+    return '<div class="bu-lv-col ' + cls + '"><div class="bu-lv-title">' + label + "</div>" +
     '<div class="bu-stat"><span>⚔️ ATK</span><b>' + fmtNum(s.atk, 1) + "</b></div>" +
     '<div class="bu-stat"><span>⏱️ Fire Rate</span><b>' + fmtNum(s.rate, 2) + "/s</b></div>" +
     '<div class="bu-stat"><span>💥 Est. DPS</span><b>' + fmtNum(s.dps, 1) + "</b></div>" +
-    '<div class="bu-stat"><span>📈 Lv. Mult</span><b>×' + fmtNum(s.mult, 2) + "</b></div></div>";
+    '<div class="bu-stat"><span>📈 Lv. Mult</span><b>×' + fmtNum(s.mult, 2) + "</b></div>" +
+    (sk ? '<div class="bu-stat bu-stat-skill"><span>✨ ' + escHtml(sk.label) + "</span><b>" + escHtml(sk.value) + "</b></div>" : "") +
+    "</div>";
+  };
 
   let deltas = "";
   if (!isMax) {
@@ -1862,7 +1901,10 @@ function renderBattleUpgradePopup() {
       '<div class="bu-deltas">' +
       '<span class="bu-delta">⚔️ ATK +' + fmtNum(dAtk, 1) + " (+" + Math.round((dAtk / cur.atk) * 100) + "%)</span>" +
       '<span class="bu-delta">💥 DPS +' + fmtNum(dDps, 1) + " (+" + Math.round((dDps / cur.dps) * 100) + "%)</span>" +
-      '<span class="bu-delta">📈 +22% base ATK per level</span>' +
+      (isSupportChampion(c)
+        ? (() => { const a = skillAt(lv); const b = skillAt(nextLv); return '<span class="bu-delta bu-delta-support">✨ ' + escHtml(a.label) + ": " + escHtml(a.value) + " → " + escHtml(b.value) + " (Support Skill +" + Math.round(ROLE_SCALING.support.skillPerBattleLevel * 100) + "% potency)</span>"; })() +
+          '<span class="bu-delta bu-delta-low">⚔️ Only +' + Math.round(ROLE_SCALING.support.battleLevelAtk * 100) + "% ATK per level (Support)</span>"
+        : '<span class="bu-delta bu-delta-carry">📈 +' + Math.round(ROLE_SCALING.carry.battleLevelAtk * 100) + "% base ATK per level (Carry)</span>") +
       "</div>";
   }
 
@@ -1889,13 +1931,14 @@ function renderBattleUpgradePopup() {
     '<img class="bu-thumb" src="' + getChampionSprite(id, 7) + '" alt="' + escHtml(c.name) + '" />' +
     '<div><div class="bu-name">' + escHtml(c.name) + "</div>" +
     '<div class="bu-badges"><span class="bu-badge faction">' + escHtml((f.icon ? f.icon + " " : "") + (f.name || c.faction)) + "</span>" +
+    rolePillHtml(c) +
     '<span class="bu-badge">' + escHtml(c.role || "") + "</span>" +
     '<span class="bu-badge">In-Match Lv.' + lv + (isMax ? " (MAX)" : "") + "</span></div></div></div>" +
     '<p class="bu-desc">' + escHtml(c.summary || "") + (c.starNotes ? " <i>" + escHtml(c.starNotes) + "</i>" : "") + "</p>" +
     '<div class="bu-section-title">✨ Abilities & SP Upgrade Perks</div>' +
     '<ul class="bu-abilities">' + abilities + "</ul>" +
     '<div class="bu-section-title">⬆ ' + (isMax ? "Current Level" : "Lv." + lv + " → Lv." + nextLv) + ' <span style="font-weight:600;text-transform:none;color:#94a3b8;">(1★ base copy)</span></div>' +
-    '<div class="bu-levels">' + statCol("Now • Lv." + lv, cur, "cur") + (isMax ? "" : '<div class="bu-arrow">➜</div>' + statCol("Next • Lv." + nextLv, nxt, "next")) + "</div>" +
+    '<div class="bu-levels">' + statCol("Now • Lv." + lv, cur, "cur", lv) + (isMax ? "" : '<div class="bu-arrow">➜</div>' + statCol("Next • Lv." + nextLv, nxt, "next", nextLv)) + "</div>" +
     deltas +
     '<div class="bu-onboard">' + escHtml(boardTxt) + "</div>" +
     '<div class="bu-actions"><button class="bu-upgrade-btn" id="bu-upgrade"' + (disabled ? " disabled" : "") + ">" + btnLabel + "</button></div>" +
@@ -1929,17 +1972,48 @@ battleUpgradeModal.addEventListener("click", (ev) => {
 });
 
 // Live combat stats for a unit standing on tile idx (mirrors engine fireUnit / update math).
+// v0.6.8: Role identity helpers (Carry vs Support)
+function rolePillHtml(c, extraCls = "") {
+  const p = rolePillInfo(c);
+  return '<span class="role-pill role-' + p.cls + " " + extraCls + '" title="' + (p.group === "carry" ? "Damage Carry — high ATK, steep scaling" : p.tag + " — low ATK, strong skill scaling") + '">' + p.icon + " " + p.tag + "</span>";
+}
+
+function scalingTagHtml(c) {
+  return isSupportChampion(c)
+    ? '<span class="scaling-tag scaling-support">✨ Utility Scaling • Low ATK</span>'
+    : '<span class="scaling-tag scaling-carry">📈 High Damage Scaling</span>';
+}
+
+function renderDeckRoleMix() {
+  const el = document.getElementById("deck-role-mix");
+  if (!el) return;
+  const ids = (loadoutState.deck || []).filter((id) => CHAMPION_MAP[id]);
+  const carries = ids.filter((id) => getRoleGroup(id) === "carry").length;
+  const supports = ids.length - carries;
+  let tip = "";
+  let tipCls = "";
+  if (ids.length && carries === 0) { tip = "Tip: Add a Damage Carry for high-wave DPS"; tipCls = " warn"; }
+  else if (ids.length >= 3 && supports === 0) { tip = "Tip: Supports add slows, auras, SP & star boosts that power up your Carries"; }
+  else if (carries >= 1 && supports >= 1) { tip = "Balanced: Carries deal the damage, Supports amplify & feed them"; tipCls = " good"; }
+  el.innerHTML =
+    '<div class="deck-role-mix-row"><span class="drm-title">Deck Roles</span>' +
+    '<span class="role-pill role-carry">⚔️ ' + carries + " Carr" + (carries === 1 ? "y" : "ies") + "</span>" +
+    '<span class="drm-dot">•</span>' +
+    '<span class="role-pill role-support">🛡️ ' + supports + " Support" + (supports === 1 ? "" : "s") + "</span></div>" +
+    (tip ? '<div class="deck-role-tip' + tipCls + '">' + tip + "</div>" : "");
+}
+
+function progLvOf(eng, id) {
+  return eng && typeof eng.cardLv === "function" ? eng.cardLv(id) : 1;
+}
+
 function liveUnitStats(eng, idx) {
   const u = eng.grid[idx];
   const def = CHAMPION_MAP[u.id];
   const lv = eng.levels[u.id] || 1;
   const stats = (eng.synergy && eng.synergy.unitStats && eng.synergy.unitStats[idx]) || { speedMult: 1, dmgMult: 1, critChance: 0.08 };
   const progLv = eng.cardLv(u.id);
-  let progMult = 1 + Math.max(0, progLv - 1) * 0.03;
-  if (progLv >= 10) progMult *= def.transcendentId ? 1.2 : 1.25;
-  if (u.id === "coin-sprite" && progLv >= 6) progMult *= 1.2;
-  if (u.id === "iron-striker" && progLv >= 9) progMult *= 1.25;
-  if (u.id === "nyxara-blade" && progLv >= 3) progMult *= 1.25;
+  const progMult = championProgMult(def, progLv);
   let flatBonus = 0;
   let maxBoardStar = 1;
   if (eng.frostlingBankedAtk > 0) {
@@ -1953,7 +2027,7 @@ function liveUnitStats(eng, idx) {
     const ocRate = ((lv >= 2 ? 6.5 : 4.8) + (lv - 1) * 1.8) * (progLv >= 3 ? 1.25 : 1.0);
     flatBonus += eng.isoldeOvercharge * ocRate;
   }
-  let atk = (def.baseDamage * progMult * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22) + flatBonus) * stats.dmgMult;
+  let atk = (championCoreAtk(def, { star: u.star, battleLv: lv, cardLv: progLv }) + flatBonus) * stats.dmgMult;
   if (u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") atk += eng.ravelleBonusDmg || 0;
   else if (u.id === "cassia-combo") {
     const comboScale = (lv >= 4 ? 0.27 : lv >= 2 ? 0.22 : 0.18) * (1 + (u.star - 1) * 0.25) * (progLv >= 3 ? 1.2 : 1.0);
@@ -2074,7 +2148,11 @@ function unitSpecialStat(u, eng, lv, stats) {
   if (id === "solenne-pyra" || id === "t-solenne-pyra") return { k: "🔥 Heat Stacks", v: (u.heatStacks || 0) + (id === "solenne-pyra" && u.star >= 7 ? " / 14" : " / 10") };
   if (id === "cassia-combo") return { k: "🥊 Combo Stacks", v: "×" + (eng.cassiaCombo || 0) };
   if (id === "frostling" || id === "brinelle-frost") {
-    const slow = Math.min(0.58, 0.22 + u.star * 0.04 + (lv >= 2 ? 0.06 : 0) + (lv >= 5 ? 0.1 : 0));
+    if (id === "brinelle-frost") {
+      const fz = supportSkillInfo(id, u.star, lv, progLvOf(eng, id));
+      return { k: "❄️ Freeze Chance", v: fz.value };
+    }
+    const slow = Math.min(0.75, (0.22 + u.star * 0.04 + (lv >= 2 ? 0.06 : 0) + (lv >= 5 ? 0.1 : 0)) * supportSkillMult(id, u.star, lv, progLvOf(eng, id)));
     return { k: "❄️ Frost Slow", v: pctTxt(slow) };
   }
   if (id === "isolde-solace") return { k: "💠 Overcharge Stacks", v: "×" + (eng.isoldeOvercharge || 0) };
@@ -2132,12 +2210,7 @@ function renderFieldInspector() {
   const progLv = eng.cardLv(u.id);
 
   // Base = this unit's own star + in-match level + card progression, before battlefield buffs / links / stacks
-  let progMult = 1 + Math.max(0, progLv - 1) * 0.03;
-  if (progLv >= 10) progMult *= c.transcendentId ? 1.2 : 1.25;
-  if (u.id === "coin-sprite" && progLv >= 6) progMult *= 1.2;
-  if (u.id === "iron-striker" && progLv >= 9) progMult *= 1.25;
-  if (u.id === "nyxara-blade" && progLv >= 3) progMult *= 1.25;
-  const baseAtk = c.baseDamage * progMult * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22);
+  const baseAtk = championCoreAtk(c, { star: u.star, battleLv: lv, cardLv: progLv });
   const baseAps = c.fireRate * (1 + (u.star - 1) * 0.48);
 
   let baseCrit = 0.08;

@@ -1,4 +1,4 @@
-export const GAME_VERSION = "v0.6.7";
+export const GAME_VERSION = "v0.6.8";
 
 // v0.6.2: Shared (team-wide) cooldowns for board-utility abilities, so summoning extra copies can't bypass them.
 export const UTILITY_COOLDOWNS = {
@@ -92,11 +92,13 @@ export const CHAMPIONS = [
     faction: "Magic",
     factionId: "magic",
     role: "Splash Overdrive Carry",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     unlockCost: 350,
     transcendent: false,
     transcendentId: "t-solenne-pyra",
     color: "#fb923c",
-    baseDamage: 32,
+    baseDamage: 36,
     fireRate: 1.15,
     summary: "Solar carry: enters Solar Overdrive at 1, 4, or 7 copies with massive AoE splash & ramping Heat damage!",
     starNotes: "Overdrive at 1, 4, or 7 Solennes • Faster Heat ramp per star • 7★ unleashes scorching solar rings.",
@@ -115,10 +117,12 @@ export const CHAMPIONS = [
     faction: "Magic",
     factionId: "magic",
     role: "Wildcard Copier (Joker)",
+    roleGroup: "support",
+    roleTag: "Board Utility",
     unlockCost: 300,
     transcendent: false,
     color: "#f472b6",
-    baseDamage: 16,
+    baseDamage: 14,
     fireRate: 1.0,
     summary: "Wildcard shapeshifter: drag Mimelle onto ANY same-★ Champion to transform into an exact copy! (8s CD)",
     starNotes: "Copies any same-★ ally (except Mimelle) • 5★+ copies start with a 6s haste burst.",
@@ -137,10 +141,12 @@ export const CHAMPIONS = [
     faction: "Magic",
     factionId: "magic",
     role: "Global Merge Scaler",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     unlockCost: 320,
     transcendent: false,
     color: "#fb7185",
-    baseDamage: 20,
+    baseDamage: 30,
     fireRate: 1.25,
     summary: "Every Cassia merge permanently increases your global Combo counter, multiplying ALL Cassia shots endlessly!",
     starNotes: "Higher Combo scaling per star • Pairs explosively with Ember Scout & Mimelle merge loops.",
@@ -159,11 +165,13 @@ export const CHAMPIONS = [
     faction: "Magic",
     factionId: "magic",
     role: "Merge Spawner (Summon)",
+    roleGroup: "support",
+    roleTag: "Board Utility",
     starter: true,
     unlockCost: 0,
     transcendent: false,
     color: "#ff6b35",
-    baseDamage: 22,
+    baseDamage: 16,
     fireRate: 1.4,
     summary: "Starter Magic summoner: merging Ember Scout spawns a FREE random 1★ Champion on an empty tile + refunds +35 SP!",
     starNotes: "Fires rapid Burn bolts • Merging spawns a free 1★ unit + SP refund to fuel endless board growth!",
@@ -182,11 +190,13 @@ export const CHAMPIONS = [
     faction: "Magic",
     factionId: "magic",
     role: "Dual-Mode Solar Carry",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     transcendent: true,
     isTranscendentCard: true,
     baseId: "solenne-pyra",
     color: "#f97316",
-    baseDamage: 38,
+    baseDamage: 42,
     fireRate: 1.32,
     summary: "Transcendent Magic carry (requires Solenne Lv.10). Rolls Flare (massive AoE splash) or Lance (boss-shredding beam) on summon!",
     starNotes: "Overdrive at 1, 4, or 7 copies • Flare (AoE rings) vs Lance (+85% Boss beam).",
@@ -207,11 +217,13 @@ export const CHAMPIONS = [
     faction: "Nature",
     factionId: "nature",
     role: "Corruption Damage Amp",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     unlockCost: 260,
     transcendent: false,
     transcendentId: "t-sylvara-thorn",
     color: "#4ade80",
-    baseDamage: 24,
+    baseDamage: 30,
     fireRate: 1.3,
     summary: "Venom amplifier: marks enemies to take +18% (+10%/★) increased damage from ALL Champions, plus stacking Venom!",
     starNotes: "Corruption debuff multiplies EVERY ally's hits • Max to Lv.10 to unlock Transcendent Sylvara!",
@@ -230,10 +242,12 @@ export const CHAMPIONS = [
     faction: "Nature",
     factionId: "nature",
     role: "Board Speed Aura (Resonance)",
+    roleGroup: "support",
+    roleTag: "Aura Support",
     unlockCost: 240,
     transcendent: false,
     color: "#34d399",
-    baseDamage: 15,
+    baseDamage: 14,
     fireRate: 1.05,
     summary: "Harmony aura: boosts attack speed across your ENTIRE board without requiring strict tile adjacency (extra bonus to adjacent allies)!",
     starNotes: "Global +10% + 4%/★ speed aura across all tiles • Adjacent allies also gain +12% crit chance.",
@@ -252,11 +266,13 @@ export const CHAMPIONS = [
     faction: "Nature",
     factionId: "nature",
     role: "Lane Freeze (Blizzard)",
+    roleGroup: "support",
+    roleTag: "Crowd Control",
     starter: true,
     unlockCost: 0,
     transcendent: false,
     color: "#38bdf8",
-    baseDamage: 20,
+    baseDamage: 16,
     fireRate: 1.0,
     summary: "Starter Nature controller: unleashes board-wide blizzards that freeze and clump waves for AoE carries!",
     starNotes: "Longer freezes & faster blizzard cooldown per star • Clumps fast runners and buys critical DPS time.",
@@ -275,10 +291,12 @@ export const CHAMPIONS = [
     faction: "Nature",
     factionId: "nature",
     role: "Stat Feeder (Astrologer)",
+    roleGroup: "support",
+    roleTag: "Crowd Control",
     unlockCost: 200,
     transcendent: false,
     color: "#56ccf2",
-    baseDamage: 16,
+    baseDamage: 14,
     fireRate: 1.05,
     summary: "Starlight Frost engine: every wave clear & Frostling merge permanently banks flat bonus ATK onto your highest-★ Champion!",
     starNotes: "Banks +8 + 4×★ flat ATK per wave & merge • Pairs quadratically with Isolde Solace & Lunessa!",
@@ -297,11 +315,13 @@ export const CHAMPIONS = [
     faction: "Nature",
     factionId: "nature",
     role: "Dual-Strain Corruption Carry",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     transcendent: true,
     isTranscendentCard: true,
     baseId: "sylvara-thorn",
     color: "#4ade80",
-    baseDamage: 32,
+    baseDamage: 38,
     fireRate: 1.45,
     summary: "Transcendent Nature carry (requires Sylvara Lv.10). Applies massive Corruption + rolls Acid Strain (death pools) or Neurotoxin (crit amp)!",
     starNotes: "Massive Corruption damage amp • Acid + Neurotoxin triggers Blight Detonation bursts!",
@@ -322,12 +342,14 @@ export const CHAMPIONS = [
     faction: "Engineer",
     factionId: "engineer",
     role: "Linked Gear Carry",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     starter: true,
     unlockCost: 0,
     transcendent: false,
     transcendentId: "t-kaelis-gearhart",
     color: "#38bdf8",
-    baseDamage: 28,
+    baseDamage: 34,
     fireRate: 1.24,
     summary: "Starter Engineer carry: powers up with extra spinning gears & radiant core aura purely by connected Gear count (1→1★, 2→3★, 3–4→5★, 5+→7★; 7+ triggers Chain Overdrive)!",
     starNotes: "Powered up purely by connected Gears: 1→Base, 2→Turbo, 3–4→Supercharged, 5+→Mega Gear (+ Chain Overdrive beams at 7+! Mythic evolution unlocks with Transcendent Kaelis).",
@@ -346,10 +368,12 @@ export const CHAMPIONS = [
     faction: "Engineer",
     factionId: "engineer",
     role: "Position Swapper (Switch)",
+    roleGroup: "support",
+    roleTag: "Board Utility",
     unlockCost: 220,
     transcendent: false,
     color: "#ffd166",
-    baseDamage: 20,
+    baseDamage: 15,
     fireRate: 1.15,
     summary: "Position tactician: drag Spark Link onto ANY same-★ ally to swap tile positions + grant both a 3s +35% attack-speed burst! (6s CD)",
     starNotes: "Snap Kaelis chains, Yinelle rows, or Lunessa adjacency into place • Also fires chain lightning!",
@@ -368,10 +392,12 @@ export const CHAMPIONS = [
     faction: "Engineer",
     factionId: "engineer",
     role: "SP Generator (Mine)",
+    roleGroup: "support",
+    roleTag: "SP Economy",
     unlockCost: 240,
     transcendent: false,
     color: "#2dd4bf",
-    baseDamage: 14,
+    baseDamage: 13,
     fireRate: 0.95,
     summary: "SP economy engine: ticks passive SP on a timer AND bursts bonus SP + team haste whenever merged!",
     starNotes: "Higher passive SP ticks per star • Merging triggers an instant SP burst + board haste.",
@@ -390,10 +416,12 @@ export const CHAMPIONS = [
     faction: "Engineer",
     factionId: "engineer",
     role: "% HP Boss Shredder (Atomic)",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     unlockCost: 340,
     transcendent: false,
     color: "#60a5fa",
-    baseDamage: 20,
+    baseDamage: 30,
     fireRate: 1.05,
     summary: "Orbital boss shredder: orbiting energy spheres slice % of enemies' current HP — melts massive late-wave Endless & Co-op bosses!",
     starNotes: "1 orbiting sphere per star • Deals % current HP on contact regardless of how huge enemy HP climbs.",
@@ -412,11 +440,13 @@ export const CHAMPIONS = [
     faction: "Engineer",
     factionId: "engineer",
     role: "Dual-Core Linked Carry",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     transcendent: true,
     isTranscendentCard: true,
     baseId: "kaelis-gearhart",
     color: "#22d3ee",
-    baseDamage: 34,
+    baseDamage: 40,
     fireRate: 1.38,
     summary: "Transcendent Engineer carry (requires Kaelis Lv.10). Rolls Speed Core (+28% chain speed) or Power Core (+55% chain DMG) — links into prismatic Overdrive!",
     starNotes: "5★+ fires piercing Dual-Core rail beams • Links with other T-Kaelis for exponential chain scaling!",
@@ -437,11 +467,13 @@ export const CHAMPIONS = [
     faction: "Order",
     factionId: "order",
     role: "Auto Star-Climber (Growth)",
+    roleGroup: "support",
+    roleTag: "Board Utility",
     unlockCost: 350,
     transcendent: false,
     transcendentId: "t-aurelia-verdant",
     color: "#34d399",
-    baseDamage: 18,
+    baseDamage: 15,
     fireRate: 0.9,
     summary: "Evolution engine: automatically evolves +1★ into a random deck Champion over time — builds 6★ & 7★ boards fast!",
     starNotes: "Auto-evolves every ~14s (faster at higher ★) • Max to Lv.10 to unlock Transcendent Aurelia!",
@@ -460,10 +492,12 @@ export const CHAMPIONS = [
     faction: "Order",
     factionId: "order",
     role: "Adjacency Hyper-Buffer (Lunar)",
+    roleGroup: "support",
+    roleTag: "Aura Support",
     unlockCost: 360,
     transcendent: false,
     color: "#a78bfa",
-    baseDamage: 16,
+    baseDamage: 15,
     fireRate: 1.0,
     summary: "Moonlight overdrive: massively boosts adjacent allies' attack speed & crit, entering Lunar Overdrive at exactly 3, 5, or 7 copies!",
     starNotes: "Active overdrive at 3, 5, or 7 Lunessas • Park 7★ carries beside her with Spark Link or Iron Striker!",
@@ -482,10 +516,12 @@ export const CHAMPIONS = [
     faction: "Order",
     factionId: "order",
     role: "Row/Col Grid Carry (YinYang)",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     unlockCost: 340,
     transcendent: false,
     color: "#e2e8f0",
-    baseDamage: 24,
+    baseDamage: 32,
     fireRate: 1.15,
     summary: "Grid-harmony carry: full horizontal row grants huge DMG, full vertical column grants huge Speed — BOTH trigger Harmony Overdrive!",
     starNotes: "Complete rows & columns with Spark Link / Coin Sprite • Harmony beams melt entire waves.",
@@ -504,6 +540,8 @@ export const CHAMPIONS = [
     faction: "Order",
     factionId: "order",
     role: "Safe Upgrader (Supplement)",
+    roleGroup: "support",
+    roleTag: "SP Economy",
     starter: true,
     unlockCost: 0,
     transcendent: false,
@@ -527,11 +565,13 @@ export const CHAMPIONS = [
     faction: "Order",
     factionId: "order",
     role: "Dual-Mode Growth Engine",
+    roleGroup: "support",
+    roleTag: "Board Utility",
     transcendent: true,
     isTranscendentCard: true,
     baseId: "aurelia-verdant",
     color: "#34d399",
-    baseDamage: 22,
+    baseDamage: 18,
     fireRate: 1.0,
     summary: "Transcendent Order engine (requires Aurelia Lv.10). Faster auto star-jump rolling Double-Jump (+2★) or Siphon (+SP). Even 7★ radiates SP!",
     starNotes: "Double-Jump (55% +2★) vs Siphon (instant SP burst) • 7★ radiates +45 SP every 6s!",
@@ -552,11 +592,13 @@ export const CHAMPIONS = [
     faction: "Chaos",
     factionId: "chaos",
     role: "Kill Scaler (Devour)",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     unlockCost: 350,
     transcendent: false,
     transcendentId: "t-ravelle-nocturne",
     color: "#c084fc",
-    baseDamage: 30,
+    baseDamage: 34,
     fireRate: 1.3,
     summary: "Infinite-scaling carry: permanently stacks bonus ATK every time she eliminates an enemy — snowballs infinitely!",
     starNotes: "Permanent global kill stacks shared across all Ravelles • Max to Lv.10 to unlock Transcendent Ravelle!",
@@ -575,11 +617,13 @@ export const CHAMPIONS = [
     faction: "Chaos",
     factionId: "chaos",
     role: "Star Swapper (Reverse)",
+    roleGroup: "support",
+    roleTag: "Board Utility",
     starter: true,
     unlockCost: 0,
     transcendent: false,
     color: "#e07a5f",
-    baseDamage: 44,
+    baseDamage: 16,
     fireRate: 0.68,
     summary: "Starter Chaos tactician: drag onto ANY ally — even different Star ranks — to SWAP their Star counts! Also fires heavy anti-Boss shells. (12s CD)",
     starNotes: "Transfer a 6★/7★ off a support straight onto Kaelis or Solenne • Deals 2× damage to Bosses + cracks armor!",
@@ -598,10 +642,12 @@ export const CHAMPIONS = [
     faction: "Chaos",
     factionId: "chaos",
     role: "Stat Multiplier (Overcharge)",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     unlockCost: 280,
     transcendent: false,
     color: "#f43f5e",
-    baseDamage: 28,
+    baseDamage: 31,
     fireRate: 1.15,
     summary: "Overcharge carry: multiplies her total ATK (including Frostling banked ATK!) AND gains Overcharge stacks whenever you spend SP!",
     starNotes: "Quadratic scaling with Frostling + Lunessa + SP spending • Gets stronger every summon & upgrade!",
@@ -620,10 +666,12 @@ export const CHAMPIONS = [
     faction: "Chaos",
     factionId: "chaos",
     role: "Disruptor / Co-op Booster",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     unlockCost: 330,
     transcendent: false,
     color: "#a855f7",
-    baseDamage: 25,
+    baseDamage: 32,
     fireRate: 1.25,
     summary: "Strike specialist: merging strikes -1★ on PvP foes, grants +1★ to your Co-op partner, or executes Boss HP + boosts your board in Solo!",
     starNotes: "Mode-adaptive merge power: PvP Disruption, Co-op +1★ Partner Support, or Solo Boss Execute.",
@@ -642,11 +690,13 @@ export const CHAMPIONS = [
     faction: "Chaos",
     factionId: "chaos",
     role: "Dual-Mode Devour Carry",
+    roleGroup: "carry",
+    roleTag: "Damage Carry",
     transcendent: true,
     isTranscendentCard: true,
     baseId: "ravelle-nocturne",
     color: "#c084fc",
-    baseDamage: 38,
+    baseDamage: 42,
     fireRate: 1.42,
     summary: "Transcendent Chaos carry (requires Ravelle Lv.10). Rolls Reaper (executes <18% HP for 2× stacks) or Berserker (stacking speed + crit per kill)!",
     starNotes: "Higher kill scaling across 1★–7★ • Reaper (18% execute + 2× stacks) vs Berserker (+speed & +crit per kill)!",
@@ -661,6 +711,180 @@ export const CHAMPIONS = [
 ];
 
 export const CHAMPION_MAP = Object.fromEntries(CHAMPIONS.map((c) => [c.id, c]));
+
+// ==================== v0.6.8: ROLE-DRIVEN CARRY vs SUPPORT SCALING ====================
+// Damage Carries start with higher ATK and scale steeply with stars, in-match levels, Champion
+// levels and the Skill Web. Supports / Control / Utility / Economy Champions keep low, flat ATK
+// and instead scale their SUPPORT SKILL (auras, slows/freezes, SP, utility cooldowns, growth).
+export const ROLE_SCALING = {
+  carry: {
+    cardLevelAtk: 0.045, // Champion (account) level ATK per level
+    starAtk: 0.70, // ATK per star above 1★ → 3★ ×2.4, 5★ ×3.8, 7★ ×5.2
+    battleLevelAtk: 0.26, // in-match SP upgrade ATK per level → Lv.5 ×2.04
+    skillPerStar: 0,
+    skillPerBattleLevel: 0,
+    skillPerCardLevel: 0,
+  },
+  support: {
+    cardLevelAtk: 0.012,
+    starAtk: 0.07, // 7★ ×1.42 ATK
+    battleLevelAtk: 0.05, // Lv.5 ×1.20 ATK
+    skillPerStar: 0.08, // support skill potency per star above 1★
+    skillPerBattleLevel: 0.14, // support skill potency per in-match level
+    skillPerCardLevel: 0.025, // support skill potency per Champion level
+  },
+};
+
+export const SUPPORT_CD_REDUCTION = { perBattleLevel: 0.8, perStar: 0.4, minFraction: 0.4 };
+
+export function getRoleGroup(defOrId) {
+  const def = typeof defOrId === "string" ? CHAMPION_MAP[defOrId] : defOrId;
+  return def && def.roleGroup === "support" ? "support" : "carry";
+}
+
+export function isSupportChampion(defOrId) {
+  return getRoleGroup(defOrId) === "support";
+}
+
+export const ROLE_PILL = {
+  "Damage Carry": { icon: "⚔️", cls: "carry" },
+  "Aura Support": { icon: "🛡️", cls: "support" },
+  "Crowd Control": { icon: "❄️", cls: "control" },
+  "Board Utility": { icon: "✨", cls: "utility" },
+  "SP Economy": { icon: "💰", cls: "econ" },
+};
+
+export function rolePillInfo(defOrId) {
+  const def = typeof defOrId === "string" ? CHAMPION_MAP[defOrId] : defOrId;
+  const tag = (def && def.roleTag) || (getRoleGroup(def) === "support" ? "Aura Support" : "Damage Carry");
+  const p = ROLE_PILL[tag] || ROLE_PILL["Damage Carry"];
+  return { tag, icon: p.icon, cls: p.cls, group: getRoleGroup(def) };
+}
+
+// Champion-level (account progression) ATK multiplier, role aware. Includes legacy Lv milestones.
+export function championProgMult(defOrId, cardLv = 1, opts = {}) {
+  const def = typeof defOrId === "string" ? CHAMPION_MAP[defOrId] : defOrId;
+  if (!def) return 1;
+  const lv = Math.max(1, Number(cardLv) || 1);
+  const carry = getRoleGroup(def) === "carry";
+  let progMult = 1 + Math.max(0, lv - 1) * (carry ? ROLE_SCALING.carry.cardLevelAtk : ROLE_SCALING.support.cardLevelAtk);
+  if (lv >= 10) progMult *= def.transcendentId ? 1.2 : 1.25;
+  if (!opts.skipMilestones) {
+    if (def.id === "coin-sprite" && lv >= 6) progMult *= 1.2;
+    if (def.id === "iron-striker" && lv >= 9) progMult *= 1.25;
+    if (def.id === "nyxara-blade" && lv >= 3) progMult *= 1.25;
+  }
+  return progMult;
+}
+
+export function roleStarAtkMult(defOrId, star = 1) {
+  const s = ROLE_SCALING[getRoleGroup(defOrId)];
+  return 1 + Math.max(0, star - 1) * s.starAtk;
+}
+
+export function roleBattleLevelAtkMult(defOrId, battleLv = 1) {
+  const s = ROLE_SCALING[getRoleGroup(defOrId)];
+  return 1 + Math.max(0, battleLv - 1) * s.battleLevelAtk;
+}
+
+// Core ATK before battlefield buffs / links / stacks: base × Champion Lv × star × in-match Lv.
+export function championCoreAtk(defOrId, { star = 1, battleLv = 1, cardLv = 1, skipMilestones = false } = {}) {
+  const def = typeof defOrId === "string" ? CHAMPION_MAP[defOrId] : defOrId;
+  if (!def) return 0;
+  return def.baseDamage * championProgMult(def, cardLv, { skipMilestones }) * roleStarAtkMult(def, star) * roleBattleLevelAtkMult(def, battleLv);
+}
+
+// Support skill potency multiplier (1.0 for a 1★ Lv.1 Champion-Lv.1 Support; always 1.0 for Carries).
+export function supportSkillMult(defOrId, star = 1, battleLv = 1, cardLv = 1) {
+  if (!isSupportChampion(defOrId)) return 1;
+  const s = ROLE_SCALING.support;
+  return (
+    (1 + Math.max(0, star - 1) * s.skillPerStar) *
+    (1 + Math.max(0, battleLv - 1) * s.skillPerBattleLevel) *
+    (1 + Math.max(0, (cardLv || 1) - 1) * s.skillPerCardLevel)
+  );
+}
+
+// Highest star among this Champion's copies on the board (1 if none).
+export function bestStarOnBoard(grid, id) {
+  let best = 1;
+  if (Array.isArray(grid)) for (const u of grid) if (u && u.id === id && u.star > best) best = u.star;
+  return best;
+}
+
+// Utility ability cooldown (Coin Sprite, Iron Striker, Mimelle, Spark Link) shrinks with in-match level & star.
+export function scaledUtilityCooldown(id, battleLv = 1, star = 1) {
+  const def = UTILITY_COOLDOWNS[id];
+  if (!def) return 0;
+  const cut = Math.max(0, battleLv - 1) * SUPPORT_CD_REDUCTION.perBattleLevel + Math.max(0, star - 1) * SUPPORT_CD_REDUCTION.perStar;
+  return Math.max(2, def.cd * SUPPORT_CD_REDUCTION.minFraction, def.cd - cut);
+}
+
+const pctI = (x) => Math.round(x * 100) + "%";
+
+// Headline Support Skill value for a Support Champion at a given star / in-match level / Champion level.
+export function supportSkillInfo(defOrId, star = 1, battleLv = 1, cardLv = 1, grid = null) {
+  const def = typeof defOrId === "string" ? CHAMPION_MAP[defOrId] : defOrId;
+  if (!def || !isSupportChampion(def)) return null;
+  const id = def.id;
+  const lv = battleLv;
+  const p = supportSkillMult(def, star, lv, cardLv);
+  const utilStar = grid ? Math.max(star, bestStarOnBoard(grid, id)) : star;
+  switch (id) {
+    case "petalia-lume": {
+      const v = (0.1 + star * 0.04 + (lv >= 2 ? 0.05 : 0) + (lv >= 4 ? 0.08 : 0)) * p;
+      return { label: "Board Speed Aura", value: "+" + pctI(v), raw: v, kind: "pct" };
+    }
+    case "lunessa-moon": {
+      const v = (0.16 + star * 0.08 + (lv >= 2 ? 0.08 : 0) + (lv >= 4 ? 0.15 : 0)) * p;
+      return { label: "Adjacent Speed Aura", value: "+" + pctI(v), raw: v, kind: "pct" };
+    }
+    case "brinelle-frost": {
+      const v = Math.min(0.9, (0.18 + star * 0.04 + (lv >= 2 ? 0.08 : 0)) * p);
+      return { label: "Freeze Chance", value: pctI(v), raw: v, kind: "pct" };
+    }
+    case "frostling": {
+      const v = Math.round((8 + star * 4 + (lv - 1) * 3) * (lv >= 2 ? 1.4 : 1) * p);
+      return { label: "ATK Banked / Wave", value: "+" + v + " ATK", raw: v, kind: "flat" };
+    }
+    case "mintara-coil": {
+      const v = Math.round(22 * star * (1 + (lv >= 2 ? 0.3 : 0)) * p);
+      return { label: "SP per Tick", value: "+" + v + " SP", raw: v, kind: "flat" };
+    }
+    case "coin-sprite": {
+      const sp = Math.round((30 + star * 10 + (lv >= 2 ? 20 : 0) + (cardLv >= 3 ? 25 : 0)) * p);
+      const cd = scaledUtilityCooldown(id, lv, utilStar);
+      return { label: "Safe Up SP • Cooldown", value: "+" + sp + " SP • " + cd.toFixed(1) + "s", raw: sp, cd, kind: "flat" };
+    }
+    case "iron-striker": {
+      const cd = scaledUtilityCooldown(id, lv, utilStar);
+      return { label: "Star Swap Cooldown", value: cd.toFixed(1) + "s", raw: -cd, cd, kind: "cd" };
+    }
+    case "mimelle-jinx": {
+      const cd = scaledUtilityCooldown(id, lv, utilStar);
+      return { label: "Copy Cooldown", value: cd.toFixed(1) + "s", raw: -cd, cd, kind: "cd" };
+    }
+    case "spark-link": {
+      const cd = scaledUtilityCooldown(id, lv, utilStar);
+      const dur = (lv >= 2 ? 4.5 : 3.0) * p;
+      return { label: "Switch Cooldown • Haste", value: cd.toFixed(1) + "s • " + dur.toFixed(1) + "s", raw: -cd, cd, kind: "cd" };
+    }
+    case "ember-scout": {
+      const v = Math.round(((lv >= 2 ? 50 : 35) + (cardLv >= 3 ? 20 : 0)) * p);
+      return { label: "Merge SP Refund", value: "+" + v + " SP", raw: v, kind: "flat" };
+    }
+    case "aurelia-verdant": {
+      const v = Math.max(6.5, 15.0 - 0.7 * (star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.2 : 0)) / p;
+      return { label: "Auto-Evolve Every", value: v.toFixed(1) + "s", raw: -v, kind: "cd" };
+    }
+    case "t-aurelia-verdant": {
+      const v = Math.max(4.0, 11.5 - 0.65 * (star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.0 : 0)) / p;
+      return { label: "Auto-Evolve Every", value: v.toFixed(1) + "s", raw: -v, kind: "cd" };
+    }
+    default:
+      return { label: "Support Skill", value: "×" + p.toFixed(2), raw: p, kind: "mult" };
+  }
+}
 
 export const BASE_GLOBAL_CRIT_PCT = 150;
 export const GLOBAL_CRIT_PER_LEVEL = 6;
@@ -846,17 +1070,17 @@ for (const c of CHAMPIONS) {
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.7`;
-  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.7`;
-  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.7`;
-  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.7`;
-  return `assets/champions/${id}_s1.jpg?v=0.6.7`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.8`;
+  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.8`;
+  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.8`;
+  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.8`;
+  return `assets/champions/${id}_s1.jpg?v=0.6.8`;
 }
 
 export function getChampionBattleSprite(id) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return getChampionSprite(id, 1);
-  return `assets/chibis/${id}.png?v=0.6.7`;
+  return `assets/chibis/${id}.png?v=0.6.8`;
 }
 
 export function getKaelisVisualStage(chainSize = 1) {
@@ -1327,7 +1551,7 @@ export const BOSS_TYPES = [
     name: "King Chomper",
     title: "Lava Dragon",
     icon: "🌋",
-    sprite: "assets/enemies/mob-boss.png?v=0.6.7",
+    sprite: "assets/enemies/mob-boss.png?v=0.6.8",
     color: "#f97316",
     accent: "#fbbf24",
     abilityName: "Meteor Stomp",
@@ -1342,7 +1566,7 @@ export const BOSS_TYPES = [
     name: "Glacier Golem",
     title: "Frost Colossus",
     icon: "❄️",
-    sprite: "assets/enemies/boss-glacier.png?v=0.6.7",
+    sprite: "assets/enemies/boss-glacier.png?v=0.6.8",
     color: "#38bdf8",
     accent: "#bae6fd",
     abilityName: "Permafrost Lock",
@@ -1357,7 +1581,7 @@ export const BOSS_TYPES = [
     name: "Hexweaver",
     title: "Arcane Trickster",
     icon: "🕷️",
-    sprite: "assets/enemies/boss-hexweaver.png?v=0.6.7",
+    sprite: "assets/enemies/boss-hexweaver.png?v=0.6.8",
     color: "#a855f7",
     accent: "#e879f9",
     abilityName: "Chaos Scramble",
@@ -1372,7 +1596,7 @@ export const BOSS_TYPES = [
     name: "Slime Monarch",
     title: "Royal Ooze",
     icon: "👑",
-    sprite: "assets/enemies/boss-slime.png?v=0.6.7",
+    sprite: "assets/enemies/boss-slime.png?v=0.6.8",
     color: "#22c55e",
     accent: "#2dd4bf",
     abilityName: "Royal Split",
@@ -1386,7 +1610,7 @@ export const BOSS_TYPES = [
 
 export const BOSS_ROSTER = BOSS_TYPES;
 
-// v0.6.7: Boss Rounds every 3 waves (Waves 3, 6, 9, 12, 15...)
+// v0.6.8: Boss Rounds every 3 waves (Waves 3, 6, 9, 12, 15...)
 export const BOSS_WAVE_INTERVAL = 3;
 
 export function isBossWaveNumber(wave) {
@@ -1399,7 +1623,7 @@ export function getNextBossWaveNumber(wave) {
   return isBossWaveNumber(w) ? w : Math.ceil(w / BOSS_WAVE_INTERVAL) * BOSS_WAVE_INTERVAL;
 }
 
-// v0.6.7: Per-wave monster HP curve — smooth linear + compound growth so EVERY wave is noticeably tougher.
+// v0.6.8: Per-wave monster HP curve — smooth linear + compound growth so EVERY wave is noticeably tougher.
 // Wave 1 = 1.00x, Wave 2 = 1.23x, Wave 3 = 1.56x, Wave 6 = 3.51x, Wave 9 = 8.67x, Wave 12 = 21.9x
 export function getWaveHpScale(wave) {
   const w = Math.max(1, Math.floor(Number(wave) || 1));

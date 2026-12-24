@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.7";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.7";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.7";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.8";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.8";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.8";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.7";
+} from "./engine.js?v=0.6.8";
 
 const imageCache = new Map();
 
@@ -1478,7 +1478,7 @@ export class GameRenderer {
 
     // v0.6.2: Utility ability cooldown — dark radial sweep over the pedestal + glossy "⏳ Ns" pill badge
     if (tileIdx >= 0 && UTILITY_COOLDOWNS[u.id] && engine.getUtilityCd) {
-      const cdMax = UTILITY_COOLDOWNS[u.id].cd;
+      const cdMax = (engine.utilityCooldownMax && engine.utilityCooldownMax[u.id]) || UTILITY_COOLDOWNS[u.id].cd;
       const cdLeft = engine.getUtilityCd(u.id);
       const gyC = cy + feetY;
       const rxC = cellW * 0.39;
@@ -1681,7 +1681,7 @@ export class GameRenderer {
         ctx.fillStyle = '#fde047';
         ctx.fillRect(bx, top + bh + 1, bw * shPct, 2);
       }
-      // v0.6.7: Crisp live HP number above each regular monster's HP bar so the per-wave HP rise is visible
+      // v0.6.8: Crisp live HP number above each regular monster's HP bar so the per-wave HP rise is visible
       if (!e.isBoss) {
         const hpNow = Math.max(0, Math.ceil(e.hp));
         const hpLbl = hpNow >= 1000000 ? (hpNow / 1000000).toFixed(1) + 'M' : hpNow >= 10000 ? (hpNow / 1000).toFixed(0) + 'K' : hpNow >= 1000 ? (hpNow / 1000).toFixed(1) + 'K' : String(hpNow);

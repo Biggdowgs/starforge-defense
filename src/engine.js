@@ -18,9 +18,15 @@ import {
   getKaelisVisualStage,
   computeGlobalCritPct,
   UTILITY_COOLDOWNS,
-} from "./data.js?v=0.6.7";
-import { AIController } from "./ai.js?v=0.6.7";
-import { computeWebBonuses } from "./skillWeb.js?v=0.6.7";
+  championProgMult,
+  roleStarAtkMult,
+  roleBattleLevelAtkMult,
+  supportSkillMult,
+  bestStarOnBoard,
+  scaledUtilityCooldown,
+} from "./data.js?v=0.6.8";
+import { AIController } from "./ai.js?v=0.6.8";
+import { computeWebBonuses } from "./skillWeb.js?v=0.6.8";
 
 export const ROWS = 3;
 export const COLS = 5;
@@ -118,6 +124,7 @@ export class GameEngine {
     // v0.6.2: shared per-Champion-type utility cooldowns (team-wide, so extra copies can't bypass them)
     this.utilityCooldowns = {};
     this.utilityReadyPop = {};
+    this.utilityCooldownMax = {};
     this.frostlingBankedAtk = 0;
     this.isoldeOvercharge = 0;
     this.peakKaelisChain = 0;
@@ -337,6 +344,12 @@ export class GameEngine {
 
 
   // v0.6.2: Utility ability cooldowns -------------------------------------------------
+  // v0.6.8: Support skill potency of a board unit (stars × in-match level × Champion level).
+  supportPotency(u) {
+    if (!u) return 1;
+    return supportSkillMult(u.id, u.star || 1, this.levels[u.id] || 1, this.cardLv(u.id));
+  }
+
   getUtilityCd(id) {
     return (this.utilityCooldowns && this.utilityCooldowns[id]) || 0;
   }
@@ -362,7 +375,11 @@ export class GameEngine {
     if (!def) return;
     const cWeb = (this.webBonuses && this.webBonuses.byChamp && this.webBonuses.byChamp[key]) || null;
     const cdRed = cWeb ? (cWeb.cdReduce || 0) : 0;
-    this.utilityCooldowns[key] = Math.max(2, def.cd - cdRed);
+    // v0.6.8: Support utility cooldowns shrink with in-match level and the best star of that Champion on the board.
+    const scaledCd = scaledUtilityCooldown(key, this.levels[key] || 1, bestStarOnBoard(this.grid, key));
+    this.utilityCooldowns[key] = Math.max(2, scaledCd - cdRed);
+    if (!this.utilityCooldownMax) this.utilityCooldownMax = {};
+    this.utilityCooldownMax[key] = this.utilityCooldowns[key];
     delete this.utilityReadyPop[key];
   }
 
@@ -453,7 +470,7 @@ export class GameEngine {
       if (a.star > this.peakStar) this.peakStar = a.star;
       const isCardLv = this.cardLv("iron-striker");
       if (lv >= 2 || isCardLv >= 3) {
-        const dur = isCardLv >= 3 ? 4.0 : 3.0;
+        const dur = (isCardLv >= 3 ? 4.0 : 3.0) * this.supportPotency(a);
         b.speedBuffTimer = Math.max(b.speedBuffTimer, dur);
         if (isCardLv >= 3) a.speedBuffTimer = Math.max(a.speedBuffTimer, dur);
       }
@@ -469,7 +486,7 @@ export class GameEngine {
     // 2. Spark Link — Position Swapper
     if (action === "switch") {
       const lv = this.levels["spark-link"] || 1;
-      const dur = lv >= 2 ? 4.5 : 3.0;
+      const dur = (lv >= 2 ? 4.5 : 3.0) * this.supportPotency(a);
       this.grid[fromIdx] = b;
       this.grid[toIdx] = a;
       a.speedBuffTimer = Math.max(a.speedBuffTimer, dur);
@@ -488,10 +505,10 @@ export class GameEngine {
       b.star = Math.min(7, b.star + 1);
       if (b.star > this.peakStar) this.peakStar = b.star;
       const csCardLv = this.cardLv("coin-sprite");
-      let spGain = 30 + a.star * 10 + (lv >= 2 ? 20 : 0) + (csCardLv >= 3 ? 25 : 0);
+      let spGain = Math.round((30 + a.star * 10 + (lv >= 2 ? 20 : 0) + (csCardLv >= 3 ? 25 : 0)) * this.supportPotency(a));
       if (lv >= 5 && Math.random() < 0.2) spGain *= 2;
       this.sp += spGain;
-      if (lv >= 4) b.speedBuffTimer = Math.max(b.speedBuffTimer, 5.0);
+      if (lv >= 4) b.speedBuffTimer = Math.max(b.speedBuffTimer, 5.0 * this.supportPotency(a));
       this.grid[fromIdx] = null;
       this.addRing(pos.x, pos.y, 0.085, "#f5b942", 0.5);
       this.addText(pos.x, pos.y - 0.02, "⬆ +1★ SAFE UP! +" + spGain + " SP", "#fde047", 0.95);
@@ -507,10 +524,10 @@ export class GameEngine {
       const mjCardLv = this.cardLv("mimelle-jinx");
       if (a.star >= 5 || lv >= 2) {
         const baseDur = lv >= 4 || a.star >= 5 ? 6.0 : 4.0;
-        copy.speedBuffTimer = mjCardLv >= 6 ? baseDur * 1.25 : baseDur;
+        copy.speedBuffTimer = (mjCardLv >= 6 ? baseDur * 1.25 : baseDur) * this.supportPotency(a);
       }
       this.grid[fromIdx] = copy;
-      const mjRefund = (lv >= 3 ? (lv >= 5 ? 45 : 20) : 0) + (mjCardLv >= 3 ? 20 : 0);
+      const mjRefund = Math.round(((lv >= 3 ? (lv >= 5 ? 45 : 20) : 0) + (mjCardLv >= 3 ? 20 : 0)) * this.supportPotency(a));
       if (mjRefund > 0) {
         this.sp += mjRefund;
         this.addText(pos.x, pos.y - 0.03, "+" + mjRefund + " SP", "#f5b942");
@@ -537,7 +554,7 @@ export class GameEngine {
       const lv = this.levels["mintara-coil"] || 1;
       const engSpec = ((this.skillBonuses.engineer && this.skillBonuses.engineer.specialty) || 0) + this.champPerkRank("mintara-coil");
       const mcCardLv = this.cardLv("mintara-coil");
-      const spBurst = Math.round((40 + a.star * 15) * (lv >= 2 ? 1.3 : 1) * (1 + engSpec * 0.15)) + (mcCardLv >= 6 ? 35 : 0);
+      const spBurst = Math.round(((40 + a.star * 15) * (lv >= 2 ? 1.3 : 1) * (1 + engSpec * 0.15) + (mcCardLv >= 6 ? 35 : 0)) * this.supportPotency(a));
       this.sp += spBurst;
       if (lv >= 3) this.mintaraHasteTimer = Math.max(this.mintaraHasteTimer, 4.0);
       this.addText(pos.x, pos.y - 0.04, "+" + spBurst + " SP!", "#2dd4bf", 0.85);
@@ -598,7 +615,7 @@ export class GameEngine {
     if (mergedId === "ember-scout") {
       const lv = this.levels["ember-scout"] || 1;
       const esCardLv = this.cardLv("ember-scout");
-      const spRefund = (lv >= 2 ? 50 : 35) + (esCardLv >= 3 ? 20 : 0);
+      const spRefund = Math.round(((lv >= 2 ? 50 : 35) + (esCardLv >= 3 ? 20 : 0)) * supportSkillMult("ember-scout", a.star, lv, esCardLv));
       this.sp += spRefund;
       const empty = [];
       for (let i = 0; i < this.grid.length; i++) if (!this.grid[i]) empty.push(i);
@@ -632,7 +649,10 @@ export class GameEngine {
     if (reason === "MERGE" && frCardLv >= 6) frMilestoneMult *= 1.40;
     else if (frCardLv >= 3) frMilestoneMult *= 1.25;
     const baseGain = ((8 + star * 4 + (lv - 1) * 3) * (lv >= 2 ? 1.4 : 1) + natSpec * 8) * frMilestoneMult;
-    const gain = Math.round(baseGain);
+    // v0.6.8: Frostling is a Support — banked ATK scales with her Support skill potency (star × in-match Lv × Champion Lv).
+    let bestStarOfFrost = 1;
+    for (const cell of this.grid) if (cell && cell.id === "frostling" && cell.star > bestStarOfFrost) bestStarOfFrost = cell.star;
+    const gain = Math.round(baseGain * supportSkillMult("frostling", Math.max(star || 1, bestStarOfFrost), lv, frCardLv));
     this.frostlingBankedAtk += gain;
     // Show callout on highest-★ ally
     let bestIdx = -1;
@@ -902,8 +922,9 @@ export class GameEngine {
     for (const cell of this.grid) {
       if (cell && cell.id === "petalia-lume") {
         const pLv = this.levels["petalia-lume"] || 1;
-        petaliaGlobalSpeed += 0.10 + cell.star * 0.04 + (pLv >= 2 ? 0.05 : 0) + (pLv >= 4 ? 0.08 : 0);
-        if (pLv >= 5) petaliaGlobalAtk += 0.12;
+        const pPot = this.supportPotency(cell);
+        petaliaGlobalSpeed += (0.10 + cell.star * 0.04 + (pLv >= 2 ? 0.05 : 0) + (pLv >= 4 ? 0.08 : 0)) * pPot;
+        if (pLv >= 5) petaliaGlobalAtk += 0.12 * pPot;
       }
     }
     petaliaGlobalSpeed = Math.min(1.15, petaliaGlobalSpeed);
@@ -947,8 +968,8 @@ export class GameEngine {
             const pLv = this.levels["petalia-lume"] || 1;
             const pCardLv = this.cardLv("petalia-lume");
             const pMile = pCardLv >= 3 ? 1.12 : 1.0;
-            speedMult += ((0.14 + nb.star * 0.05 + (pLv >= 2 ? 0.06 : 0) + (pLv >= 4 ? 0.10 : 0)) * pMile + (pCardLv >= 6 ? 0.10 : 0)) * auraAmp;
-            if (pLv >= 3) dmgMult += 0.10 * pMile * auraAmp;
+            speedMult += (((0.14 + nb.star * 0.05 + (pLv >= 2 ? 0.06 : 0) + (pLv >= 4 ? 0.10 : 0)) * pMile + (pCardLv >= 6 ? 0.10 : 0)) * auraAmp) * this.supportPotency(nb);
+            if (pLv >= 3) dmgMult += 0.10 * pMile * auraAmp * this.supportPotency(nb);
             if (nb.star >= 5 || pLv >= 5) critChance += 0.12 * auraAmp;
             if (pCardLv >= 9) critChance += 0.12 * auraAmp;
             auraLinks.push({ from: ni, to: i, color: "#a3e635", overdrive: hasAuraOverdrive });
@@ -966,8 +987,9 @@ export class GameEngine {
             }
             const orderSpec = (this.skillBonuses.order && this.skillBonuses.order.specialty) || 0;
             const orderAmp = 1 + orderSpec * 0.12;
-            speedMult += spd * auraAmp * orderAmp;
-            critChance += cr * auraAmp * orderAmp;
+            const lPot = this.supportPotency(nb);
+            speedMult += spd * auraAmp * orderAmp * lPot;
+            critChance += cr * auraAmp * orderAmp * lPot;
             auraLinks.push({ from: ni, to: i, color: lunessaActive ? "#c084fc" : "#818cf8", overdrive: hasAuraOverdrive });
           }
           if (nb.id === "aurelia-verdant" && isOrth && nb.star >= 5 && this.cardLv("aurelia-verdant") >= 9) {
@@ -1078,7 +1100,7 @@ export class GameEngine {
     this.waveSpawned = 0;
     this.spawnAcc = 0;
     const isBossWave = isBossWaveNumber(this.wave);
-    // v0.6.7: Dedicated Boss Round every 3 waves — Boss marches out immediately with a light 3-mob escort
+    // v0.6.8: Dedicated Boss Round every 3 waves — Boss marches out immediately with a light 3-mob escort
     this.waveTotal = isBossWave ? 4 : 12 + Math.min(24, this.wave * 2);
     this.spawnInterval = isBossWave ? 0.85 : Math.max(0.32, 0.92 - this.wave * 0.025);
 
@@ -1096,7 +1118,7 @@ export class GameEngine {
 
   spawnEnemy(forceBoss = false, isPressure = false) {
     const w = this.wave;
-    // v0.6.7: Every wave clearly raises monster HP (shared getWaveHpScale curve).
+    // v0.6.8: Every wave clearly raises monster HP (shared getWaveHpScale curve).
     // Waves 1-2 stay approachable for Lv.1 1★ starters; Wave 3 first Boss is a real test;
     // Waves 4+ ramp steeply so merging, upgrading & Skill Web boosts really matter.
     const hpScale = getWaveHpScale(w);
@@ -1365,7 +1387,7 @@ export class GameEngine {
         if (u.timer >= interval) {
           u.timer -= interval;
           const lvMult = 1 + (lv >= 2 ? 0.3 : 0) + (lv >= 4 ? 0.55 : 0);
-          let gain = Math.round(12 * u.star * lvMult);
+          let gain = Math.round(12 * u.star * lvMult * this.supportPotency(u));
           if (lv >= 5 && Math.random() < 0.2) gain *= 2;
           this.sp += gain;
           const p = this.tileCenter(i);
@@ -1377,7 +1399,7 @@ export class GameEngine {
         if (u.timer >= interval) {
           u.timer -= interval;
           const lvMult = 1 + (lv >= 2 ? 0.3 : 0);
-          const gain = Math.round(22 * u.star * lvMult);
+          const gain = Math.round(22 * u.star * lvMult * this.supportPotency(u));
           this.sp += gain;
           const p = this.tileCenter(i);
           this.addText(p.x, p.y - 0.02, "+" + gain + " SP", "#2dd4bf");
@@ -1396,7 +1418,7 @@ export class GameEngine {
       } else if (u.id === "t-aurelia-verdant") {
         if (u.star < 7) {
           const orderSpec = (this.skillBonuses.order && this.skillBonuses.order.specialty) || 0;
-          const interval = Math.max(4.0, 11.5 - 0.65 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.0 : 0) - orderSpec * 1.0);
+          const interval = Math.max(4.0, 11.5 - 0.65 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.0 : 0) - orderSpec * 1.0) / this.supportPotency(u);
           u.timer += dt;
           if (u.timer >= interval) {
             const p = this.tileCenter(i);
@@ -1405,7 +1427,7 @@ export class GameEngine {
               const chance = lv >= 4 ? 0.70 : 0.55;
               if (Math.random() < chance) jump = 2;
             } else if (u.tMode === "siphon") {
-              const spBurst = Math.round((50 + 25 * u.star) * (lv >= 2 ? 1.25 : 1));
+              const spBurst = Math.round((50 + 25 * u.star) * (lv >= 2 ? 1.25 : 1) * this.supportPotency(u));
               this.sp += spBurst;
               this.addText(p.x, p.y - 0.045, "SIPHON +" + spBurst + " SP", "#10b981", 0.9);
             }
@@ -1425,7 +1447,7 @@ export class GameEngine {
           u.timer += dt;
           if (u.timer >= 6.0) {
             u.timer -= 6.0;
-            const gain = Math.round(45 * (lv >= 3 ? 1.35 : 1));
+            const gain = Math.round(45 * (lv >= 3 ? 1.35 : 1) * this.supportPotency(u));
             this.sp += gain;
             const p = this.tileCenter(i);
             this.addRing(p.x, p.y, 0.06, "#10b981", 0.35);
@@ -1433,7 +1455,7 @@ export class GameEngine {
           }
         }
       } else if (u.id === "aurelia-verdant" && u.star < 7) {
-        const interval = Math.max(6.5, 15.0 - 0.7 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.2 : 0));
+        const interval = Math.max(6.5, 15.0 - 0.7 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.2 : 0)) / this.supportPotency(u);
         u.timer += dt;
         if (u.timer >= interval) {
           const p = this.tileCenter(i);
@@ -1561,11 +1583,8 @@ export class GameEngine {
     u.attackAngle = Math.atan2(tp0.y - p.y, tp0.x - p.x);
     u.shots++;
     const progLv = this.cardLv(u.id);
-    let progMult = 1 + Math.max(0, progLv - 1) * 0.03;
-    if (progLv >= 10) progMult *= def.transcendentId ? 1.20 : 1.25;
-    if (u.id === "coin-sprite" && progLv >= 6) progMult *= 1.20;
-    if (u.id === "iron-striker" && progLv >= 9) progMult *= 1.25;
-    if (u.id === "nyxara-blade" && progLv >= 3) progMult *= 1.25;
+    // v0.6.8: role-driven Carry vs Support ATK scaling (shared with UI previews)
+    const progMult = championProgMult(def, progLv);
     let maxBoardStar = 1;
     if (this.frostlingBankedAtk > 0) {
       for (const cell of this.grid) if (cell && cell.star > maxBoardStar) maxBoardStar = cell.star;
@@ -1580,7 +1599,7 @@ export class GameEngine {
       const ocRate = ((lv >= 2 ? 6.5 : 4.8) + (lv - 1) * 1.8) * (progLv >= 3 ? 1.25 : 1.0);
       flatBonus += this.isoldeOvercharge * ocRate;
     }
-    let dmg = (def.baseDamage * progMult * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22) + flatBonus) * stats.dmgMult;
+    let dmg = (def.baseDamage * progMult * roleStarAtkMult(def, u.star) * roleBattleLevelAtkMult(def, lv) + flatBonus) * stats.dmgMult;
 
     if (u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") {
       dmg += this.ravelleBonusDmg;
@@ -1711,9 +1730,9 @@ export class GameEngine {
         if (u.id === "brinelle-frost") {
           const shatterMult = lv >= 3 ? 1.55 : 1.35;
           if (e.freezeTimer > 0) finalDmg *= shatterMult;
-          const freezeChance = 0.18 + u.star * 0.04 + (lv >= 2 ? 0.08 : 0);
+          const freezeChance = Math.min(0.9, (0.18 + u.star * 0.04 + (lv >= 2 ? 0.08 : 0)) * this.supportPotency(u));
           if (Math.random() < freezeChance && !e.isBoss) {
-            e.freezeTimer = Math.max(e.freezeTimer, 1.1 + (lv >= 2 ? 0.3 : 0));
+            e.freezeTimer = Math.max(e.freezeTimer, (1.1 + (lv >= 2 ? 0.3 : 0)) * Math.min(2.2, this.supportPotency(u)));
             this.addRing(ep.x, ep.y, 0.04, "#7dd3fc", 0.3);
           }
           if (u.star >= 5) {
@@ -1722,7 +1741,7 @@ export class GameEngine {
         }
 
         if (u.id === "frostling") {
-          const slowStrength = Math.min(0.58, 0.22 + u.star * 0.04 + (lv >= 2 ? 0.06 : 0) + (lv >= 5 ? 0.1 : 0));
+          const slowStrength = Math.min(0.75, (0.22 + u.star * 0.04 + (lv >= 2 ? 0.06 : 0) + (lv >= 5 ? 0.1 : 0)) * this.supportPotency(u));
           const slowDur = 2.2 + (lv >= 2 ? 0.8 : 0);
           e.slowTimer = Math.max(e.slowTimer, slowDur);
           e.slowFactor = Math.max(e.slowFactor, slowStrength);
