@@ -12,8 +12,8 @@ import {
   computeSkillBonuses,
   getKaelisVisualStage,
   computeGlobalCritPct,
-} from "./data.js?v=0.6.0";
-import { AIController } from "./ai.js?v=0.6.0";
+} from "./data.js?v=0.6.1";
+import { AIController } from "./ai.js?v=0.6.1";
 
 export const ROWS = 3;
 export const COLS = 5;
@@ -278,14 +278,14 @@ export class GameEngine {
     const a = this.grid[fromIdx];
     const b = this.grid[toIdx];
     if (!a || !b) return null;
-    // Iron Striker (RD1 Reverse): swaps Star levels with ANY ally of a different star rank
+    // Iron Striker: swaps Star levels with ANY ally of a different star rank
     if (a.id === "iron-striker" && b.id !== "iron-striker" && a.star !== b.star) return "swap-star";
     if (a.star !== b.star) return null;
-    // Mimelle Jinx (RD1 Joker): copies any same-★ ally
+    // Mimelle Jinx: copies any same-★ ally
     if (a.id === "mimelle-jinx" && b.id !== "mimelle-jinx") return "copy";
-    // Spark Link (RD1/RD2 Switch): swaps tile positions with any same-★ ally + haste burst
+    // Spark Link: swaps tile positions with any same-★ ally + haste burst
     if (a.id === "spark-link" && b.id !== "spark-link") return "switch";
-    // Coin Sprite (RD1 Supplement): safely adds +1★ to same-★ ally (<7★) without randomizing it
+    // Coin Sprite: safely adds +1★ to same-★ ally (<7★) without randomizing it
     if (a.id === "coin-sprite" && b.id !== "coin-sprite" && b.star < 7) return "safe-up";
     if (a.star >= 7) return null;
     if (a.id === b.id) return "merge";
@@ -304,7 +304,7 @@ export class GameEngine {
     const pos = this.tileCenter(toIdx);
     const fromPos = this.tileCenter(fromIdx);
 
-    // 1. Iron Striker — Star Swapper (RD1 Reverse)
+    // 1. Iron Striker — Star Swapper
     if (action === "swap-star") {
       const lv = this.levels["iron-striker"] || 1;
       const tmpStar = a.star;
@@ -326,7 +326,7 @@ export class GameEngine {
       return true;
     }
 
-    // 2. Spark Link — Position Swapper (RD1/RD2 Switch)
+    // 2. Spark Link — Position Swapper
     if (action === "switch") {
       const lv = this.levels["spark-link"] || 1;
       const dur = lv >= 2 ? 4.5 : 3.0;
@@ -341,7 +341,7 @@ export class GameEngine {
       return true;
     }
 
-    // 3. Coin Sprite — Safe +1★ Upgrader (RD1 Supplement)
+    // 3. Coin Sprite — Safe +1★ Upgrader
     if (action === "safe-up") {
       const lv = this.levels["coin-sprite"] || 1;
       b.star = Math.min(7, b.star + 1);
@@ -358,7 +358,7 @@ export class GameEngine {
       return true;
     }
 
-    // 4. Mimelle Jinx — Wildcard Copier (RD1 Joker)
+    // 4. Mimelle Jinx — Wildcard Copier
     if (action === "copy") {
       const lv = this.levels["mimelle-jinx"] || 1;
       const copy = this.createUnit(b.id, a.star);
@@ -451,7 +451,7 @@ export class GameEngine {
     this.grid[fromIdx] = null;
     this.grid[toIdx] = this.createUnit(nextChampId, newStar);
 
-    // Ember Scout (RD2 Summon): merging spawns a FREE random 1★ Champion on an empty tile + refunds +35 SP!
+    // Ember Scout: merging spawns a FREE random 1★ Champion on an empty tile + refunds +35 SP!
     if (mergedId === "ember-scout") {
       const lv = this.levels["ember-scout"] || 1;
       const esCardLv = this.cardLv("ember-scout");
@@ -749,7 +749,7 @@ export class GameEngine {
 
     for (const m of kaelisLinkMeta) m.chainSize = kaelisCompSize[m.a] || 2;
 
-    // Petalia Lume (RD2 Resonance): board-wide attack speed aura without strict adjacency!
+    // Petalia Lume: board-wide attack speed aura without strict adjacency!
     let petaliaGlobalSpeed = 0;
     let petaliaGlobalAtk = 0;
     for (const cell of this.grid) {
@@ -885,7 +885,7 @@ export class GameEngine {
           dmgMult *= 1.20;
         }
       } else if (u.id === "isolde-solace") {
-        // PoF Guaca Sage / RD1 Recharge multiplier: scales total ATK (incl. banked Frostling ATK) & SP Overcharge!
+        // Overcharge multiplier: scales total ATK (incl. banked Frostling ATK) & SP Overcharge!
         const statMult = 1 + 0.22 * lv + 0.16 * (u.star - 1) + (lv >= 4 ? 0.25 * (u.star - 1) : 0);
         dmgMult *= statMult;
         if (lv >= 3) {
@@ -1490,6 +1490,8 @@ export class GameEngine {
     }
 
     this.projectiles.push({
+      sx: p.x,
+      sy: p.y,
       x: p.x,
       y: p.y,
       speed: 1.65,

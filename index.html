@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0e17" />
   <link rel="icon" href="data:," />
-  <title>Starforge Defense — RD2 Tactical Gacha Tower Defense</title>
-  <link rel="stylesheet" href="styles.css?v=0.6.0" />
+  <title>Starforge Defense — Tactical Cartoon Tower Defense</title>
+  <link rel="stylesheet" href="styles.css?v=0.6.1" />
 </head>
 <body>
   <div id="app">
@@ -15,8 +15,8 @@
       <div class="brand">
         <div class="brand-emblem" id="hub-rank-badge" title="Player Rank">✦<span class="rank-lv" id="hub-rank-lv">Lv.1</span></div>
         <div>
-          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.6.0</span></div>
-          <p class="subtitle">RD2 Tactical Synergy • 5 Factions • Transcendents</p>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.6.1</span></div>
+          <p class="subtitle">Tactical Synergy • 5 Factions • Transcendents</p>
         </div>
       </div>
 
@@ -179,7 +179,7 @@
         <div class="lobby-stars"></div>
         <div class="lobby-vignette"></div>
       </div>
-      <!-- v0.5.18: Plants on Fire-style side quick-action rails -->
+      <!-- Side quick-action rails -->
       <div class="pof-rail pof-rail-left" aria-label="Quick actions">
         <button type="button" class="rail-btn rail-pass" id="btn-rail-season-pass" title="Season Pass" aria-label="Season Pass">
           <span class="rail-ico">🎟️</span><span class="rail-badge" id="rail-pass-tier">T1</span><span class="rail-lbl">Pass</span>
@@ -211,7 +211,7 @@
             <div class="hero-energy-ring" aria-hidden="true"></div>
             <div class="hero-stage-wrap" id="home-hero-stage" title="Tap to bounce or tilt to sway • tap name for Champion details">
               <div class="hero-glow"></div>
-              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg?v=0.6.0" alt="Featured Champion" />
+              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg?v=0.6.1" alt="Featured Champion" />
               <div class="hero-sheen"></div>
               <div class="hero-badge-row">
                 <span class="hero-faction-pill" id="home-hero-faction">⚙️ Engineer</span>
@@ -589,7 +589,7 @@
         <canvas id="game-canvas"></canvas>
       </main>
 
-      <!-- v0.5.16: Random Dice 2-style On-Field Unit Inspector (top-docked floating Base (+Bonus) card; pointer-events only on the card) -->
+      <!-- On-Field Unit Inspector (top-docked floating Base (+Bonus) card; pointer-events only on the card) -->
       <div id="field-inspector" class="field-inspector hidden" role="dialog" aria-label="On-field Champion inspector"></div>
 
       <!-- Action Bar: Summon + Commander + Quantum Core -->
@@ -656,6 +656,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=0.6.0"></script>
+  <script type="module" src="src/main.js?v=0.6.1"></script>
 </body>
 </html>

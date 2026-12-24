@@ -26,10 +26,10 @@ import {
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
   computeSkillBonuses,
-} from "./data.js?v=0.6.0";
-import { MatchController } from "./engine.js?v=0.6.0";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.0";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.0";
+} from "./data.js?v=0.6.1";
+import { MatchController } from "./engine.js?v=0.6.1";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.1";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.1";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -537,7 +537,7 @@ function renderSkillTree() {
   renderGlobalBoosts();
   const { sum, max } = getTotalSkillRanks();
   skillTreeHint.textContent = progression.sandbox
-    ? "Sandbox ON — click any node freely to test full RD2 Skill Tree builds (" + sum + "/" + max + " ranks active)!"
+    ? "Sandbox ON — click any node freely to test full Skill Tree builds (" + sum + "/" + max + " ranks active)!"
     : "Available Skill Points: " + progression.skillPoints + " SP — earn more SP by clearing waves in Solo, Co-op & PvP!";
 
   btnSkillMaxAll.style.display = progression.sandbox ? "" : "none";
@@ -997,8 +997,8 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 }
 
 
-// ==================== v0.5.13: PLANTS ON FIRE-STYLE CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.0";
+// ==================== CHARACTER INFO PAGE ====================
+const INFO_ASSET_V = "?v=0.6.1";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1935,7 +1935,7 @@ function unitAbilityHtml(u) {
   return html;
 }
 
-// v0.5.16: Random Dice 2-style top-docked inspector helpers
+// Top-docked field inspector helpers
 function unitTargetLabel(u, eng, lv, stats) {
   const progLv = eng.cardLv(u.id);
   if (u.id === "coin-sprite") return "— (SP Mine)";
@@ -2152,7 +2152,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   }
 });
 
-// v0.6.0: pointer/touch sway — swiping a finger across the battlefield gives the Chibis a playful cartoon sway
+// v0.6.1: pointer/touch sway — swiping a finger across the battlefield gives the Chibis a playful cartoon sway
 let battleSwayLast = null;
 canvas.addEventListener("pointermove", (ev) => {
   {
@@ -2658,7 +2658,7 @@ window.__sf = {
 };
 
 // Boot onto the new Home Screen Hub!
-// ==================== v0.5.17: PLANTS ON FIRE-STYLE HOME HUB ====================
+// ==================== HOME HUB ====================
 let pofKind = "solo"; // solo | coop | pvp
 
 function computePlayerRank() {

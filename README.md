@@ -1,6 +1,6 @@
 # Starforge Defense
 
-A browser-playable **Random Dice × Plants on Fire** hybrid tower defense prototype, playable on both mobile phones and desktop browsers with zero build step.
+A browser-playable tactical cartoon tower defense game, playable on both mobile phones and desktop browsers with zero build step.
 
 **Play Live:** https://biggdowgs.github.io/starforge-defense/
 

@@ -1,4 +1,4 @@
-/* Starforge Defense — Bright Plants on Fire Cartoon UI (v0.6.0) */
+/* Starforge Defense — Bright Cartoon UI (v0.6.1) */
 :root {
   --bg-deep: #07090f;
   --bg-panel: #111624;
@@ -1217,7 +1217,7 @@ html, body {
 }
 
 
-/* ==================== RD2 HUB HEADER, HOME SCREEN & 5-BRANCH SKILL TREE ==================== */
+/* ==================== HUB HEADER, HOME SCREEN & 5-BRANCH SKILL TREE ==================== */
 .hub-header {
   display: flex;
   flex-wrap: wrap;
@@ -3439,7 +3439,7 @@ button.skill-node-card.maxed:disabled { cursor: default; opacity: 1; }
   animation: heroSwapFade 0.42s ease-out;
 }
 
-/* ==================== v0.5.13: Deck Collection + Plants on Fire-style Character Info ==================== */
+/* ==================== Deck Collection + Character Info ==================== */
 .compact-deck-panel { padding: 10px; }
 .panel-header.compact-head { margin-bottom: 6px; flex-wrap: wrap; gap: 2px 8px; }
 .panel-header.compact-head h2 { font-size: 14px; }
@@ -3877,7 +3877,7 @@ button.chip.compact-chip { width: auto; display: inline-flex; align-items: cente
 .fi-ability b { color: var(--gold-bright, #f5b942); }
 .fi-hint { font-size: 9.5px; color: #94a3b8; margin-top: 3px; }
 
-/* ==================== v0.5.16: RANDOM DICE 2-STYLE TOP-DOCKED FIELD INSPECTOR ==================== */
+/* ==================== TOP-DOCKED FIELD INSPECTOR ==================== */
 #battle-screen { position: relative; }
 .field-inspector {
   position: absolute;
@@ -4050,7 +4050,7 @@ button.chip.compact-chip { width: auto; display: inline-flex; align-items: cente
   .field-inspector { transform: translateX(-50%) scale(0.86); transform-origin: top center; width: min(112%, 480px); }
 }
 
-/* ==================== v0.5.17: PLANTS ON FIRE-STYLE HOME HUB ==================== */
+/* ==================== HOME HUB ==================== */
 .gems-pill {
   padding: 5px 11px;
   border-radius: 999px;
@@ -4475,7 +4475,7 @@ body.home-active #home-screen .pof-rail-right { right: 6px; }
 #home-screen .pof-home .motion-pill { top: auto; bottom: 10px; left: auto; right: 10px; transform: none; opacity: 0.88; font-size: 0.66rem; padding: 3px 8px; }
 
 
-/* ==================== v0.6.0: BRIGHT PLANTS ON FIRE CARTOON OVERHAUL ==================== */
+/* ==================== BRIGHT CARTOON OVERHAUL ==================== */
 :root {
   --bg-deep: #0284c7;
   --bg-panel: #1d4ed8;
@@ -4826,7 +4826,7 @@ html, body {
   box-shadow: 0 1px 0 var(--cartoon-ink) !important;
 }
 
-/* Random Dice 2-Style Top-Docked Field Inspector & In-Battle Upgrade Popup */
+/* Top-Docked Field Inspector & In-Battle Upgrade Popup */
 .field-inspector-card,
 .battle-upgrade-card {
   background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%) !important;

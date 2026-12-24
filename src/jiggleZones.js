@@ -1,4 +1,4 @@
-// v0.6.0: All-ages cartoon mascot animation profiles (Plants on Fire style).
+// v0.6.1: All-ages cartoon mascot animation profiles (cartoon mascot style).
 // Replaces localized anatomical jiggle zones with playful squash-and-stretch,
 // bouncy hop height, breathing rhythm, and tilt/sway responsiveness per Champion.
 

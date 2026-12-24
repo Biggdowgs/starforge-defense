@@ -337,7 +337,7 @@ function drawFlames(c, r, time, phase) {
 }
 
 export function drawEnemyCreature(ctx, e, p, r, time, angle) {
-  // v0.6.0: cartoon battle monster cutouts; falls back to the procedural art until the PNG loads.
+  // v0.6.1: cartoon battle monster cutouts; falls back to the procedural art until the PNG loads.
   if (drawMobSprite(ctx, e, p, r, time, angle)) return;
   const kind = getEnemyKind(e);
   const phase = e.animPhase || 0;
@@ -430,9 +430,9 @@ export function drawEnemyCreature(ctx, e, p, r, time, angle) {
 }
 
 // ---------------------------------------------------------------------------
-// v0.6.0: Cartoon battle monster & boss cutouts (assets/enemies/*.png)
+// v0.6.1: Cartoon battle monster & boss cutouts (assets/enemies/*.png)
 // ---------------------------------------------------------------------------
-const MOB_V = '?v=0.6.0';
+const MOB_V = '?v=0.6.1';
 const MOB_SPRITES = {
   imp: 'mob-imp', runner: 'mob-runner', tank: 'mob-tank', swarm: 'mob-swarm', elite: 'mob-elite', boss: 'mob-boss',
 };

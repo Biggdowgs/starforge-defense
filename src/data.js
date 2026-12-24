@@ -1,6 +1,6 @@
-export const GAME_VERSION = "v0.6.0";
+export const GAME_VERSION = "v0.6.1";
 
-// Starforge Defense — RD2-First Game Data
+// Starforge Defense — Core Game Data
 // 5 Factions (Magic, Nature, Engineer, Order, Chaos) × (4 Base + 1 Transcendent) = 25 Champions
 // 5-Branch Skill Tree, Seasonal Blessings, Deck Synergies, Boards, Commanders, Modes
 
@@ -90,7 +90,7 @@ export const CHAMPIONS = [
     color: "#fb923c",
     baseDamage: 32,
     fireRate: 1.15,
-    summary: "RD2 Sun-style carry: enters Solar Overdrive at 1, 4, or 7 copies with massive AoE splash & ramping Heat damage!",
+    summary: "Solar carry: enters Solar Overdrive at 1, 4, or 7 copies with massive AoE splash & ramping Heat damage!",
     starNotes: "Overdrive at 1, 4, or 7 Solennes • Faster Heat ramp per star • 7★ unleashes scorching solar rings.",
     perks: [
       "Lv.1: Solar Overdrive active at 1, 4, or 7 copies (+110% speed & splash)",
@@ -112,7 +112,7 @@ export const CHAMPIONS = [
     color: "#f472b6",
     baseDamage: 16,
     fireRate: 1.0,
-    summary: "RD1 Joker / RD2 Adaptation wildcard: drag Mimelle onto ANY same-★ Champion to transform into an exact copy!",
+    summary: "Wildcard shapeshifter: drag Mimelle onto ANY same-★ Champion to transform into an exact copy!",
     starNotes: "Copies any same-★ ally (except Mimelle) • 5★+ copies start with a 6s haste burst.",
     perks: [
       "Lv.1: Drag onto any same-★ ally to copy it with zero RNG",
@@ -157,7 +157,7 @@ export const CHAMPIONS = [
     color: "#ff6b35",
     baseDamage: 22,
     fireRate: 1.4,
-    summary: "Starter Magic engine (RD2 Summon): merging Ember Scout spawns a FREE random 1★ Champion on an empty tile + refunds +35 SP!",
+    summary: "Starter Magic summoner: merging Ember Scout spawns a FREE random 1★ Champion on an empty tile + refunds +35 SP!",
     starNotes: "Fires rapid Burn bolts • Merging spawns a free 1★ unit + SP refund to fuel endless board growth!",
     perks: [
       "Lv.1: Merging spawns a free 1★ Champion on an empty tile + 35 SP",
@@ -205,7 +205,7 @@ export const CHAMPIONS = [
     color: "#4ade80",
     baseDamage: 24,
     fireRate: 1.3,
-    summary: "RD2 Corruption amplifier: marks enemies to take +18% (+10%/★) increased damage from ALL Champions, plus stacking Venom!",
+    summary: "Venom amplifier: marks enemies to take +18% (+10%/★) increased damage from ALL Champions, plus stacking Venom!",
     starNotes: "Corruption debuff multiplies EVERY ally's hits • Max to Lv.10 to unlock Transcendent Sylvara!",
     perks: [
       "Lv.1: Applies Corruption (+18% + 10%/★ damage taken from ALL allies) + Venom",
@@ -227,7 +227,7 @@ export const CHAMPIONS = [
     color: "#34d399",
     baseDamage: 15,
     fireRate: 1.05,
-    summary: "RD2 Resonance aura: boosts attack speed across your ENTIRE board without requiring strict tile adjacency (extra bonus to adjacent allies)!",
+    summary: "Harmony aura: boosts attack speed across your ENTIRE board without requiring strict tile adjacency (extra bonus to adjacent allies)!",
     starNotes: "Global +10% + 4%/★ speed aura across all tiles • Adjacent allies also gain +12% crit chance.",
     perks: [
       "Lv.1: Global Resonance aura (+10% + 4%/★ attack speed to whole board)",
@@ -250,7 +250,7 @@ export const CHAMPIONS = [
     color: "#38bdf8",
     baseDamage: 20,
     fireRate: 1.0,
-    summary: "Starter Nature controller (RD1/RD2 Blizzard): unleashes board-wide blizzards that freeze and clump waves for AoE carries!",
+    summary: "Starter Nature controller: unleashes board-wide blizzards that freeze and clump waves for AoE carries!",
     starNotes: "Longer freezes & faster blizzard cooldown per star • Clumps fast runners and buys critical DPS time.",
     perks: [
       "Lv.1: Periodic Blizzard freezes all enemies and chills the lane",
@@ -272,7 +272,7 @@ export const CHAMPIONS = [
     color: "#56ccf2",
     baseDamage: 16,
     fireRate: 1.05,
-    summary: "PoF Azure Astrologer engine: every wave clear & Frostling merge permanently banks flat bonus ATK onto your highest-★ Champion!",
+    summary: "Starlight Frost engine: every wave clear & Frostling merge permanently banks flat bonus ATK onto your highest-★ Champion!",
     starNotes: "Banks +8 + 4×★ flat ATK per wave & merge • Pairs quadratically with Isolde Solace & Lunessa!",
     perks: [
       "Lv.1: Banks permanent flat ATK onto your highest-★ ally each wave & merge",
@@ -321,7 +321,7 @@ export const CHAMPIONS = [
     color: "#38bdf8",
     baseDamage: 28,
     fireRate: 1.24,
-    summary: "Starter Engineer carry (RD2 Gear): powers up with extra spinning gears & radiant core aura purely by connected Gear count (1→1★, 2→3★, 3–4→5★, 5+→7★; 7+ triggers Chain Overdrive)!",
+    summary: "Starter Engineer carry: powers up with extra spinning gears & radiant core aura purely by connected Gear count (1→1★, 2→3★, 3–4→5★, 5+→7★; 7+ triggers Chain Overdrive)!",
     starNotes: "Powered up purely by connected Gears: 1→Base, 2→Turbo, 3–4→Supercharged, 5+→Mega Gear (+ Chain Overdrive beams at 7+! Mythic evolution unlocks with Transcendent Kaelis).",
     perks: [
       "Lv.1: +30% damage per orthogonally linked Kaelis (bigger chains supercharge spinning gears!)",
@@ -343,7 +343,7 @@ export const CHAMPIONS = [
     color: "#ffd166",
     baseDamage: 20,
     fireRate: 1.15,
-    summary: "RD1/RD2 Switch tactician: drag Spark Link onto ANY same-★ ally to swap tile positions + grant both a 3s +35% attack-speed burst!",
+    summary: "Position tactician: drag Spark Link onto ANY same-★ ally to swap tile positions + grant both a 3s +35% attack-speed burst!",
     starNotes: "Snap Kaelis chains, Yinelle rows, or Lunessa adjacency into place • Also fires chain lightning!",
     perks: [
       "Lv.1: Drag onto same-★ ally to swap tiles + 3s +35% speed burst",
@@ -365,7 +365,7 @@ export const CHAMPIONS = [
     color: "#2dd4bf",
     baseDamage: 14,
     fireRate: 0.95,
-    summary: "RD1/RD2 Mine economy engine: ticks passive SP on a timer AND bursts bonus SP + team haste whenever merged!",
+    summary: "SP economy engine: ticks passive SP on a timer AND bursts bonus SP + team haste whenever merged!",
     starNotes: "Higher passive SP ticks per star • Merging triggers an instant SP burst + board haste.",
     perks: [
       "Lv.1: Generates passive SP every 6.5s & bursts +40 SP on merge",
@@ -387,7 +387,7 @@ export const CHAMPIONS = [
     color: "#60a5fa",
     baseDamage: 20,
     fireRate: 1.05,
-    summary: "RD1 Atomic boss shredder: orbiting energy spheres slice % of enemies' current HP — melts massive late-wave Endless & Co-op bosses!",
+    summary: "Orbital boss shredder: orbiting energy spheres slice % of enemies' current HP — melts massive late-wave Endless & Co-op bosses!",
     starNotes: "1 orbiting sphere per star • Deals % current HP on contact regardless of how huge enemy HP climbs.",
     perks: [
       "Lv.1: Orbiting orbs deal 4.5% current HP to nearby enemies",
@@ -435,7 +435,7 @@ export const CHAMPIONS = [
     color: "#34d399",
     baseDamage: 18,
     fireRate: 0.9,
-    summary: "RD1/RD2 Growth engine: automatically evolves +1★ into a random deck Champion over time — builds 6★ & 7★ boards fast!",
+    summary: "Evolution engine: automatically evolves +1★ into a random deck Champion over time — builds 6★ & 7★ boards fast!",
     starNotes: "Auto-evolves every ~14s (faster at higher ★) • Max to Lv.10 to unlock Transcendent Aurelia!",
     perks: [
       "Lv.1: Auto-evolves +1★ after 15s (faster at higher star ranks)",
@@ -457,7 +457,7 @@ export const CHAMPIONS = [
     color: "#a78bfa",
     baseDamage: 16,
     fireRate: 1.0,
-    summary: "RD1 Lunar overdrive: massively boosts adjacent allies' attack speed & crit, entering Lunar Overdrive at exactly 3, 5, or 7 copies!",
+    summary: "Moonlight overdrive: massively boosts adjacent allies' attack speed & crit, entering Lunar Overdrive at exactly 3, 5, or 7 copies!",
     starNotes: "Active overdrive at 3, 5, or 7 Lunessas • Park 7★ carries beside her with Spark Link or Iron Striker!",
     perks: [
       "Lv.1: Boosts adjacent allies' speed & crit (Overdrive at 3/5/7 copies)",
@@ -479,7 +479,7 @@ export const CHAMPIONS = [
     color: "#e2e8f0",
     baseDamage: 24,
     fireRate: 1.15,
-    summary: "RD1 YinYang grid carry: full horizontal row grants huge DMG, full vertical column grants huge Speed — BOTH trigger Harmony Overdrive!",
+    summary: "Grid-harmony carry: full horizontal row grants huge DMG, full vertical column grants huge Speed — BOTH trigger Harmony Overdrive!",
     starNotes: "Complete rows & columns with Spark Link / Coin Sprite • Harmony beams melt entire waves.",
     perks: [
       "Lv.1: Full row = +180% DMG, full col = +150% SPD, both = Harmony!",
@@ -502,7 +502,7 @@ export const CHAMPIONS = [
     color: "#f5b942",
     baseDamage: 12,
     fireRate: 0.85,
-    summary: "Starter Order fixer (RD1 Supplement): drag onto ANY same-★ ally to add +1★ WITHOUT randomizing what Champion it is, plus +30 SP! Also ticks SP.",
+    summary: "Starter Order upgrader: drag onto ANY same-★ ally to add +1★ WITHOUT randomizing what Champion it is, plus +30 SP! Also ticks SP.",
     starNotes: "Eliminates merge RNG on Kaelis, Solenne, or Lunessa • Passive SP tick while waiting on board.",
     perks: [
       "Lv.1: Drag onto same-★ ally for safe +1★ (no RNG!) + 30 SP; passive SP tick",
@@ -550,7 +550,7 @@ export const CHAMPIONS = [
     color: "#c084fc",
     baseDamage: 30,
     fireRate: 1.3,
-    summary: "RD2 Devour / PoF Tomato Twister carry: permanently stacks bonus ATK every time she eliminates an enemy — snowballs infinitely!",
+    summary: "Infinite-scaling carry: permanently stacks bonus ATK every time she eliminates an enemy — snowballs infinitely!",
     starNotes: "Permanent global kill stacks shared across all Ravelles • Max to Lv.10 to unlock Transcendent Ravelle!",
     perks: [
       "Lv.1: Permanently gains +5 flat ATK on every Ravelle kill",
@@ -573,7 +573,7 @@ export const CHAMPIONS = [
     color: "#e07a5f",
     baseDamage: 44,
     fireRate: 0.68,
-    summary: "Starter Chaos tactician (RD1 Reverse): drag onto ANY ally — even different Star ranks — to SWAP their Star counts! Also fires heavy anti-Boss shells.",
+    summary: "Starter Chaos tactician: drag onto ANY ally — even different Star ranks — to SWAP their Star counts! Also fires heavy anti-Boss shells.",
     starNotes: "Transfer a 6★/7★ off a support straight onto Kaelis or Solenne • Deals 2× damage to Bosses + cracks armor!",
     perks: [
       "Lv.1: Drag onto ANY ally to swap Star levels! Also 2.0× Boss shell damage",
@@ -595,7 +595,7 @@ export const CHAMPIONS = [
     color: "#f43f5e",
     baseDamage: 28,
     fireRate: 1.15,
-    summary: "PoF Guaca Sage / RD1 Recharge carry: multiplies her total ATK (including Frostling banked ATK!) AND gains Overcharge stacks whenever you spend SP!",
+    summary: "Overcharge carry: multiplies her total ATK (including Frostling banked ATK!) AND gains Overcharge stacks whenever you spend SP!",
     starNotes: "Quadratic scaling with Frostling + Lunessa + SP spending • Gets stronger every summon & upgrade!",
     perks: [
       "Lv.1: Multiplies total ATK (incl. banked Frostling ATK) & scales with SP spent",
@@ -617,7 +617,7 @@ export const CHAMPIONS = [
     color: "#a855f7",
     baseDamage: 25,
     fireRate: 1.25,
-    summary: "RD1 Assassin specialist: merging strikes -1★ on PvP foes, grants +1★ to your Co-op partner, or executes Boss HP + boosts your board in Solo!",
+    summary: "Strike specialist: merging strikes -1★ on PvP foes, grants +1★ to your Co-op partner, or executes Boss HP + boosts your board in Solo!",
     starNotes: "Mode-adaptive merge power: PvP Disruption, Co-op +1★ Partner Support, or Solo Boss Execute.",
     perks: [
       "Lv.1: Merge triggers Assassin strike (PvP -1★ / Co-op +1★ / Solo 15% HP slice)",
@@ -838,17 +838,17 @@ for (const c of CHAMPIONS) {
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.0`;
-  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.0`;
-  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.0`;
-  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.0`;
-  return `assets/champions/${id}_s1.jpg?v=0.6.0`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.1`;
+  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.1`;
+  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.1`;
+  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.1`;
+  return `assets/champions/${id}_s1.jpg?v=0.6.1`;
 }
 
 export function getChampionBattleSprite(id) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return getChampionSprite(id, 1);
-  return `assets/chibis/${id}.png?v=0.6.0`;
+  return `assets/chibis/${id}.png?v=0.6.1`;
 }
 
 export function getKaelisVisualStage(chainSize = 1) {
@@ -866,7 +866,7 @@ export function getCounterpartId(id) {
   return null;
 }
 
-// ==================== SEASONAL BLESSINGS (PoF-INSPIRED ROTATION) ====================
+// ==================== SEASONAL BLESSINGS ====================
 export const SEASONAL_BLESSINGS = [
   {
     id: "season-forge",
@@ -910,7 +910,7 @@ export const SEASONAL_BLESSINGS = [
   },
 ];
 
-// ==================== 5-BRANCH EXPANDING SKILL TREE (RD2-INSPIRED) ====================
+// ==================== 5-BRANCH EXPANDING SKILL TREE ====================
 export const SKILL_TREE = {
   magic: [
     { id: "magic-1", tier: 1, name: "Arcane Conduit", icon: "✨", maxRank: 5, cost: 1, desc: "+8% Magic Champion ATK per rank", effect: { atk: 0.08 } },
@@ -1088,7 +1088,7 @@ export function getChampionSynergyPartners(champId) {
 export const PRESET_DECKS = [
   {
     id: "starter-5",
-    name: "⭐ Starter 5 (RD2 Core)",
+    name: "⭐ Starter 5 (Core Squad)",
     desc: "1 Champion from each Faction: Kaelis Linked Carry, Ember Summon, Brinelle Freeze, Coin Safe-Up & Iron Star-Swap!",
     champions: [...STARTER_DECK_IDS],
     board: "weighted-deck",
@@ -1121,7 +1121,7 @@ export const PRESET_DECKS = [
   {
     id: "astrologer-sage",
     name: "❄️ Frostling × Isolde Multiplier",
-    desc: "PoF-inspired quadratic scaling: Frostling banks flat ATK → Isolde multiplies it × Sylvara Corruption + Lunessa!",
+    desc: "Quadratic scaling combo: Frostling banks flat ATK → Nyxara multiplies it × Vesper Venom + Lunara!",
     champions: ["isolde-solace", "frostling", "sylvara-thorn", "lunessa-moon", "coin-sprite"],
     board: "apex-furnace",
     commander: "alchemist",
@@ -1337,7 +1337,7 @@ export const BOSS_TYPES = [
   },
 ];
 
-// ==================== v0.5.13: STAR / MERGE TIER PROGRESSION (Plants on Fire-style Info Page) ====================
+// ==================== STAR / MERGE TIER PROGRESSION ====================
 // Per-Champion tier perks grounded in the engine's real star mechanics.
 // "statStar" = the in-match star rank used to compute ATK / Fire Rate for that tier.
 // Kaelis Gearhart's tiers are connected-Gear counts (spinning gears, aura & power scale with linked Gears).
