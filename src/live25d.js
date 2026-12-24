@@ -1,8 +1,12 @@
-// Starforge Defense v0.5.9 — Live 2.5D portrait spring physics
-// Zero-dependency 60fps spring controller for the Home Hero Showcase and the
-// Character Modal 2.5D stage. Phone tilt (deviceorientation) + motion
-// (devicemotion) + pointer tap/drag all feed impulses into coupled damped
-// harmonic springs, so the portrait tilts in 3D and jiggles/bounces elastically.
+// Starforge Defense v0.5.11 — Localized WebGL Soft-Body Mesh Physics
+// True Nikke / Destiny Child style fragment-shader UV soft-body deformation:
+// each of the 25 Champions has custom anatomical bust, hair, hip, and face-guard
+// zones in jiggleZones.js. Phone tilt (deviceorientation), shake/motion
+// (devicemotion), targeted tap/poke, and champion/star switches drive independent
+// left-bust, right-bust, hair, and hip damped springs while her face, eyes,
+// background, and frame remain 100% steady and distortion-free.
+
+import { getJiggleZone } from "./jiggleZones.js?v=0.5.11";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -18,8 +22,8 @@ const motion = {
   lastGamma: null,
   lastBeta: null,
   lastAccel: null,
-  tiltX: 0, // target card rotateX from phone tilt (deg)
-  tiltY: 0, // target card rotateY from phone tilt (deg)
+  tiltX: 0,
+  tiltY: 0,
   lastEventAt: 0,
   listeners: new Set(),
 };
@@ -45,27 +49,25 @@ function onOrientation(ev) {
     motion.lastBeta = b;
     return;
   }
-  // Very slow re-centering so a new resting grip gradually becomes "neutral".
-  motion.baseGamma += (g - motion.baseGamma) * 0.0015;
-  motion.baseBeta += (b - motion.baseBeta) * 0.0015;
+  motion.baseGamma += (g - motion.baseGamma) * 0.0018;
+  motion.baseBeta += (b - motion.baseBeta) * 0.0018;
   let dg = g - motion.baseGamma;
   let db = b - motion.baseBeta;
-  // Wrap-around guard (gamma is -90..90, beta -180..180)
   if (dg > 180) dg -= 360; else if (dg < -180) dg += 360;
   if (db > 180) db -= 360; else if (db < -180) db += 360;
-  motion.tiltY = clamp(dg * 0.55, -16, 16);
-  motion.tiltX = clamp(-db * 0.45, -13, 13);
+  motion.tiltY = clamp(dg * 0.42, -12, 12);
+  motion.tiltX = clamp(-db * 0.35, -10, 10);
 
   const dGamma = g - motion.lastGamma;
   const dBeta = b - motion.lastBeta;
   motion.lastGamma = g;
   motion.lastBeta = b;
-  if (Math.abs(dGamma) > 90 || Math.abs(dBeta) > 90) return; // wrap jump
-  // Tilt velocity -> spring impulses (lateral sway + vertical bounce)
-  const ix = clamp(dGamma * 0.55, -7, 7);
-  const iy = clamp(dBeta * 0.45, -7, 7);
+  if (Math.abs(dGamma) > 90 || Math.abs(dBeta) > 90) return;
+
+  const ix = clamp(dGamma * 0.52, -7.5, 7.5);
+  const iy = clamp(dBeta * 0.48, -7.5, 7.5);
   if (Math.abs(ix) > 0.02 || Math.abs(iy) > 0.02) {
-    for (const s of motion.listeners) s.impulse(ix, iy * 0.6, iy);
+    for (const s of motion.listeners) s.impulse(ix, iy);
   }
 }
 
@@ -83,8 +85,7 @@ function onMotion(ev) {
       const p = motion.lastAccel;
       motion.lastAccel = { x: ax, y: ay, z: az };
       ax -= p.x; ay -= p.y; az -= p.z;
-      // gravity-delta is small; amplify
-      ax *= 1.6; ay *= 1.6; az *= 1.6;
+      ax *= 1.65; ay *= 1.65; az *= 1.65;
     } else {
       motion.lastAccel = { x: ax, y: ay, z: az };
       return;
@@ -93,10 +94,10 @@ function onMotion(ev) {
     return;
   }
   const mag = Math.hypot(ax, ay, az);
-  if (mag < 0.35) return; // ignore sensor noise
-  const ix = clamp(ax * 0.9, -8, 8);
-  const iy = clamp(-ay * 0.9 + az * 0.35, -8, 8);
-  for (const s of motion.listeners) s.impulse(ix, iy, iy * 0.8);
+  if (mag < 0.32) return;
+  const ix = clamp(ax * 0.95, -8.5, 8.5);
+  const iy = clamp(-ay * 0.95 + az * 0.38, -8.5, 8.5);
+  for (const s of motion.listeners) s.impulse(ix, iy);
 }
 
 function attachMotionListeners() {
@@ -106,7 +107,6 @@ function attachMotionListeners() {
   window.addEventListener("devicemotion", onMotion, { passive: true });
 }
 
-/** Ask for iOS motion permission (must be called from a user gesture). */
 export async function requestMotionAccess() {
   if (motion.attached) return true;
   if (!needsIOSPermission()) {
@@ -150,7 +150,6 @@ export function initMotionSensors() {
       requestMotionAccess();
     });
   });
-  // First tap anywhere is a user gesture: silently ask iOS for motion access.
   if (needsIOSPermission()) {
     const once = () => {
       window.removeEventListener("pointerdown", once, true);
@@ -163,7 +162,336 @@ export function initMotionSensors() {
 }
 
 // ---------------------------------------------------------------------------
-// Spring stage
+// WebGL Localized Soft-Body Mesh Renderer (GLSL ES 1.00 — WebGL1 & WebGL2)
+// ---------------------------------------------------------------------------
+const VERT_SRC = `
+attribute vec2 a_pos;
+attribute vec2 a_uv;
+varying vec2 v_uv;
+void main() {
+  v_uv = a_uv;
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+}
+`;
+
+const FRAG_SRC = `
+precision highp float;
+varying vec2 v_uv;
+
+uniform sampler2D u_tex;
+uniform vec2 u_coverScale;
+uniform vec2 u_coverOffset;
+uniform float u_aspect;     // texWidth / texHeight (e.g. 240/460)
+uniform float u_invAspect;  // texHeight / texWidth
+
+// Zones: vec4(cx, cy, radius, weight)
+uniform vec4 u_bustL;
+uniform vec4 u_bustR;
+uniform vec4 u_hair0;
+uniform vec4 u_hair1;
+uniform vec4 u_hips;
+uniform vec4 u_face;        // vec4(fx, fy, rx, ry)
+
+// Live spring displacements (in horizontal UV units)
+uniform vec2 u_bustDispL;
+uniform vec2 u_bustDispR;
+uniform vec2 u_hairDisp;
+uniform vec2 u_hipsDisp;
+uniform float u_breath;
+
+float gauss(vec2 uv, vec2 center, float radius) {
+  vec2 d = vec2(uv.x - center.x, (uv.y - center.y) * u_invAspect);
+  float r2 = max(0.0004, radius * radius);
+  return exp(-dot(d, d) / (2.0 * r2));
+}
+
+void main() {
+  // Exact object-fit: cover; object-position: center top mapping
+  vec2 uv = v_uv * u_coverScale + u_coverOffset;
+
+  // Hard anchor 1: strictly 0 displacement at all 4 image edges (u/v < 0.04 or > 0.96)
+  float edgeMask =
+    smoothstep(0.04, 0.095, uv.x) *
+    smoothstep(0.04, 0.095, 1.0 - uv.x) *
+    smoothstep(0.04, 0.095, uv.y) *
+    smoothstep(0.04, 0.095, 1.0 - uv.y);
+
+  // Hard anchor 2: strictly 0 displacement across face & eyes
+  vec2 fd = vec2((uv.x - u_face.x) / max(0.01, u_face.z), (uv.y - u_face.y) / max(0.01, u_face.w));
+  float faceMask = smoothstep(0.88, 1.38, length(fd));
+
+  // Hard anchor 3: bust deformation never creeps into neck / chin (y < 0.28)
+  float bustMask = edgeMask * faceMask * smoothstep(0.27, 0.34, uv.y);
+
+  // Left & Right bust soft-body Gaussian fields
+  float gBL = gauss(uv, u_bustL.xy, u_bustL.z) * u_bustL.w * bustMask;
+  float gBR = gauss(uv, u_bustR.xy, u_bustR.z) * u_bustR.w * bustMask;
+
+  // Gentle breathing chest lift (vertical only, subtle volume expansion)
+  vec2 breathLift = vec2(0.0, -u_breath * 0.0055);
+  vec2 dBustL = (u_bustDispL + breathLift) * gBL;
+  vec2 dBustR = (u_bustDispR + breathLift) * gBR;
+
+  // Subtle volumetric squash/bulge when bust moves vertically (realistic tissue feel)
+  vec2 relL = vec2(uv.x - u_bustL.x, (uv.y - u_bustL.y) * u_invAspect);
+  vec2 relR = vec2(uv.x - u_bustR.x, (uv.y - u_bustR.y) * u_invAspect);
+  dBustL += relL * (u_bustDispL.y * 0.45 + u_breath * 0.012) * gBL;
+  dBustR += relR * (u_bustDispR.y * 0.45 + u_breath * 0.012) * gBR;
+
+  // Hair soft-body sway (2 independent anchors, face strictly locked)
+  float hairMask = edgeMask * faceMask;
+  float gH0 = gauss(uv, u_hair0.xy, u_hair0.z) * u_hair0.w * hairMask;
+  float gH1 = gauss(uv, u_hair1.xy, u_hair1.z) * u_hair1.w * hairMask;
+  vec2 dHair = u_hairDisp * gH0 + vec2(u_hairDisp.x * 0.92, u_hairDisp.y * 0.85) * gH1;
+
+  // Subtle hip secondary follow-through
+  float hipsMask = edgeMask * smoothstep(0.55, 0.65, uv.y);
+  float gHips = gauss(uv, u_hips.xy, u_hips.z) * u_hips.w * hipsMask;
+  vec2 dHips = u_hipsDisp * gHips;
+
+  vec2 totalDisp = dBustL + dBustR + dHair + dHips;
+  // Convert horizontal UV displacement units to portrait UV space
+  vec2 uvDisp = vec2(totalDisp.x, totalDisp.y * u_aspect);
+
+  vec2 sampleUv = clamp(uv - uvDisp, vec2(0.001), vec2(0.999));
+  gl_FragColor = texture2D(u_tex, sampleUv);
+}
+`;
+
+function compileShader(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(s);
+    gl.deleteShader(s);
+    throw new Error("Shader compile error: " + log);
+  }
+  return s;
+}
+
+class MeshRenderer {
+  constructor(card, img) {
+    this.card = card;
+    this.img = img;
+    this.canvas = document.createElement("canvas");
+    this.canvas.className = "live-mesh-canvas";
+    this.canvas.setAttribute("aria-hidden", "true");
+    this.canvas.style.cssText =
+      "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1;border-radius:inherit;";
+    this.gl = null;
+    this.ready = false;
+    this.texReady = false;
+    this.texW = 240;
+    this.texH = 460;
+    this.lastW = 0;
+    this.lastH = 0;
+    this.coverScale = [1, 1];
+    this.coverOffset = [0, 0];
+    this.u = {};
+    this.initGL();
+  }
+
+  initGL() {
+    try {
+      const attrs = { alpha: true, antialias: true, premultipliedAlpha: false, preserveDrawingBuffer: false };
+      const gl = this.canvas.getContext("webgl2", attrs) || this.canvas.getContext("webgl", attrs);
+      if (!gl) return;
+      this.gl = gl;
+
+      const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
+      const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error("Program link error: " + gl.getProgramInfoLog(prog));
+      }
+      gl.useProgram(prog);
+      this.prog = prog;
+
+      // Fullscreen quad: (posX, posY, uvX, uvY), top-left = (0, 0), bottom-right = (1, 1)
+      const verts = new Float32Array([
+        -1,  1,  0, 0,
+         1,  1,  1, 0,
+        -1, -1,  0, 1,
+         1, -1,  1, 1,
+      ]);
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      this.buf = buf;
+
+      const aPos = gl.getAttribLocation(prog, "a_pos");
+      const aUv = gl.getAttribLocation(prog, "a_uv");
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 16, 0);
+      gl.enableVertexAttribArray(aUv);
+      gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 16, 8);
+
+      const names = [
+        "u_tex", "u_coverScale", "u_coverOffset", "u_aspect", "u_invAspect",
+        "u_bustL", "u_bustR", "u_hair0", "u_hair1", "u_hips", "u_face",
+        "u_bustDispL", "u_bustDispR", "u_hairDisp", "u_hipsDisp", "u_breath",
+      ];
+      for (const n of names) this.u[n] = gl.getUniformLocation(prog, n);
+
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      this.tex = tex;
+
+      gl.uniform1i(this.u.u_tex, 0);
+
+      // Insert canvas right after img so stacking order matches img exactly
+      this.img.insertAdjacentElement("afterend", this.canvas);
+      this.ready = true;
+      if (this.img.complete && this.img.naturalWidth > 0) {
+        this.uploadImage();
+      }
+    } catch (e) {
+      // Graceful fallback to original <img>
+      this.ready = false;
+      this.gl = null;
+      if (this.canvas.parentNode) this.canvas.parentNode.removeChild(this.canvas);
+    }
+  }
+
+  uploadImage() {
+    if (!this.ready || !this.gl || !this.img.complete || !this.img.naturalWidth) return false;
+    const gl = this.gl;
+    try {
+      this.texW = this.img.naturalWidth;
+      this.texH = this.img.naturalHeight;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.img);
+      this.texReady = true;
+      this.img.classList.add("live-mesh-hidden");
+      this.img.style.opacity = "0";
+      this.img.style.transform = "";
+      return true;
+    } catch (e) {
+      this.texReady = false;
+      this.img.classList.remove("live-mesh-hidden");
+      this.img.style.opacity = "";
+      return false;
+    }
+  }
+
+  resizeIfNeeded() {
+    if (!this.ready || !this.gl) return false;
+    const rect = this.card.getBoundingClientRect();
+    const cssW = Math.max(1, Math.round(rect.width));
+    const cssH = Math.max(1, Math.round(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const pw = Math.max(1, Math.round(cssW * dpr));
+    const ph = Math.max(1, Math.round(cssH * dpr));
+    if (pw !== this.lastW || ph !== this.lastH) {
+      this.lastW = pw;
+      this.lastH = ph;
+      this.canvas.width = pw;
+      this.canvas.height = ph;
+      this.gl.viewport(0, 0, pw, ph);
+    }
+    // Compute exact object-fit: cover; object-position: center top UV transform
+    const canvasAspect = cssW / cssH;
+    const texAspect = this.texW / Math.max(1, this.texH);
+    if (canvasAspect > texAspect) {
+      const sy = texAspect / canvasAspect;
+      this.coverScale[0] = 1.0;
+      this.coverScale[1] = sy;
+      this.coverOffset[0] = 0.0;
+      this.coverOffset[1] = 0.0; // center top!
+    } else {
+      const sx = canvasAspect / texAspect;
+      this.coverScale[0] = sx;
+      this.coverScale[1] = 1.0;
+      this.coverOffset[0] = (1.0 - sx) * 0.5;
+      this.coverOffset[1] = 0.0;
+    }
+    return true;
+  }
+
+  /** Convert stage-local normalized pointer (0..1, 0..1) into portrait UV (0..1, 0..1). */
+  screenToPortraitUV(nx, ny) {
+    return {
+      u: nx * this.coverScale[0] + this.coverOffset[0],
+      v: ny * this.coverScale[1] + this.coverOffset[1],
+    };
+  }
+
+  draw(zone, state, breath) {
+    if (!this.ready || !this.texReady || !this.gl) return;
+    if (!this.resizeIfNeeded()) return;
+    const gl = this.gl;
+    const u = this.u;
+    const aspect = this.texW / Math.max(1, this.texH);
+    const invAspect = 1.0 / aspect;
+
+    gl.useProgram(this.prog);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+
+    gl.uniform2f(u.u_coverScale, this.coverScale[0], this.coverScale[1]);
+    gl.uniform2f(u.u_coverOffset, this.coverOffset[0], this.coverOffset[1]);
+    gl.uniform1f(u.u_aspect, aspect);
+    gl.uniform1f(u.u_invAspect, invAspect);
+
+    const bL = zone.bust.left;
+    const bR = zone.bust.right;
+    const bw = zone.bust.weight || 1.15;
+    gl.uniform4f(u.u_bustL, bL.x, bL.y, bL.r, bw);
+    gl.uniform4f(u.u_bustR, bR.x, bR.y, bR.r, bw);
+
+    const h0 = (zone.hair && zone.hair[0]) || { x: 0.25, y: 0.2, r: 0.12, weight: 0.8 };
+    const h1 = (zone.hair && zone.hair[1]) || { x: 0.75, y: 0.2, r: 0.12, weight: 0.8 };
+    gl.uniform4f(u.u_hair0, h0.x, h0.y, h0.r, h0.weight);
+    gl.uniform4f(u.u_hair1, h1.x, h1.y, h1.r, h1.weight);
+
+    const hp = zone.hips || { x: 0.5, y: 0.75, r: 0.16, weight: 0.25 };
+    gl.uniform4f(u.u_hips, hp.x, hp.y, hp.r, hp.weight);
+
+    const fc = zone.face || { x: 0.5, y: 0.18, rx: 0.14, ry: 0.10 };
+    gl.uniform4f(u.u_face, fc.x, fc.y, fc.rx, fc.ry);
+
+    // Scale spring positions into crisp, realistic UV soft-body displacement
+    const S_BUST = 0.032;
+    const S_HAIR = 0.024;
+    const S_HIPS = 0.014;
+    gl.uniform2f(u.u_bustDispL, state.blx * S_BUST, state.bly * S_BUST);
+    gl.uniform2f(u.u_bustDispR, state.brx * S_BUST, state.bry * S_BUST);
+    gl.uniform2f(u.u_hairDisp,  state.hx  * S_HAIR, state.hy  * S_HAIR);
+    gl.uniform2f(u.u_hipsDisp,  state.px  * S_HIPS, state.py  * S_HIPS);
+    gl.uniform1f(u.u_breath, breath);
+
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  destroy() {
+    if (this.img) { this.img.classList.remove("live-mesh-hidden"); this.img.style.opacity = ""; }
+    if (this.canvas && this.canvas.parentNode) {
+      this.canvas.parentNode.removeChild(this.canvas);
+    }
+    if (this.gl) {
+      try {
+        if (this.tex) this.gl.deleteTexture(this.tex);
+        if (this.buf) this.gl.deleteBuffer(this.buf);
+        if (this.prog) this.gl.deleteProgram(this.prog);
+      } catch (e) {}
+    }
+    this.gl = null;
+    this.ready = false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Soft-body spring stage
 // ---------------------------------------------------------------------------
 const stages = new Set();
 let rafId = 0;
@@ -174,19 +502,27 @@ class LiveStage {
     this.card = card;
     this.img = img;
     this.opts = opts;
+    this.champId = opts.champId || null;
+    this.zone = getJiggleZone(this.champId || img.getAttribute("src") || img.src);
+
+    // Independent anatomical springs: left bust, right bust, hair, hips
     this.s = {
-      jx: 0, vx: 0,      // lateral sway
-      jy: 0, vy: 0,      // secondary vertical jiggle
-      bounce: 0, vb: 0,  // main vertical bounce
+      blx: 0, bly: 0, vblx: 0, vbly: 0,
+      brx: 0, bry: 0, vbrx: 0, vbry: 0,
+      hx:  0, hy:  0, vhx:  0, vhy:  0,
+      px:  0, py:  0, vpx:  0, vpy:  0,
     };
-    this.tiltX = 0; this.tiltY = 0;       // smoothed card tilt
-    this.pointerX = 0; this.pointerY = 0; // pointer-driven tilt target
+
+    this.tiltX = 0; this.tiltY = 0;
+    this.pointerX = 0; this.pointerY = 0;
     this.pointerActive = false;
     this.lastPointer = null;
     this.down = null;
     this.t = Math.random() * 10;
     this.phase = Math.random() * Math.PI * 2;
     this.autoTilt = opts.autoTilt !== false;
+
+    this.mesh = new MeshRenderer(card, img);
     this.bind();
     card.classList.add("live-spring");
     img.classList.add("live-spring");
@@ -194,69 +530,149 @@ class LiveStage {
     motion.listeners.add(this);
   }
 
-  /** ix: lateral impulse, iy: vertical jiggle impulse, ib: bounce impulse */
-  impulse(ix = 0, iy = 0, ib = null) {
+  setChampion(champId) {
+    this.champId = champId || null;
+    this.zone = getJiggleZone(this.champId || this.img.getAttribute("src") || this.img.src);
+    if (this.mesh && this.img.complete && this.img.naturalWidth > 0) {
+      this.mesh.uploadImage();
+    }
+  }
+
+  /** General inertial impulse (phone tilt velocity, shake, switch pop). */
+  impulse(ix = 0, iy = 0) {
     const st = this.s;
-    st.vx += ix;
-    st.vy += iy;
-    st.vb += ib == null ? iy : ib;
-    // keep velocities bounded so violent shakes never fling the portrait
-    st.vx = clamp(st.vx, -22, 22);
-    st.vy = clamp(st.vy, -22, 22);
-    st.vb = clamp(st.vb, -26, 26);
+    const w = (this.zone.bust && this.zone.bust.weight) || 1.15;
+    // Left & right busts get slightly offset impulse for organic realism
+    st.vblx = clamp(st.vblx + ix * 0.95 * w, -18, 18);
+    st.vbly = clamp(st.vbly + iy * 1.05 * w, -20, 20);
+    st.vbrx = clamp(st.vbrx + ix * 0.88 * w, -18, 18);
+    st.vbry = clamp(st.vbry + iy * 0.96 * w, -20, 20);
+    // Hair lags slightly and sways wider horizontally
+    st.vhx  = clamp(st.vhx  + ix * 1.15, -18, 18);
+    st.vhy  = clamp(st.vhy  + iy * 0.72, -16, 16);
+    // Hips get subtle secondary bounce
+    st.vpx  = clamp(st.vpx  + ix * 0.45, -10, 10);
+    st.vpy  = clamp(st.vpy  + iy * 0.50, -10, 10);
+  }
+
+  /** Targeted poke impulse at portrait UV (u, v). */
+  pokeAtUV(u, v, dx = 0, dy = 0) {
+    const st = this.s;
+    const z = this.zone;
+    const aspect = this.mesh.texW / Math.max(1, this.mesh.texH);
+    const invAspect = 1.0 / aspect;
+
+    const dist = (pt) => Math.hypot(u - pt.x, (v - pt.y) * invAspect);
+    const dL = dist(z.bust.left);
+    const dR = dist(z.bust.right);
+    const dH0 = z.hair && z.hair[0] ? dist(z.hair[0]) : 1;
+    const dH1 = z.hair && z.hair[1] ? dist(z.hair[1]) : 1;
+
+    // Proximity weights: tapping directly on a bust gives a strong localized bounce!
+    const wL = Math.exp(-(dL * dL) / 0.055);
+    const wR = Math.exp(-(dR * dR) / 0.055);
+    const wH = Math.max(Math.exp(-(dH0 * dH0) / 0.08), Math.exp(-(dH1 * dH1) / 0.08));
+
+    const pushX = dx !== 0 ? dx : (u < 0.5 ? 2.4 : -2.4);
+    const pushY = dy !== 0 ? dy : 6.8;
+
+    // Even a tap elsewhere gives a gentle base impulse, while a direct bust tap is super juicy
+    const boostL = 0.45 + wL * 1.45 + wR * 0.35;
+    const boostR = 0.45 + wR * 1.45 + wL * 0.35;
+    st.vblx = clamp(st.vblx + pushX * boostL, -20, 20);
+    st.vbly = clamp(st.vbly + pushY * boostL, -22, 22);
+    st.vbrx = clamp(st.vbrx + pushX * boostR * 0.92, -20, 20);
+    st.vbry = clamp(st.vbry + pushY * boostR * 0.94, -22, 22);
+
+    const boostH = 0.40 + wH * 1.35;
+    st.vhx  = clamp(st.vhx + pushX * 1.15 * boostH, -18, 18);
+    st.vhy  = clamp(st.vhy + pushY * 0.55 * boostH, -16, 16);
+
+    st.vpx  = clamp(st.vpx + pushX * 0.35, -10, 10);
+    st.vpy  = clamp(st.vpy + pushY * 0.38, -10, 10);
   }
 
   pop(strength = 1) {
-    // Elastic entrance pop: squash down then spring back up
-    this.s.vb += 9 * strength;
-    this.s.vy += 4 * strength;
-    this.s.vx += (Math.random() < 0.5 ? -1 : 1) * 2.2 * strength;
+    // Elastic entrance pop on champion / star switch (bust & hair bounce, frame stays steady!)
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    this.impulse(dir * 2.6 * strength, 8.2 * strength);
   }
 
   bind() {
     const card = this.card;
-    const localXY = (ev) => {
+    const img = this.img;
+
+    this.onImgLoad = () => {
+      if (!this.champId) {
+        this.zone = getJiggleZone(img.getAttribute("src") || img.src);
+      }
+      if (this.mesh) this.mesh.uploadImage();
+    };
+    img.addEventListener("load", this.onImgLoad);
+
+    // Watch src attribute swaps so zone & texture stay synced automatically
+    this.srcObserver = new MutationObserver(() => {
+      if (!this.champId) {
+        this.zone = getJiggleZone(img.getAttribute("src") || img.src);
+      }
+      if (img.complete && img.naturalWidth > 0 && this.mesh) {
+        this.mesh.uploadImage();
+      }
+    });
+    this.srcObserver.observe(img, { attributes: true, attributeFilter: ["src"] });
+
+    const localNorm = (ev) => {
       const r = card.getBoundingClientRect();
       return {
-        nx: clamp((ev.clientX - r.left) / Math.max(1, r.width) - 0.5, -0.6, 0.6),
-        ny: clamp((ev.clientY - r.top) / Math.max(1, r.height) - 0.5, -0.6, 0.6),
+        nx: clamp((ev.clientX - r.left) / Math.max(1, r.width), 0, 1),
+        ny: clamp((ev.clientY - r.top) / Math.max(1, r.height), 0, 1),
       };
     };
+
     this.onDown = (ev) => {
       if (ev.target && ev.target.closest && ev.target.closest("[data-no-jiggle]")) return;
-      const { nx, ny } = localXY(ev);
+      const { nx, ny } = localNorm(ev);
       this.down = { x: ev.clientX, y: ev.clientY, t: performance.now(), moved: 0 };
       this.lastPointer = { x: ev.clientX, y: ev.clientY, t: performance.now() };
       this.pointerActive = true;
-      this.pointerX = -ny * 14;
-      this.pointerY = nx * 18;
-      // Poke impulse: push down and slightly away from the poke point
-      this.impulse(-nx * 5.5, 5.5 + ny * 2.5, 7.5);
+      this.pointerX = -(ny - 0.5) * 11;
+      this.pointerY = (nx - 0.5) * 14;
+
+      const puv = this.mesh.screenToPortraitUV(nx, ny);
+      this.pokeAtUV(puv.u, puv.v);
       if (needsIOSPermission() && !motion.granted) requestMotionAccess();
     };
+
     this.onMove = (ev) => {
       const isMouse = ev.pointerType === "mouse";
       if (!this.down && !isMouse) return;
-      const { nx, ny } = localXY(ev);
+      const { nx, ny } = localNorm(ev);
       this.pointerActive = true;
-      this.pointerX = -ny * 14;
-      this.pointerY = nx * 18;
+      this.pointerX = -(ny - 0.5) * 11;
+      this.pointerY = (nx - 0.5) * 14;
       const now = performance.now();
       if (this.lastPointer) {
         const dt = Math.max(8, now - this.lastPointer.t) / 1000;
         const vx = (ev.clientX - this.lastPointer.x) / dt;
         const vy = (ev.clientY - this.lastPointer.y) / dt;
-        if (this.down) this.down.moved += Math.hypot(ev.clientX - this.lastPointer.x, ev.clientY - this.lastPointer.y);
-        this.impulse(clamp(vx * 0.0045, -5, 5), clamp(vy * 0.004, -5, 5), clamp(vy * 0.003, -4, 4));
+        if (this.down) {
+          this.down.moved += Math.hypot(ev.clientX - this.lastPointer.x, ev.clientY - this.lastPointer.y);
+        }
+        const ix = clamp(vx * 0.0055, -5.5, 5.5);
+        const iy = clamp(vy * 0.0055, -5.5, 5.5);
+        if (this.down) {
+          const puv = this.mesh.screenToPortraitUV(nx, ny);
+          this.pokeAtUV(puv.u, puv.v, ix * 0.65, iy * 0.65);
+        } else {
+          this.impulse(ix * 0.45, iy * 0.45);
+        }
       }
       this.lastPointer = { x: ev.clientX, y: ev.clientY, t: now };
     };
+
     this.onUp = (ev) => {
-      if (this.down) {
-        // Release flick: let go with a little settle bounce
-        if (this.lastPointer && this.down.moved > 6) {
-          this.impulse(0, -2.5, -3.5);
-        }
+      if (this.down && this.lastPointer && this.down.moved > 6) {
+        this.impulse(0, -3.2);
       }
       this.down = null;
       if (ev.pointerType !== "mouse") {
@@ -264,11 +680,13 @@ class LiveStage {
         this.lastPointer = null;
       }
     };
-    this.onLeave = (ev) => {
+
+    this.onLeave = () => {
       this.down = null;
       this.pointerActive = false;
       this.lastPointer = null;
     };
+
     card.addEventListener("pointerdown", this.onDown);
     card.addEventListener("pointermove", this.onMove);
     card.addEventListener("pointerup", this.onUp);
@@ -283,6 +701,9 @@ class LiveStage {
     c.removeEventListener("pointerup", this.onUp);
     c.removeEventListener("pointercancel", this.onLeave);
     c.removeEventListener("pointerleave", this.onLeave);
+    this.img.removeEventListener("load", this.onImgLoad);
+    if (this.srcObserver) this.srcObserver.disconnect();
+    if (this.mesh) this.mesh.destroy();
     motion.listeners.delete(this);
     stages.delete(this);
     if (c.__liveStage === this) delete c.__liveStage;
@@ -290,67 +711,89 @@ class LiveStage {
 
   step(dt) {
     const st = this.s;
+    const bz = this.zone.bust || { stiffness: 46, damping: 4.6 };
+    const kL = bz.stiffness || 46;
+    const cL = bz.damping || 4.6;
+    // Slight right-bust frequency offset for realistic asynchronous soft-body motion
+    const kR = kL * 0.93;
+    const cR = cL * 0.96;
+
     this.t += dt;
-    // Sub-step for stability
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
-      // Lateral sway spring (softer, more wobbly)
-      st.vx += (-46 * st.jx - 5.2 * st.vx) * h;
-      st.jx += st.vx * h;
-      // Secondary vertical jiggle (slightly different frequency -> organic)
-      st.vy += (-78 * st.jy - 6.0 * st.vy) * h;
-      st.jy += st.vy * h;
-      // Main bounce
-      st.vb += (-120 * st.bounce - 8.4 * st.vb) * h;
-      st.bounce += st.vb * h;
-    }
-    st.jx = clamp(st.jx, -1.6, 1.6);
-    st.jy = clamp(st.jy, -1.6, 1.6);
-    st.bounce = clamp(st.bounce, -1.8, 1.8);
+      // Gentle elastic coupling between left & right bust
+      const coupleX = (st.brx - st.blx) * 4.0;
+      const coupleY = (st.bry - st.bly) * 4.0;
 
-    // Card tilt target: pointer wins while interacting, else phone tilt; plus gentle idle sway
-    const idle = this.autoTilt ? Math.sin(this.t * 0.9 + this.phase) : 0;
-    const idle2 = this.autoTilt ? Math.cos(this.t * 0.7 + this.phase) : 0;
+      // Left bust spring
+      st.vblx += (-kL * st.blx - cL * st.vblx + coupleX) * h;
+      st.vbly += (-kL * st.bly - cL * st.vbly + coupleY) * h;
+      st.blx  += st.vblx * h;
+      st.bly  += st.vbly * h;
+
+      // Right bust spring
+      st.vbrx += (-kR * st.brx - cR * st.vbrx - coupleX) * h;
+      st.vbry += (-kR * st.bry - cR * st.vbry - coupleY) * h;
+      st.brx  += st.vbrx * h;
+      st.bry  += st.vbry * h;
+
+      // Hair spring (softer, floatier sway)
+      st.vhx  += (-22 * st.hx - 2.9 * st.vhx) * h;
+      st.vhy  += (-26 * st.hy - 3.2 * st.vhy) * h;
+      st.hx   += st.vhx * h;
+      st.hy   += st.vhy * h;
+
+      // Hips spring (tighter secondary follow-through)
+      st.vpx  += (-64 * st.px - 6.0 * st.vpx) * h;
+      st.vpy  += (-68 * st.py - 6.2 * st.vpy) * h;
+      st.px   += st.vpx * h;
+      st.py   += st.vpy * h;
+    }
+
+    // Clamp displacements so extreme shakes never tear the portrait
+    st.blx = clamp(st.blx, -1.35, 1.35);
+    st.bly = clamp(st.bly, -1.45, 1.45);
+    st.brx = clamp(st.brx, -1.35, 1.35);
+    st.bry = clamp(st.bry, -1.45, 1.45);
+    st.hx  = clamp(st.hx,  -1.45, 1.45);
+    st.hy  = clamp(st.hy,  -1.25, 1.25);
+    st.px  = clamp(st.px,  -0.90, 0.90);
+    st.py  = clamp(st.py,  -0.90, 0.90);
+
+    // Subtle, rock-solid 3D card parallax tilt (NO squash/stretch on the photo!)
+    const idle  = this.autoTilt ? Math.sin(this.t * 0.85 + this.phase) : 0;
+    const idle2 = this.autoTilt ? Math.cos(this.t * 0.65 + this.phase) : 0;
     const gyroFresh = performance.now() - motion.lastEventAt < 1500;
     let tx, ty;
     if (this.pointerActive) {
       tx = this.pointerX; ty = this.pointerY;
     } else if (gyroFresh) {
-      tx = motion.tiltX + idle2 * 1.2; ty = motion.tiltY + idle * 1.6;
+      tx = motion.tiltX + idle2 * 0.8; ty = motion.tiltY + idle * 1.1;
     } else {
-      tx = idle2 * 3.2; ty = idle * 4.2;
+      tx = idle2 * 2.4; ty = idle * 3.2;
     }
-    // Tilt itself is springy: follow target with lag, get kicked by jiggle
-    const k = 1 - Math.exp(-dt * 9);
+    const k = 1 - Math.exp(-dt * 8.5);
     this.tiltX += (tx - this.tiltX) * k;
     this.tiltY += (ty - this.tiltY) * k;
 
-    const breathe = Math.sin(this.t * 1.9 + this.phase);
-    const floatY = breathe * -2.2 + st.bounce * -3.0;
-    const cardRotY = this.tiltY + st.jx * 1.6;
-    const cardRotX = this.tiltX - st.jy * 1.2;
     this.card.style.transform =
-      "perspective(820px) rotateY(" + cardRotY.toFixed(2) + "deg) rotateX(" + cardRotX.toFixed(2) +
-      "deg) translateY(" + floatY.toFixed(2) + "px)";
-
-    // Portrait: volume-preserving squash & stretch, bounce, sway, shear, breathing
-    const b = st.bounce;
-    const jy = st.jy;
-    const jx = st.jx;
-    const sx = 1.045 + b * 0.045 - jy * 0.035 + breathe * 0.006 + Math.abs(jx) * 0.01;
-    const sy = 1.045 - b * 0.045 + jy * 0.045 + breathe * 0.012;
-    const ty2 = b * -9 + jy * -5 + breathe * -1.5;
-    const tx2 = jx * 7 + this.tiltY * 0.35;
-    const skew = clamp(jx * 2.4 + st.vx * 0.12, -2.2, 2.2);
-    const rot = clamp(jx * 0.9, -1.6, 1.6);
-    this.img.style.transform =
-      "translate(" + tx2.toFixed(2) + "px," + ty2.toFixed(2) + "px) rotate(" + rot.toFixed(2) +
-      "deg) skewX(" + skew.toFixed(2) + "deg) scale(" + Math.max(1.005, sx).toFixed(4) + "," + Math.max(1.005, sy).toFixed(4) + ")";
+      "perspective(820px) rotateY(" + this.tiltY.toFixed(2) + "deg) rotateX(" + this.tiltX.toFixed(2) + "deg)";
 
     // Holographic sheen parallax
-    this.card.style.setProperty("--sheen-x", (cardRotY * 3.2 + jx * 6).toFixed(2) + "%");
-    this.card.style.setProperty("--sheen-y", (-cardRotX * 2.4).toFixed(2) + "%");
+    this.card.style.setProperty("--sheen-x", (this.tiltY * 3.0).toFixed(2) + "%");
+    this.card.style.setProperty("--sheen-y", (-this.tiltX * 2.2).toFixed(2) + "%");
+
+    // Gentle living breathing wave
+    const breath = Math.sin(this.t * 1.85 + this.phase);
+
+    // Render localized WebGL soft-body mesh
+    if (this.mesh && this.mesh.ready) {
+      if (!this.mesh.texReady && this.img.complete && this.img.naturalWidth > 0) {
+        this.mesh.uploadImage();
+      }
+      this.mesh.draw(this.zone, st, breath);
+    }
   }
 }
 
@@ -358,10 +801,9 @@ function loop(now) {
   rafId = 0;
   let dt = lastT ? (now - lastT) / 1000 : 1 / 60;
   lastT = now;
-  dt = clamp(dt, 1 / 240, 1 / 20); // never explode after tab switches
+  dt = clamp(dt, 1 / 240, 1 / 20);
   for (const s of Array.from(stages)) {
     if (!s.card.isConnected) { s.destroy(); continue; }
-    // Skip work when hidden
     if (s.card.offsetParent === null && getComputedStyle(s.card).position !== "fixed") continue;
     s.step(dt);
   }
@@ -376,10 +818,12 @@ function ensureLoop() {
   }
 }
 
-/** Attach (or re-use) the live spring controller on a portrait stage. */
-export function attachLiveStage(card, img, opts) {
+export function attachLiveStage(card, img, opts = {}) {
   if (!card || !img) return null;
-  if (card.__liveStage && card.__liveStage.img === img) return card.__liveStage;
+  if (card.__liveStage && card.__liveStage.img === img) {
+    if (opts.champId) card.__liveStage.setChampion(opts.champId);
+    return card.__liveStage;
+  }
   if (card.__liveStage) card.__liveStage.destroy();
   const s = new LiveStage(card, img, opts);
   stages.add(s);
@@ -387,11 +831,15 @@ export function attachLiveStage(card, img, opts) {
   return s;
 }
 
+export function setStageChampion(card, champId) {
+  const s = getLiveStage(card);
+  if (s) s.setChampion(champId);
+}
+
 export function getLiveStage(card) {
   return card ? card.__liveStage || null : null;
 }
 
-/** Fire an elastic pop on a stage (e.g. champion switch / star tier switch). */
 export function popLiveStage(card, strength = 1) {
   const s = getLiveStage(card);
   if (s) {
@@ -400,12 +848,11 @@ export function popLiveStage(card, strength = 1) {
   }
 }
 
-export function impulseLiveStage(card, ix, iy, ib) {
+export function impulseLiveStage(card, ix, iy) {
   const s = getLiveStage(card);
-  if (s) s.impulse(ix, iy, ib);
+  if (s) s.impulse(ix, iy);
 }
 
-// Debug/testing hook
 if (typeof window !== "undefined") {
-  window.__live25d = { stages, motion, attachLiveStage, popLiveStage, impulseLiveStage };
+  window.__live25d = { stages, motion, attachLiveStage, setStageChampion, popLiveStage, impulseLiveStage };
 }

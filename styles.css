@@ -3418,3 +3418,23 @@ button.skill-node-card.maxed:disabled { cursor: default; opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .hero-stage-wrap.live-spring .hero-sheen { transition: none; }
 }
+
+/* ==================== v0.5.11: Localized WebGL Soft-Body Mesh ==================== */
+.live-mesh-hidden {
+  opacity: 0 !important;
+  animation: none !important;
+  transition: none !important;
+}
+.live-mesh-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: inherit;
+}
+#home-screen .hero-stage-wrap.hero-swap .live-mesh-canvas {
+  animation: heroSwapFade 0.42s ease-out;
+}

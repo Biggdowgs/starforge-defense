@@ -20,10 +20,10 @@ import {
   getChampionSynergyPartners,
   computeGlobalCritPct,
   GLOBAL_CRIT_PER_LEVEL,
-} from "./data.js?v=0.5.10";
-import { MatchController } from "./engine.js?v=0.5.10";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.10";
-import { attachLiveStage, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.10";
+} from "./data.js?v=0.5.11";
+import { MatchController } from "./engine.js?v=0.5.11";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.11";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.11";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -336,6 +336,7 @@ function renderHome() {
   const hero = CHAMPION_MAP[heroId] || CHAMPIONS[0];
   const fDef = FACTION_MAP[hero.factionId] || FACTIONS[0];
   const heroSrc = getChampionSprite(hero.id, hero.isTranscendentCard ? 7 : 7);
+  setStageChampion(homeHeroStage, hero.id);
   if (homeHeroImg.getAttribute("src") !== heroSrc) {
     homeHeroImg.src = heroSrc;
     if (homeHeroStage) {
@@ -441,7 +442,7 @@ function renderHome() {
 // 2.5D Live spring physics on Home Hero Showcase (v0.5.9)
 // Tapping the portrait jiggles her on the Home Screen; the nameplate / Details badge opens Character Info.
 if (homeHeroStage) {
-  attachLiveStage(homeHeroStage, homeHeroImg);
+  attachLiveStage(homeHeroStage, homeHeroImg, { champId: homeFeaturedId || loadoutState.deck[0] || STARTER_DECK_IDS[0] });
   initMotionSensors();
   const openFeaturedHero = () => {
     const heroId = homeFeaturedId || loadoutState.deck[0] || STARTER_DECK_IDS[0];
@@ -1035,7 +1036,7 @@ function openChampionModal(c, initialStar = null) {
   startStageParticles(backCanvas, frontCanvas, getParticleTheme(c, isTrans && tModes ? tModes[0].color : null));
 
   // v0.5.9: live spring physics (tilt + phone-motion/tap/drag jiggle) replaces the old static tilt
-  if (stageCard && stageImg) attachLiveStage(stageCard, stageImg);
+  if (stageCard && stageImg) attachLiveStage(stageCard, stageImg, { champId: c.id });
 
   champModalBody.querySelectorAll(".stage-pill-btn[data-star]").forEach((btn) => {
     btn.addEventListener("click", () => {
