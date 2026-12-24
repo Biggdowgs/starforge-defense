@@ -337,6 +337,8 @@ function drawFlames(c, r, time, phase) {
 }
 
 export function drawEnemyCreature(ctx, e, p, r, time, angle) {
+  // v0.5.19: spicy monster-girl cutouts; falls back to the procedural art until the PNG loads.
+  if (drawMobSprite(ctx, e, p, r, time, angle)) return;
   const kind = getEnemyKind(e);
   const phase = e.animPhase || 0;
   const pressure = Boolean(e.isPressure);
@@ -425,4 +427,277 @@ export function drawEnemyCreature(ctx, e, p, r, time, angle) {
     ctx.fillStyle = 'rgba(253,224,71,0.12)'; ctx.fill();
     ctx.restore();
   }
+}
+
+// ---------------------------------------------------------------------------
+// v0.5.19: Spicy anime monster-girl chibi cutouts (assets/enemies/*.png)
+// ---------------------------------------------------------------------------
+const MOB_V = '?v=0.5.19';
+const MOB_SPRITES = {
+  imp: 'mob-imp', runner: 'mob-runner', tank: 'mob-tank', swarm: 'mob-swarm', elite: 'mob-elite', boss: 'mob-boss',
+};
+const MOB_IMAGES = {};
+const MOB_VARIANTS = new Map(); // tinted / silhouette caches
+// Sprite box size relative to the enemy draw radius r (content ~90% of the 256px box).
+const MOB_SCALE = { imp: 5.6, runner: 6.0, tank: 5.4, swarm: 5.6, elite: 5.2, boss: 4.4 };
+const MOB_AURA = {
+  imp: '#fb7185', runner: '#22d3ee', tank: '#a78bfa', swarm: '#4ade80', elite: '#c084fc',
+};
+const BOSS_STYLE = {
+  'chaos-knight': { aura: '#a855f7', ring: '#c084fc', tint: 'rgba(168,85,247,0.16)' },
+  'star-eater': { aura: '#ec4899', ring: '#f0abfc', tint: 'rgba(236,72,153,0.16)' },
+  'solar-warden': { aura: '#f59e0b', ring: '#fde047', tint: 'rgba(251,191,36,0.18)' },
+};
+const MOB_BOX = { x0: 12 / 256, y0: 12 / 256, x1: 244 / 256, y1: 244 / 256 };
+
+export function getMobSpriteKey(e) {
+  if (e.isBoss) return 'boss';
+  if (e.isMini) return 'elite';
+  if (e.isRunner) return 'runner';
+  if (e.isTank) return 'tank';
+  if (e.isPressure) return 'swarm';
+  // Solo lanes have no pressure sends; every 3rd plain mob is a Slime Queenling so swarms still appear.
+  if (e.uid !== undefined && e.uid % 3 === 0) return 'swarm';
+  return 'imp';
+}
+
+export function preloadEnemySprites() {
+  if (typeof Image === 'undefined') return;
+  for (const [key, name] of Object.entries(MOB_SPRITES)) {
+    if (MOB_IMAGES[key]) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = 'assets/enemies/' + name + '.png' + MOB_V;
+    MOB_IMAGES[key] = img;
+  }
+}
+preloadEnemySprites();
+
+export function getEnemySpriteStatus() {
+  const out = {};
+  for (const key of Object.keys(MOB_SPRITES)) {
+    const img = MOB_IMAGES[key];
+    out[key] = img ? { src: img.src, loaded: img.complete && img.naturalWidth > 0, w: img.naturalWidth } : null;
+  }
+  return out;
+}
+
+function mobReady(img) { return img && img.complete && img.naturalWidth > 0; }
+
+function mobVariant(key, variant, tint) {
+  const ck = key + ':' + variant;
+  let cv = MOB_VARIANTS.get(ck);
+  if (cv) return cv;
+  const img = MOB_IMAGES[key];
+  if (variant.startsWith('tint:') && tint) variant = 'tint';
+  cv = document.createElement('canvas');
+  cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  const c = cv.getContext('2d');
+  c.drawImage(img, 0, 0);
+  if (variant === 'white' || variant === 'crimson') {
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = variant === 'white' ? '#ffffff' : '#ff2d55';
+    c.fillRect(0, 0, cv.width, cv.height);
+  } else if (variant === 'tint' && tint) {
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = tint;
+    c.fillRect(0, 0, cv.width, cv.height);
+  }
+  MOB_VARIANTS.set(ck, cv);
+  return cv;
+}
+
+export function getMobSpriteSize(e, r) {
+  return r * (MOB_SCALE[getMobSpriteKey(e)] || 5.6);
+}
+
+// Top of the drawn sprite (px, relative to enemy center p.y) when the PNG art is active; null otherwise.
+export function getMobSpriteTop(e, r) {
+  const key = getMobSpriteKey(e);
+  if (!mobReady(MOB_IMAGES[key])) return null;
+  const size = getMobSpriteSize(e, r);
+  const feet = r * 0.95;
+  return feet - size * (MOB_BOX.y1 - MOB_BOX.y0) - (key === 'boss' || key === 'elite' ? r * 0.15 : 0);
+}
+
+function drawMobSprite(ctx, e, p, r, time, angle) {
+  const key = getMobSpriteKey(e);
+  const img = MOB_IMAGES[key];
+  if (!mobReady(img)) return false;
+  const kind = getEnemyKind(e);
+  const phase = e.animPhase || 0;
+  const frozen = e.freezeTimer > 0;
+  const slowed = e.slowTimer > 0;
+  const size = getMobSpriteSize(e, r);
+  const feet = p.y + r * 0.95;
+  const bossStyle = key === 'boss' ? (BOSS_STYLE[e.bossDef ? e.bossDef.id : 'chaos-knight'] || BOSS_STYLE['chaos-knight']) : null;
+  const aura = bossStyle ? bossStyle.aura : (MOB_AURA[key] || '#fb7185');
+  const bold = key === 'boss' || key === 'elite';
+
+  // Facing: flip horizontally when travelling left.
+  const faceLeft = Math.cos(angle) < -0.15;
+
+  // March phase (frozen enemies stop bouncing).
+  const speedMul = frozen ? 0 : slowed ? 0.55 : 1;
+  let freq = key === 'runner' ? 15 : key === 'tank' ? 6.2 : key === 'swarm' ? 8.5 : key === 'boss' ? 4.6 : key === 'elite' ? 7 : 9.5;
+  const t = time * freq * (speedMul || 0.0001) + phase;
+  const step = Math.abs(Math.sin(t));
+  let hop = 0, lean = 0, sx = 1, sy = 1, sway = 0;
+  if (key === 'runner') {
+    hop = step * r * 0.42;
+    lean = 0.16 + Math.sin(t * 2) * 0.05; // zippy forward lean
+    sx = 1 + 0.05 * Math.cos(t * 2); sy = 1 - 0.05 * Math.cos(t * 2);
+  } else if (key === 'swarm') {
+    const s = Math.sin(t * 2);
+    hop = step * r * 0.3;
+    sx = 1 + 0.11 * s; sy = 1 - 0.11 * s; // bubbly squish-bounce
+    sway = Math.sin(t) * 0.05;
+  } else if (key === 'tank') {
+    hop = step * r * 0.2;
+    sx = 1 + 0.05 * Math.cos(t * 2); sy = 1 - 0.05 * Math.cos(t * 2);
+    sway = Math.sin(t) * 0.06;
+  } else if (key === 'boss') {
+    hop = (0.5 + 0.5 * Math.sin(t)) * r * 0.32 + r * 0.12; // commanding float
+    sway = Math.sin(t * 0.5) * 0.05;
+    sy = 1 + 0.02 * Math.sin(t);
+  } else if (key === 'elite') {
+    hop = (0.5 + 0.5 * Math.sin(t)) * r * 0.25;
+    sway = Math.sin(t) * 0.07;
+  } else {
+    hop = step * r * 0.36;
+    sway = Math.sin(t) * 0.08; // playful tilt/jiggle wobble
+    const s = Math.cos(t * 2);
+    sx = 1 - 0.04 * s; sy = 1 + 0.04 * s;
+  }
+  if (frozen) { hop = 0; lean = 0; sway = 0; sx = 1; sy = 1; }
+
+  // Hit flash: crisp white/crimson flash + recoil squish.
+  const hf = e.hitFlash > 0 ? Math.min(1, e.hitFlash / 0.13) : 0;
+  if (hf > 0) {
+    sx *= 1 + 0.16 * hf; sy *= 1 - 0.14 * hf;
+    lean -= 0.12 * hf;
+  }
+
+  const dir = faceLeft ? -1 : 1;
+
+  // Ground contact shadow + aura ring (drawn at the feet, squashes as the mob hops).
+  ctx.save();
+  const lift = Math.min(1, hop / (r * 0.5));
+  ctx.fillStyle = 'rgba(0,0,0,' + (0.42 - 0.16 * lift).toFixed(3) + ')';
+  ctx.beginPath();
+  ctx.ellipse(p.x, feet + r * 0.05, size * 0.3 * (1 - 0.12 * lift), size * 0.085 * (1 - 0.12 * lift), 0, 0, Math.PI * 2);
+  ctx.fill();
+  const ringRx = size * (bold ? 0.4 : 0.34);
+  const ringRy = ringRx * 0.3;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 3 + phase);
+  const glow = ctx.createRadialGradient(p.x, feet, 0, p.x, feet, ringRx * 1.25);
+  glow.addColorStop(0, aura + (bold ? 'aa' : '66'));
+  glow.addColorStop(1, aura + '00');
+  ctx.save();
+  ctx.translate(p.x, feet); ctx.scale(1, 0.34); ctx.translate(-p.x, -feet);
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(p.x, feet, ringRx * 1.25, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = bossStyle ? bossStyle.ring : aura;
+  ctx.globalAlpha = bold ? 0.85 + 0.15 * pulse : 0.6 + 0.2 * pulse;
+  ctx.lineWidth = bold ? 2.6 : 1.6;
+  ctx.shadowColor = aura; ctx.shadowBlur = bold ? 14 : 7;
+  ctx.beginPath(); ctx.ellipse(p.x, feet, ringRx, ringRy, 0, 0, Math.PI * 2); ctx.stroke();
+  if (bold) {
+    ctx.save();
+    ctx.translate(p.x, feet); ctx.scale(1, 0.3);
+    ctx.rotate(time * (key === 'boss' ? 1.2 : -1.6) + phase);
+    ctx.lineWidth = 2.2 / 0.3 * 0.3;
+    ctx.setLineDash([ringRx * 0.35, ringRx * 0.22]);
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath(); ctx.arc(0, 0, ringRx * 1.22, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // Body aura behind elites / bosses.
+  if (bold) {
+    ctx.save();
+    const cy = feet - size * 0.45 - hop;
+    const g = ctx.createRadialGradient(p.x, cy, size * 0.15, p.x, cy, size * 0.62);
+    g.addColorStop(0, aura + '55');
+    g.addColorStop(1, aura + '00');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(p.x, cy, size * 0.62, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Sprite
+  ctx.save();
+  ctx.translate(p.x, feet - hop);
+  ctx.scale(dir, 1);
+  ctx.rotate(lean + sway);
+  ctx.scale(sx, sy);
+  let src = img;
+  if (bossStyle) src = mobVariant(key, 'tint:' + (e.bossDef ? e.bossDef.id : 'chaos-knight'), bossStyle.tint);
+  if (e.isPressure && key !== 'boss') src = mobVariant(key, 'tint:pressure', 'rgba(232,121,249,0.18)');
+  const floatUp = key === 'boss' || key === 'elite' ? r * 0.15 : 0;
+  ctx.translate(0, -floatUp);
+  const dx = -size / 2, dy = -size * MOB_BOX.y1;
+  ctx.drawImage(src, dx, dy, size, size);
+  if (hf > 0) {
+    ctx.save();
+    // Crimson under-flash then bright white core flash.
+    // Crisp hit flash: brief white-hot core that cools to a crimson tint (no additive blow-out).
+    ctx.globalAlpha = hf * 0.28;
+    ctx.drawImage(mobVariant(key, 'crimson'), dx, dy, size, size);
+    ctx.globalAlpha = Math.max(0, hf - 0.35) / 0.65 * 0.55;
+    ctx.drawImage(mobVariant(key, 'white'), dx, dy, size, size);
+    ctx.restore();
+  }
+  if (frozen || slowed) {
+    ctx.save();
+    ctx.globalAlpha = frozen ? 0.45 : 0.25;
+    ctx.drawImage(mobVariant(key, 'tint:ice', 'rgba(125,211,252,0.9)'), dx, dy, size, size);
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // Status overlays kept around the feet / sides so faces stay visible.
+  const topY = feet - hop - floatUp - size * (MOB_BOX.y1 - MOB_BOX.y0);
+  ctx.save();
+  if (e.burnTimer > 0) {
+    ctx.save(); ctx.translate(p.x, feet - r * 0.1); drawFlames(ctx, r * 0.9, time, phase); ctx.restore();
+  }
+  if (e.venomStacks > 0 && e.venomTimer > 0) {
+    ctx.save(); ctx.translate(p.x + size * 0.36, feet - size * 0.25); drawVenom(ctx, r * 0.8, time, phase); ctx.restore();
+  }
+  if (frozen || slowed) {
+    // small frost crystals at the feet
+    ctx.save();
+    ctx.translate(p.x, feet);
+    ctx.globalAlpha = frozen ? 0.9 : 0.6;
+    for (const s of [-1, 0, 1]) {
+      const x = s * size * 0.22;
+      poly(ctx, [[x, -r * 0.55], [x + r * 0.18, -r * 0.12], [x, r * 0.08], [x - r * 0.18, -r * 0.12]], frozen ? '#bae6fd' : '#e0f2fe', '#38bdf8', 0.06 * r);
+    }
+    ctx.restore();
+  }
+  if (e.crackTimer > 0) {
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 0.09 * r;
+    ctx.beginPath(); ctx.moveTo(p.x + 0.5 * r, feet - size * 0.4); ctx.lineTo(p.x + 0.1 * r, feet - size * 0.32); ctx.lineTo(p.x + 0.35 * r, feet - size * 0.26); ctx.lineTo(p.x - 0.2 * r, feet - size * 0.18); ctx.stroke();
+  }
+  if (e.isPressure) {
+    ctx.strokeStyle = 'rgba(240,171,252,0.85)'; ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.ellipse(p.x, feet, size * 0.44, size * 0.13, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+
+  if (e.shield > 0) {
+    ctx.save();
+    const cy = (topY + feet) / 2;
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.55 + 0.3 * Math.sin(time * 8);
+    ctx.beginPath(); ctx.ellipse(p.x, cy, size * 0.5, size * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(253,224,71,0.10)'; ctx.fill();
+    ctx.restore();
+  }
+  return true;
 }

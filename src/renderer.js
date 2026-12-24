@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.18";
-import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.18";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.5.18";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.19";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey } from "./enemyArt.js?v=0.5.19";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.5.19";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.5.18";
+} from "./engine.js?v=0.5.19";
 
 const imageCache = new Map();
 
@@ -933,18 +933,32 @@ export class GameRenderer {
         fg.addColorStop(0.55, "#fef08a");
         fg.addColorStop(1, "rgba(254, 240, 138, 0)");
         ctx.fillStyle = fg;
+        if (getMobSpriteTop(e, r) !== null) ctx.globalAlpha = hf * 0.3; // v0.5.19: keep the cutout's own crisp flash readable
+        // v0.5.19: center the hit burst on the cutout sprite body.
+        const st = getMobSpriteTop(e, r);
+        const fy = st !== null ? p.y + st + getMobSpriteSize(e, r) * 0.45 : p.y;
+        const fr = st !== null ? Math.max(r * 1.35, getMobSpriteSize(e, r) * 0.42) : r * 1.35;
+        if (st !== null) {
+          const fg2 = ctx.createRadialGradient(p.x, fy, 0, p.x, fy, fr);
+          fg2.addColorStop(0, "rgba(255,255,255,0.55)");
+          fg2.addColorStop(0.5, "rgba(255,80,110,0.35)");
+          fg2.addColorStop(1, "rgba(255,45,85,0)");
+          ctx.fillStyle = fg2;
+        }
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r * 1.35, 0, Math.PI * 2);
+        ctx.arc(p.x, fy, fr, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r * (0.85 + (1 - hf) * 0.6), 0, Math.PI * 2);
+        ctx.arc(p.x, fy, fr * (0.6 + (1 - hf) * 0.45), 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      const top = p.y - r * (e.isBoss ? 2.6 : e.isMini ? 2.1 : 1.9);
+      // v0.5.19: float HP bars just above the new cutout sprites' heads.
+      const spriteTop = getMobSpriteTop(e, r);
+      const top = spriteTop !== null ? p.y + spriteTop - (e.isBoss ? 9 : 6) : p.y - r * (e.isBoss ? 2.6 : e.isMini ? 2.1 : 1.9);
       const bw = Math.max(20, r * (e.isBoss ? 2.6 : 2.3));
       const bh = e.isBoss ? 5 : 3.5;
       const bx = p.x - bw / 2;

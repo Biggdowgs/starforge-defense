@@ -26,10 +26,10 @@ import {
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
   computeSkillBonuses,
-} from "./data.js?v=0.5.18";
-import { MatchController } from "./engine.js?v=0.5.18";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.18";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.5.18";
+} from "./data.js?v=0.5.19";
+import { MatchController } from "./engine.js?v=0.5.19";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.19";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.5.19";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -998,7 +998,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== v0.5.13: PLANTS ON FIRE-STYLE CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.5.18";
+const INFO_ASSET_V = "?v=0.5.19";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
