@@ -2,7 +2,7 @@
 // Smooth breathing squash-and-stretch, phone-tilt & pointer parallax, and
 // a bouncy cartoon hop + jelly-pop squash-and-stretch with sparkle bursts on tap!
 
-import { getJiggleZone, resolveJiggleZoneKey } from "./jiggleZones.js?v=0.6.10";
+import { getJiggleZone, resolveJiggleZoneKey } from "./jiggleZones.js?v=0.6.11";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 

@@ -24,9 +24,9 @@ import {
   supportSkillMult,
   bestStarOnBoard,
   scaledUtilityCooldown,
-} from "./data.js?v=0.6.10";
-import { AIController } from "./ai.js?v=0.6.10";
-import { computeWebBonuses } from "./skillWeb.js?v=0.6.10";
+} from "./data.js?v=0.6.11";
+import { AIController } from "./ai.js?v=0.6.11";
+import { computeWebBonuses } from "./skillWeb.js?v=0.6.11";
 
 export const ROWS = 3;
 export const COLS = 5;
@@ -121,10 +121,7 @@ export class GameEngine {
     this.globalCritMult = this.globalCritPct / 100;
     this.season = season || null;
     this.blessedSet = new Set(season && season.champions ? season.champions : []);
-    // v0.6.2: shared per-Champion-type utility cooldowns (team-wide, so extra copies can't bypass them)
-    this.utilityCooldowns = {};
-    this.utilityReadyPop = {};
-    this.utilityCooldownMax = {};
+    // v0.6.11: utility cooldowns live on each individual board unit (unit.abilityCd), not a shared per-Champion map.
     this.frostlingBankedAtk = 0;
     this.isoldeOvercharge = 0;
     this.peakKaelisChain = 0;
@@ -298,7 +295,7 @@ export class GameEngine {
       orbitAngle: Math.random() * Math.PI * 2,
       attackAnim: 0,
       attackAngle: -Math.PI / 2,
-      // v0.6.10: directional throw aim (unit vector toward the last target) & facing
+      // v0.6.11: directional throw aim (unit vector toward the last target) & facing
       aimDx: 0,
       aimDy: -1,
       aimAngle: -Math.PI / 2,
@@ -308,6 +305,10 @@ export class GameEngine {
       spawnAnim: 1.0,
       idlePhase: Math.random() * Math.PI * 2,
       orbitPulseCd: 0.4,
+      // v0.6.11: per-unit utility ability cooldown (fresh / merged / copied units always start Ready)
+      abilityCd: 0,
+      abilityCdMax: 0,
+      abilityReadyPop: 0,
     };
     if (unit.star > this.peakStar) this.peakStar = unit.star;
     const def = CHAMPION_MAP[id];
@@ -356,8 +357,13 @@ export class GameEngine {
     return supportSkillMult(u.id, u.star || 1, this.levels[u.id] || 1, this.cardLv(u.id));
   }
 
-  getUtilityCd(id) {
-    return (this.utilityCooldowns && this.utilityCooldowns[id]) || 0;
+  // v0.6.11: remaining cooldown of ONE specific board unit (0 = Ready).
+  getUnitUtilityCd(u) {
+    return u && UTILITY_COOLDOWNS[u.id] ? (u.abilityCd || 0) : 0;
+  }
+
+  getUtilityCdAt(idx) {
+    return this.getUnitUtilityCd(this.grid[idx]);
   }
 
   // Returns the cooldown key for a utility action, or null for normal merges.
@@ -373,20 +379,24 @@ export class GameEngine {
     const key = this.utilityKeyForAction(this.getMergeActionType(fromIdx, toIdx));
     if (!key) return null;
     const def = UTILITY_COOLDOWNS[key];
-    return { key, label: def.label, cd: def.cd, remaining: this.getUtilityCd(key) };
+    // v0.6.11: only the dragged (source) unit's own cooldown matters
+    return { key, label: def.label, cd: def.cd, remaining: this.getUtilityCdAt(fromIdx) };
   }
 
-  startUtilityCooldown(key) {
+  // v0.6.11: put ONLY this specific unit on cooldown (other copies of the same Champion stay Ready).
+  // Uses the v0.6.8 scaling from the in-match level and THIS unit's own star, minus its Skill Web reduction.
+  startUtilityCooldown(key, unit, starOverride) {
     const def = UTILITY_COOLDOWNS[key];
-    if (!def) return;
+    if (!def || !unit) return 0;
     const cWeb = (this.webBonuses && this.webBonuses.byChamp && this.webBonuses.byChamp[key]) || null;
     const cdRed = cWeb ? (cWeb.cdReduce || 0) : 0;
-    // v0.6.9: Support utility cooldowns shrink with in-match level and the best star of that Champion on the board.
-    const scaledCd = scaledUtilityCooldown(key, this.levels[key] || 1, bestStarOnBoard(this.grid, key));
-    this.utilityCooldowns[key] = Math.max(2, scaledCd - cdRed);
-    if (!this.utilityCooldownMax) this.utilityCooldownMax = {};
-    this.utilityCooldownMax[key] = this.utilityCooldowns[key];
-    delete this.utilityReadyPop[key];
+    const star = starOverride || unit.star || 1;
+    const scaledCd = scaledUtilityCooldown(key, this.levels[key] || 1, star);
+    const cd = Math.max(2, scaledCd - cdRed);
+    unit.abilityCd = cd;
+    unit.abilityCdMax = cd;
+    unit.abilityReadyPop = 0;
+    return cd;
   }
 
   // Called when a player tries a utility action that is still cooling down. Nothing is consumed or swapped.
@@ -401,29 +411,23 @@ export class GameEngine {
     return true;
   }
 
+  // v0.6.11: tick every board unit's own cooldown; the ready sparkle pops only on THAT unit's tile.
   tickUtilityCooldowns(dt) {
-    if (!this.utilityCooldowns) return;
-    for (const key of Object.keys(this.utilityCooldowns)) {
-      const prev = this.utilityCooldowns[key];
-      if (prev <= 0) continue;
-      const next = Math.max(0, prev - dt);
-      this.utilityCooldowns[key] = next;
-      if (next === 0) {
-        this.utilityReadyPop[key] = 0.7;
-        for (let i = 0; i < this.grid.length; i++) {
-          const u = this.grid[i];
-          if (u && u.id === key) {
-            const p = this.tileCenter(i);
-            this.addRing(p.x, p.y, 0.06, "#86efac", 0.5);
-          }
+    for (let i = 0; i < this.grid.length; i++) {
+      const u = this.grid[i];
+      if (!u) continue;
+      if (u.cdShake > 0) u.cdShake = Math.max(0, u.cdShake - dt);
+      if (u.abilityReadyPop > 0) u.abilityReadyPop = Math.max(0, u.abilityReadyPop - dt);
+      if ((u.abilityCd || 0) > 0) {
+        const next = Math.max(0, u.abilityCd - dt);
+        u.abilityCd = next;
+        if (next === 0) {
+          u.abilityReadyPop = 0.7;
+          const p = this.tileCenter(i);
+          this.addRing(p.x, p.y, 0.06, "#86efac", 0.5);
         }
       }
     }
-    for (const key of Object.keys(this.utilityReadyPop)) {
-      this.utilityReadyPop[key] -= dt;
-      if (this.utilityReadyPop[key] <= 0) delete this.utilityReadyPop[key];
-    }
-    for (const u of this.grid) if (u && u.cdShake > 0) u.cdShake = Math.max(0, u.cdShake - dt);
   }
 
   getMergeActionType(fromIdx, toIdx) {
@@ -449,9 +453,9 @@ export class GameEngine {
     if (this.isTileFrozen(fromIdx) || this.isTileFrozen(toIdx)) return false;
     const action = this.getMergeActionType(fromIdx, toIdx);
     if (!action) return false;
-    // v0.6.2: utility actions on cooldown are not mergeable (AI respects this too)
+    // v0.6.11: a utility action is blocked only when the specific dragged unit is on cooldown (AI respects this too)
     const key = this.utilityKeyForAction(action);
-    if (key && this.getUtilityCd(key) > 0) return false;
+    if (key && this.getUtilityCdAt(fromIdx) > 0) return false;
     return true;
   }
 
@@ -460,7 +464,7 @@ export class GameEngine {
     const action = this.getMergeActionType(fromIdx, toIdx);
     if (!action) return false;
     const utilKey = this.utilityKeyForAction(action);
-    if (utilKey && this.getUtilityCd(utilKey) > 0) return false;
+    if (utilKey && this.getUtilityCdAt(fromIdx) > 0) return false;
     const a = this.grid[fromIdx];
     const b = this.grid[toIdx];
     const pos = this.tileCenter(toIdx);
@@ -469,6 +473,7 @@ export class GameEngine {
     // 1. Iron Striker — Star Swapper
     if (action === "swap-star") {
       const lv = this.levels["iron-striker"] || 1;
+      const strikerStar = a.star; // v0.6.11: cooldown scales from this Iron Striker's star before the swap
       const tmpStar = a.star;
       a.star = b.star;
       b.star = tmpStar;
@@ -484,7 +489,7 @@ export class GameEngine {
       this.addRing(pos.x, pos.y, 0.08, "#e07a5f", 0.45);
       this.addRing(fromPos.x, fromPos.y, 0.065, "#c084fc", 0.4);
       this.addText(pos.x, pos.y - 0.02, "⇄ STAR SWAP!", "#f472b6", 0.9);
-      this.startUtilityCooldown("iron-striker");
+      this.startUtilityCooldown("iron-striker", a, strikerStar); // a stays on the board
       this.recomputeSynergies();
       return true;
     }
@@ -500,7 +505,7 @@ export class GameEngine {
       this.addRing(pos.x, pos.y, 0.075, "#22d3ee", 0.42);
       this.addRing(fromPos.x, fromPos.y, 0.075, "#ffd166", 0.42);
       this.addText(pos.x, pos.y - 0.02, "⇄ SWITCH +35% SPD!", "#22d3ee", 0.85);
-      this.startUtilityCooldown("spark-link");
+      this.startUtilityCooldown("spark-link", a); // a moved to toIdx — its cooldown travels with it
       this.recomputeSynergies();
       return true;
     }
@@ -518,7 +523,8 @@ export class GameEngine {
       this.grid[fromIdx] = null;
       this.addRing(pos.x, pos.y, 0.085, "#f5b942", 0.5);
       this.addText(pos.x, pos.y - 0.02, "⬆ +1★ SAFE UP! +" + spGain + " SP", "#fde047", 0.95);
-      this.startUtilityCooldown("coin-sprite");
+      // v0.6.11: the Coin Sprite is consumed (grid[fromIdx] = null), so no cooldown is applied anywhere —
+      // other Coin Sprites on the board stay Ready.
       this.recomputeSynergies();
       return true;
     }
@@ -540,7 +546,8 @@ export class GameEngine {
       }
       this.addRing(pos.x, pos.y, 0.075, "#f472b6", 0.45);
       this.addText(pos.x, pos.y, "COPIED!", "#f472b6");
-      this.startUtilityCooldown("mimelle-jinx");
+      // v0.6.11: Mimelle Jinx transforms into the copied Champion, so no cooldown is applied anywhere —
+      // other Mimelle Jinx copies on the board stay Ready.
       this.recomputeSynergies();
       return true;
     }
@@ -1383,7 +1390,7 @@ export class GameEngine {
       const stats = this.synergy.unitStats[i] || { speedMult: 1, dmgMult: 1, critChance: 0.08 };
 
       if (u.speedBuffTimer > 0) u.speedBuffTimer = Math.max(0, u.speedBuffTimer - dt);
-      if (u.attackAnim > 0) u.attackAnim = Math.max(0, u.attackAnim - dt / (u.throwDur || 0.3)); // v0.6.10: ~0.30s 3-phase throw
+      if (u.attackAnim > 0) u.attackAnim = Math.max(0, u.attackAnim - dt / (u.throwDur || 0.3)); // v0.6.11: ~0.30s 3-phase throw
       if (u.jiggleTimer > 0) u.jiggleTimer = Math.max(0, u.jiggleTimer - dt / 0.42);
       if (u.spawnAnim > 0) u.spawnAnim = Math.max(0, u.spawnAnim - dt / 0.48);
 
@@ -1535,7 +1542,7 @@ export class GameEngine {
       const step = proj.speed * dt;
       if (dist <= step + 0.015) {
         proj.done = true;
-        // v0.6.10: cartoon hit-pop ring + directional impact sparks where the throw lands
+        // v0.6.11: cartoon hit-pop ring + directional impact sparks where the throw lands
         this.effects.push({ type: "hitpop", x: tp.x, y: tp.y, color: proj.color || "#fde047", angle: proj.angle || 0, sparks: 5, t: 0, dur: 0.26 });
         proj.onHit(proj.target, tp);
       } else {
@@ -1587,7 +1594,7 @@ export class GameEngine {
     if (!target) return;
 
     const tp0 = this.enemyPos(target);
-    // v0.6.10: directional throwing — normalized aim vector from the Champion's tile to the target monster.
+    // v0.6.11: directional throwing — normalized aim vector from the Champion's tile to the target monster.
     const adx = tp0.x - p.x;
     const ady = tp0.y - p.y;
     const alen = Math.hypot(adx, ady) || 1;
@@ -1716,7 +1723,7 @@ export class GameEngine {
       return;
     }
 
-    // v0.6.10: hurl from the Champion's forward throwing hand (offset ~14px along the aim, slightly lifted)
+    // v0.6.11: hurl from the Champion's forward throwing hand (offset ~14px along the aim, slightly lifted)
     const bb = this.boardBounds;
     const handOff = 0.042 * (bb.width / 0.70);
     const hx = p.x + u.aimDx * handOff;

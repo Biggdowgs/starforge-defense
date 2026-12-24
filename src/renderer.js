@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.10";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.10";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.10";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.11";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.11";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.11";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.10";
+} from "./engine.js?v=0.6.11";
 
 const imageCache = new Map();
 
@@ -1204,7 +1204,7 @@ export class GameRenderer {
     const idlePhase = u.idlePhase || (tileIdx >= 0 ? tileIdx * 0.9 : 0);
     const breathWave = tileIdx >= 0 ? Math.sin(engine.time * 4.2 + idlePhase) : 0;
     // Bouncy cheerful idle bob + volume-preserving breathing squash-and-stretch
-    // v0.6.10: gentle idle breathing (subtle, not a bounce) so the throw reads clearly
+    // v0.6.11: gentle idle breathing (subtle, not a bounce) so the throw reads clearly
     const idleBob = -Math.max(0, breathWave) * 1.1;
     const idleScaleY = 1 + breathWave * 0.024;
     const idleScaleX = 1 / idleScaleY;
@@ -1216,7 +1216,7 @@ export class GameRenderer {
     const frozenTile = tileIdx >= 0 && engine.tileFreeze && engine.tileFreeze[tileIdx] > 0;
     const throwing = anim > 0 && !frozenTile && tileIdx >= 0;
 
-    // v0.6.10: 3-phase directional cartoon THROW (wind-up -> forward snap -> follow-through settle)
+    // v0.6.11: 3-phase directional cartoon THROW (wind-up -> forward snap -> follow-through settle)
     const aimDx = u.aimDx !== undefined ? u.aimDx : Math.cos(ang);
     const aimDy = u.aimDy !== undefined ? u.aimDy : Math.sin(ang);
     const facing = u.facing || (Math.cos(ang) >= 0 ? 1 : -1);
@@ -1258,7 +1258,7 @@ export class GameRenderer {
     let recoilScaleX = 1;
     let recoilScaleY = 1;
     let skewX = 0;
-    if (bounceTimer > 0 && !throwing) { // v0.6.10: no vertical bounce layered on a throw
+    if (bounceTimer > 0 && !throwing) { // v0.6.11: no vertical bounce layered on a throw
       const bp = 1 - bounceTimer; // 0 -> 1 over 0.42s
       // Brief anticipation crouch -> snappy vertical launch stretch -> crisp jelly settle
       const pop = 0.17 * Math.sin(bp * 16 - 0.35) * Math.exp(-bp * 5.2);
@@ -1302,7 +1302,7 @@ export class GameRenderer {
         this.chibiSprings.set(springKey, sp);
       }
       // Subtle celebratory stretch kick on attack & landing
-      // v0.6.10: attack no longer kicks a vertical spring stretch (throw motion replaces the bounce)
+      // v0.6.11: attack no longer kicks a vertical spring stretch (throw motion replaces the bounce)
       if (spawn > sp.lastSpawn + 0.14) {
         sp.vsy = Math.max(-22, Math.min(22, sp.vsy - 12.0));
       }
@@ -1571,9 +1571,10 @@ export class GameRenderer {
     }
 
     // v0.6.2: Utility ability cooldown — dark radial sweep over the pedestal + glossy "⏳ Ns" pill badge
-    if (tileIdx >= 0 && UTILITY_COOLDOWNS[u.id] && engine.getUtilityCd) {
-      const cdMax = (engine.utilityCooldownMax && engine.utilityCooldownMax[u.id]) || UTILITY_COOLDOWNS[u.id].cd;
-      const cdLeft = engine.getUtilityCd(u.id);
+    // v0.6.11: drawn only when THIS specific unit is on its own cooldown
+    if (tileIdx >= 0 && UTILITY_COOLDOWNS[u.id]) {
+      const cdMax = u.abilityCdMax || UTILITY_COOLDOWNS[u.id].cd;
+      const cdLeft = u.abilityCd || 0;
       const gyC = cy + feetY;
       const rxC = cellW * 0.39;
       const ryC = rxC * 0.36;
@@ -1634,9 +1635,9 @@ export class GameRenderer {
         ctx.textBaseline = "middle";
         ctx.fillText(label, bcx, bcy + 0.6);
         ctx.restore();
-      } else if (engine.utilityReadyPop && engine.utilityReadyPop[u.id] > 0) {
-        // Bright ready-sparkle pop right as the cooldown finishes
-        const rp = engine.utilityReadyPop[u.id] / 0.7; // 1 -> 0
+      } else if (u.abilityReadyPop > 0) {
+        // Bright ready-sparkle pop right as THIS unit's cooldown finishes
+        const rp = u.abilityReadyPop / 0.7; // 1 -> 0
         const prog = 1 - rp;
         ctx.save();
         ctx.globalAlpha = Math.min(1, rp * 1.4);
@@ -1660,7 +1661,7 @@ export class GameRenderer {
       }
     }
 
-    // v0.6.10: cartoon throw-arc swoosh + release flash during the forward snap
+    // v0.6.11: cartoon throw-arc swoosh + release flash during the forward snap
     if (throwing && tt >= 0.18 && tt <= 0.78) {
       const bodyCY = feetY - spriteSize * (238 / 256) * 0.5;
       const swooshA = tt < 0.55 ? 1 : Math.max(0, 1 - (tt - 0.55) / 0.23);
@@ -1851,7 +1852,7 @@ export class GameRenderer {
     }
   }
 
-  // v0.6.10: pick the cute chunky thrown object for a Champion / Faction
+  // v0.6.11: pick the cute chunky thrown object for a Champion / Faction
   thrownKind(proj) {
     const id = proj.champId || "";
     const f = proj.faction || "magic";
@@ -1863,7 +1864,7 @@ export class GameRenderer {
     return "fireball";
   }
 
-  // v0.6.10: hurled 2.5D projectiles — parabolic arc, ground shadow, spin, tapered speed-trail ribbon,
+  // v0.6.11: hurled 2.5D projectiles — parabolic arc, ground shadow, spin, tapered speed-trail ribbon,
   // and distinct faction-themed cartoon thrown objects with crisp dark outlines.
   drawProjectiles(ctx, engine, vp) {
     for (const proj of engine.projectiles) {
@@ -2216,7 +2217,7 @@ export class GameRenderer {
           }
         }
       } else if (fx.type === "hitpop") {
-        // v0.6.10: snappy cartoon hit-pop ring + 4–6 directional impact sparks
+        // v0.6.11: snappy cartoon hit-pop ring + 4–6 directional impact sparks
         const prog = Math.min(1, fx.t / fx.dur);
         const p = this.vpToPx(fx.x, fx.y, vp);
         const cy = p.y - 8;

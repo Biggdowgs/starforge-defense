@@ -35,10 +35,10 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.6.10";
-import { MatchController } from "./engine.js?v=0.6.10";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.10";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.10";
+  supportSkillInfo } from "./data.js?v=0.6.11";
+import { MatchController } from "./engine.js?v=0.6.11";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.11";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.11";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -48,7 +48,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.10";
+} from "./skillWeb.js?v=0.6.11";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -1079,7 +1079,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.10";
+const INFO_ASSET_V = "?v=0.6.11";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -2163,9 +2163,9 @@ function unitSpecialStat(u, eng, lv, stats) {
   if (id === "yinelle-harmony") return { k: "☯️ Row+Col Harmony", v: stats.yinelleHarmony ? "Active" : "Inactive" };
   if (id === "aurelia-verdant" || id === "t-aurelia-verdant") return { k: "🌱 Growth Timer", v: fmtNum(u.timer || 0, 1) + "s" };
   if (id === "orbitra-vale") return { k: "🛰️ Orbit Hits / Pulse", v: "≤ " + u.star };
-  // v0.6.2: live utility-ability cooldown status
-  if (UTILITY_COOLDOWNS[id] && eng.getUtilityCd) {
-    const cdLeft = eng.getUtilityCd(id);
+  // v0.6.11: live cooldown status of THIS specific inspected unit (Player, Rival & Partner boards)
+  if (UTILITY_COOLDOWNS[id]) {
+    const cdLeft = u.abilityCd || 0;
     return cdLeft > 0 ? { k: "⏳ Ability CD", v: cdLeft.toFixed(1) + "s" } : { k: "✨ Ability", v: "Ready ✦" };
   }
   return { k: "🎯 Shots Fired", v: String(u.shots || 0) };
