@@ -1,5 +1,5 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite } from "./data.js";
-import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite } from "./data.js?v=0.5.7";
+import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.7";
 import {
   ROWS,
   COLS,
@@ -13,7 +13,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js";
+} from "./engine.js?v=0.5.7";
 
 const imageCache = new Map();
 
@@ -71,6 +71,11 @@ export class GameRenderer {
     const c = Math.min(COLS - 1, Math.max(0, Math.floor(((px - rect.x) / rect.w) * COLS)));
     const r = Math.min(ROWS - 1, Math.max(0, Math.floor(((py - rect.y) / rect.h) * ROWS)));
     return r * COLS + c;
+  }
+
+  // Alias kept for callers that use render().
+  render(match, uiState) {
+    this.draw(match, uiState);
   }
 
   draw(match, uiState) {

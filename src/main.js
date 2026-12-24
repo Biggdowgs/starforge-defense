@@ -20,9 +20,9 @@ import {
   getChampionSynergyPartners,
   computeGlobalCritPct,
   GLOBAL_CRIT_PER_LEVEL,
-} from "./data.js";
-import { MatchController } from "./engine.js";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js";
+} from "./data.js?v=0.5.7";
+import { MatchController } from "./engine.js?v=0.5.7";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.7";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -110,6 +110,8 @@ const loadoutState = {
 let match = null;
 let renderer = null;
 let rafId = 0;
+let loopRunning = false;
+let loopFrames = 0;
 let lastTs = 0;
 let paused = false;
 let speedMult = 1;
@@ -132,6 +134,10 @@ const hubHeader = document.getElementById("hub-header");
 const versionBadge = document.getElementById("version-badge");
 const hubNavBtns = document.querySelectorAll(".hub-nav-btn");
 const homeScreen = document.getElementById("home-screen");
+const marketScreen = document.getElementById("market-screen");
+const modesScreen = document.getElementById("modes-screen");
+const clansScreen = document.getElementById("clans-screen");
+const bottomNav = document.getElementById("bottom-nav");
 const loadoutScreen = document.getElementById("loadout-screen");
 const skillTreeScreen = document.getElementById("skill-tree-screen");
 const battleScreen = document.getElementById("battle-screen");
@@ -289,13 +295,23 @@ function showScreen(name) {
   loadoutScreen.classList.toggle("active", name === "deck");
   skillTreeScreen.classList.toggle("active", name === "skills");
   battleScreen.classList.toggle("active", name === "battle");
+  if (marketScreen) marketScreen.classList.toggle("active", name === "market");
+  if (modesScreen) modesScreen.classList.toggle("active", name === "modes");
+  if (clansScreen) clansScreen.classList.toggle("active", name === "clans");
   hubHeader.classList.toggle("hidden", name === "battle");
+  if (bottomNav) bottomNav.classList.toggle("hidden", name === "battle");
+  document.body.classList.toggle("in-battle", name === "battle");
 
-  hubNavBtns.forEach((b) => b.classList.toggle("active", b.dataset.screen === name));
+  // Skill Tree lives inside the Deck tab, so keep Deck highlighted there.
+  const navName = name === "skills" ? "deck" : name;
+  hubNavBtns.forEach((b) => b.classList.toggle("active", b.dataset.screen === navName));
   syncHubHeader();
   if (name === "home") renderHome();
   else if (name === "deck") renderLoadout();
   else if (name === "skills") renderSkillTree();
+  else if (name === "market") renderMarket();
+  else if (name === "modes") renderModes();
+  else if (name === "clans") renderClans();
 }
 
 function syncHubHeader() {
@@ -324,8 +340,7 @@ function rotateSeason() {
   progression.seasonIdx = (progression.seasonIdx + 1) % SEASONAL_BLESSINGS.length;
   saveProgression();
   syncHubHeader();
-  if (loadoutState.activeScreen === "home") renderHome();
-  else if (loadoutState.activeScreen === "deck") renderLoadout();
+  refreshActiveScreen();
 }
 
 // ==================== HOME SCREEN RENDER ====================
@@ -1215,6 +1230,7 @@ function startBattle(forcedModeId = null) {
   syncHud();
   lastTs = performance.now();
   cancelAnimationFrame(rafId);
+  loopRunning = true;
   rafId = requestAnimationFrame(loop);
 }
 
@@ -1343,6 +1359,8 @@ function showResultModal() {
 }
 
 function loop(ts) {
+  if (!loopRunning) return;
+  loopFrames++;
   const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
   lastTs = ts;
 
@@ -1352,7 +1370,9 @@ function loop(ts) {
     if (match.status !== "playing" && !resultShown) showResultModal();
   }
   if (match && renderer) {
-    renderer.render(match, uiState);
+    // GameRenderer exposes draw(); render() kept as an alias for safety.
+    if (typeof renderer.draw === "function") renderer.draw(match, uiState);
+    else if (typeof renderer.render === "function") renderer.render(match, uiState);
   }
   rafId = requestAnimationFrame(loop);
 }
@@ -1457,9 +1477,7 @@ btnProgMode.addEventListener("click", () => {
   }
   saveProgression();
   syncHubHeader();
-  if (loadoutState.activeScreen === "home") renderHome();
-  else if (loadoutState.activeScreen === "deck") renderLoadout();
-  else if (loadoutState.activeScreen === "skills") renderSkillTree();
+  refreshActiveScreen();
 });
 
 btnHomeEditDeck.addEventListener("click", () => showScreen("deck"));
@@ -1533,8 +1551,12 @@ btnPause.addEventListener("click", () => {
 });
 
 function exitBattleTo(target) {
+  loopRunning = false;
   cancelAnimationFrame(rafId);
+  rafId = 0;
   match = null;
+  renderer = null;
+  paused = false;
   resultModal.classList.add("hidden");
   showScreen(target);
 }
@@ -1545,6 +1567,354 @@ btnResultHome.addEventListener("click", () => exitBattleTo("home"));
 btnResultDeck.addEventListener("click", () => exitBattleTo("deck"));
 btnPlayAgain.addEventListener("click", () => startBattle());
 window.addEventListener("resize", () => { if (renderer) renderer.resize(); });
+
+
+// ==================== v0.5.7: REFRESH / MODES / MARKET / CLANS ====================
+function refreshActiveScreen() {
+  const n = loadoutState.activeScreen;
+  if (n === "home") renderHome();
+  else if (n === "deck") renderLoadout();
+  else if (n === "skills") renderSkillTree();
+  else if (n === "market") renderMarket();
+  else if (n === "modes") renderModes();
+  else if (n === "clans") renderClans();
+  else syncHubHeader();
+}
+
+function renderModes() {
+  // renderHome fills the season banner, blessed champion chips and skill summary.
+  renderHome();
+  const fill = document.getElementById("modes-skill-fill");
+  if (fill) {
+    const { sum, max } = getTotalSkillRanks();
+    fill.style.width = (max > 0 ? Math.round((sum / max) * 100) : 0) + "%";
+  }
+}
+
+document.querySelectorAll(".deck-seg-btn").forEach((b) => {
+  b.addEventListener("click", () => showScreen(b.dataset.deckView === "skills" ? "skills" : "deck"));
+});
+const btnModesSkillTree = document.getElementById("btn-modes-skilltree");
+if (btnModesSkillTree) btnModesSkillTree.addEventListener("click", () => showScreen("skills"));
+const btnPlayBlessed = document.getElementById("btn-play-blessed");
+if (btnPlayBlessed) btnPlayBlessed.addEventListener("click", () => startBattle("blitz"));
+
+// ---------- Marketplace ----------
+const STORAGE_MARKET = "starforge_market_v1";
+const MARKET_POOLS = {
+  free: [
+    { kind: "free", icon: "🎁", title: "Daily Gift Chest", desc: "+250 Gold, free every day", gold: 250 },
+    { kind: "free", icon: "🧧", title: "Daily Star Parcel", desc: "+3 Skill Points, free every day", sp: 3 },
+  ],
+  crate: [
+    { kind: "crate", icon: "📦", title: "Champion Upgrade Crate", desc: "+1 Level for a random Active Deck Champion", cost: 350 },
+    { kind: "crate", icon: "🗃️", title: "Carry's Upgrade Crate", desc: "+1 Level for your Slot 1 Carry", cost: 450, carry: true },
+    { kind: "crate", icon: "🧰", title: "Roster Upgrade Crate", desc: "+1 Level for your lowest-level unlocked Champion", cost: 300, lowest: true },
+  ],
+  sp: [
+    { kind: "sp", icon: "⚡", title: "Skill Point Bundle", desc: "+5 Skill Points for the Faction Skill Tree", cost: 400, sp: 5 },
+    { kind: "sp", icon: "🌟", title: "Skill Point Satchel", desc: "+3 Skill Points for the Faction Skill Tree", cost: 260, sp: 3 },
+    { kind: "sp", icon: "💫", title: "Grand Skill Point Crate", desc: "+8 Skill Points for the Faction Skill Tree", cost: 600, sp: 8 },
+  ],
+  gold: [
+    { kind: "gold", icon: "💰", title: "Gold Chest", desc: "+600 Gold (costs 3 Skill Points)", spCost: 3, gold: 600 },
+    { kind: "gold", icon: "🏆", title: "Royal Gold Vault", desc: "+1,000 Gold (costs 5 Skill Points)", spCost: 5, gold: 1000 },
+    { kind: "gold", icon: "👝", title: "Gold Pouch", desc: "+350 Gold (costs 2 Skill Points)", spCost: 2, gold: 350 },
+  ],
+};
+const MARKET_REFRESH_COST = 50;
+
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+}
+
+function loadMarket() {
+  let m = { day: "", refresh: 0, bought: [], freeClaimedDay: "" };
+  try {
+    const raw = localStorage.getItem(STORAGE_MARKET);
+    if (raw) m = Object.assign(m, JSON.parse(raw));
+  } catch (_e) {}
+  if (m.day !== todayKey()) {
+    m.day = todayKey();
+    m.refresh = 0;
+    m.bought = [];
+  }
+  if (!Array.isArray(m.bought)) m.bought = [];
+  return m;
+}
+const market = loadMarket();
+function saveMarket() {
+  try { localStorage.setItem(STORAGE_MARKET, JSON.stringify(market)); } catch (_e) {}
+}
+
+function marketOffer(slot) {
+  const pool = MARKET_POOLS[slot];
+  const dayNum = Math.floor(new Date(market.day + "T00:00:00").getTime() / 86400000) || 0;
+  return pool[Math.abs(dayNum + market.refresh) % pool.length];
+}
+
+let marketToastTimer = 0;
+function showMarketToast(msg, bad) {
+  const el = document.getElementById("market-toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle("bad", Boolean(bad));
+  el.classList.remove("hidden");
+  clearTimeout(marketToastTimer);
+  marketToastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+}
+
+function levelUpChampion(id) {
+  const lv = getCardLevel(id);
+  if (lv >= 10) return false;
+  progression.levels[id] = lv + 1;
+  return true;
+}
+
+function buyMarketOffer(slot) {
+  const offer = marketOffer(slot);
+  const key = slot + ":" + market.refresh;
+  if (slot === "free") {
+    if (market.freeClaimedDay === todayKey()) return showMarketToast("Daily gift already claimed — come back tomorrow!", true);
+    market.freeClaimedDay = todayKey();
+    if (offer.gold) progression.gold += offer.gold;
+    if (offer.sp) progression.skillPoints += offer.sp;
+    saveMarket(); saveProgression();
+    showMarketToast("Claimed " + offer.title + "! " + offer.desc);
+    renderMarket();
+    return;
+  }
+  if (market.bought.includes(key)) return showMarketToast("Already purchased — refresh stock for new deals.", true);
+  if (offer.cost && progression.gold < offer.cost) return showMarketToast("Not enough Gold (" + offer.cost + " needed).", true);
+  if (offer.spCost && !progression.sandbox && progression.skillPoints < offer.spCost) return showMarketToast("Not enough Skill Points.", true);
+
+  let detail = "";
+  if (offer.kind === "crate") {
+    let targetId = null;
+    if (offer.carry) targetId = loadoutState.deck[0];
+    else if (offer.lowest) {
+      const pool = CHAMPIONS.filter((c) => !c.isTranscendentCard && isChampionUnlocked(c) && getCardLevel(c.id) < 10);
+      pool.sort((a, b) => getCardLevel(a.id) - getCardLevel(b.id));
+      targetId = pool.length ? pool[0].id : null;
+    } else {
+      const pool = loadoutState.deck.filter((id) => CHAMPION_MAP[id] && !CHAMPION_MAP[id].isTranscendentCard && getCardLevel(id) < 10);
+      targetId = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+    }
+    if (!targetId || !levelUpChampion(targetId)) {
+      // Nothing to level: refund as Gold instead of wasting the purchase.
+      progression.gold += 200;
+      detail = "All eligible Champions are Lv.10 — refunded as +200 Gold.";
+    } else {
+      detail = CHAMPION_MAP[targetId].name + " is now Lv." + getCardLevel(targetId) + "!";
+    }
+    progression.gold -= offer.cost;
+  } else if (offer.kind === "sp") {
+    progression.gold -= offer.cost;
+    progression.skillPoints += offer.sp;
+    detail = "+" + offer.sp + " SP added.";
+  } else if (offer.kind === "gold") {
+    if (!progression.sandbox) progression.skillPoints -= offer.spCost;
+    progression.gold += offer.gold;
+    detail = "+" + offer.gold + " Gold added.";
+  }
+  market.bought.push(key);
+  saveMarket(); saveProgression();
+  showMarketToast(offer.title + " purchased! " + detail);
+  renderMarket();
+}
+
+function renderMarket() {
+  syncHubHeader();
+  const wrap = document.getElementById("market-deals");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  const slots = ["free", "crate", "sp", "gold"];
+  for (const slot of slots) {
+    const offer = marketOffer(slot);
+    const key = slot + ":" + market.refresh;
+    const claimed = slot === "free" ? market.freeClaimedDay === todayKey() : market.bought.includes(key);
+    const card = document.createElement("div");
+    card.className = "deal-card deal-" + slot + (claimed ? " claimed" : "");
+    let priceHtml;
+    if (slot === "free") priceHtml = '<span class="deal-price free">FREE</span>';
+    else if (offer.cost) priceHtml = '<span class="deal-price">🪙 ' + offer.cost + "</span>";
+    else priceHtml = '<span class="deal-price">⚡ ' + offer.spCost + " SP</span>";
+    const label = claimed ? (slot === "free" ? "✓ Claimed Today" : "✓ Purchased") : slot === "free" ? "🎁 Claim Free" : "Buy";
+    card.innerHTML =
+      '<div class="deal-ribbon">' + (slot === "free" ? "DAILY FREE" : slot === "crate" ? "UPGRADE" : slot === "sp" ? "SKILLS" : "TREASURY") + "</div>" +
+      '<div class="deal-icon">' + offer.icon + "</div>" +
+      '<div class="deal-title">' + offer.title + "</div>" +
+      '<div class="deal-desc">' + offer.desc + "</div>" +
+      priceHtml +
+      '<button class="deal-buy-btn' + (slot === "free" ? " free" : "") + '"' + (claimed ? " disabled" : "") + ">" + label + "</button>";
+    card.querySelector(".deal-buy-btn").addEventListener("click", () => buyMarketOffer(slot));
+    wrap.appendChild(card);
+  }
+  const lbl = document.getElementById("market-stock-label");
+  if (lbl) lbl.textContent = "Stock #" + (market.refresh + 1) + " • " + market.day;
+  const rc = document.getElementById("market-refresh-cost");
+  if (rc) rc.textContent = "🪙 " + MARKET_REFRESH_COST;
+
+  // Season Pass preview: XP from Champion levels + Skill Tree ranks + best waves.
+  let totalLv = 0;
+  for (const c of CHAMPIONS) if (!c.isTranscendentCard) totalLv += getCardLevel(c.id) - 1;
+  const { sum } = getTotalSkillRanks();
+  const xp = totalLv * 20 + sum * 10 + getBestWave(STORAGE_BEST_WAVE) * 5 + getBestWave(STORAGE_BEST_COOP) * 5;
+  const tierSize = 100;
+  const tier = Math.min(30, Math.floor(xp / tierSize) + 1);
+  const inTier = tier >= 30 ? tierSize : xp % tierSize;
+  const tierEl = document.getElementById("pass-tier");
+  if (tierEl) tierEl.textContent = String(tier);
+  const fill = document.getElementById("pass-progress-fill");
+  if (fill) fill.style.width = Math.round((inTier / tierSize) * 100) + "%";
+  const txt = document.getElementById("pass-progress-txt");
+  if (txt) txt.textContent = inTier + " / " + tierSize + " XP to Tier " + Math.min(30, tier + 1);
+  const track = document.getElementById("pass-track");
+  if (track) {
+    const freeRewards = ["🪙 200", "⚡ 2 SP", "🪙 350", "🎁 Crate", "🪙 500", "⚡ 4 SP"];
+    const premRewards = ["🃏 Epic", "⚡ 6", "🪙 1.2k", "✦ Shard", "🃏 Leg.", "👑 Skin"];
+    track.innerHTML = "";
+    for (let i = 0; i < 6; i++) {
+      const t = tier + i;
+      const col = document.createElement("div");
+      col.className = "pass-col" + (i === 0 ? " current" : "");
+      col.innerHTML =
+        '<div class="pass-chip prem">' + premRewards[(t - 1) % premRewards.length] + "</div>" +
+        '<div class="pass-tier-num">' + t + "</div>" +
+        '<div class="pass-chip free' + (i === 0 ? " ready" : "") + '">' + freeRewards[(t - 1) % freeRewards.length] + "</div>";
+      track.appendChild(col);
+    }
+  }
+}
+
+const btnMarketRefresh = document.getElementById("btn-market-refresh");
+if (btnMarketRefresh) {
+  btnMarketRefresh.addEventListener("click", () => {
+    if (progression.gold < MARKET_REFRESH_COST) return showMarketToast("Not enough Gold to refresh stock.", true);
+    progression.gold -= MARKET_REFRESH_COST;
+    market.refresh += 1;
+    market.bought = [];
+    saveMarket(); saveProgression();
+    showMarketToast("Stock refreshed! New deals are in.");
+    renderMarket();
+  });
+}
+
+// ---------- Clans (local preview, stored in localStorage) ----------
+const STORAGE_CLAN = "starforge_clan_v1";
+function loadClan() {
+  try {
+    const raw = localStorage.getItem(STORAGE_CLAN);
+    if (raw) return JSON.parse(raw);
+  } catch (_e) {}
+  return null;
+}
+let clanState = loadClan();
+let clanEmblemPick = "🛡️";
+function saveClan() {
+  try {
+    if (clanState) localStorage.setItem(STORAGE_CLAN, JSON.stringify(clanState));
+    else localStorage.removeItem(STORAGE_CLAN);
+  } catch (_e) {}
+}
+
+const CLAN_ROSTER = [
+  { name: "You", role: "Member", champ: null, trophies: 0 },
+  { name: "Lyra V.", role: "Leader", champ: "lunessa-moon", trophies: 4120 },
+  { name: "Dax Orbit", role: "Elder", champ: "kaelis-gearhart", trophies: 3560 },
+  { name: "Mira Thorn", role: "Elder", champ: "sylvara-thorn", trophies: 2980 },
+  { name: "Sol Aegis", role: "Member", champ: "aurelia-verdant", trophies: 2210 },
+  { name: "Nyx Hollow", role: "Member", champ: "nyxara-blade", trophies: 1875 },
+];
+
+function renderClans() {
+  syncHubHeader();
+  const joined = Boolean(clanState);
+  const name = joined ? clanState.name : "Starforge Vanguard";
+  const emblem = joined ? clanState.emblem : "🛡️";
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set("clan-name", name);
+  set("clan-crest", emblem);
+  set("clan-kicker", joined ? (clanState.custom ? "🛡️ YOUR CLAN" : "🛡️ YOUR CLAN • STARFORGE VANGUARD") : "🛡️ CLAN HALL • FEATURED CLAN");
+  set("clan-members", joined && clanState.custom ? "👥 1 / 30" : "👥 24 / 30");
+  set("clan-level", joined && clanState.custom ? "Lv. 1" : "Lv. 7");
+  set("clan-trophies", joined && clanState.custom ? "🏆 0" : "🏆 18,420");
+  set("clan-motto", joined ? '"Forge together, hold the line." — Welcome, ' + name + "!" : '"Forge together, hold the line."');
+  set("clan-perk-status", joined ? "✓ Active for your clan" : "Join a clan to activate");
+  document.querySelectorAll(".clan-perk").forEach((p) => p.classList.toggle("active", joined));
+  const joinBtn = document.getElementById("btn-clan-join-vanguard");
+  const leaveBtn = document.getElementById("btn-clan-leave");
+  if (joinBtn) joinBtn.classList.toggle("hidden", joined);
+  if (leaveBtn) leaveBtn.classList.toggle("hidden", !joined);
+  const banner = document.getElementById("clan-banner");
+  if (banner) banner.classList.toggle("joined", joined);
+
+  const crowns = Math.min(5000, 1400 + getBestWave(STORAGE_BEST_WAVE) * 60 + getBestWave(STORAGE_BEST_COOP) * 80 + (joined ? 900 : 0));
+  const cf = document.getElementById("clan-chest-fill");
+  if (cf) cf.style.width = Math.round((crowns / 5000) * 100) + "%";
+  set("clan-chest-txt", crowns.toLocaleString() + " / 5,000 Clan Crowns");
+  set("clan-chest-tier", crowns >= 4000 ? "Tier III" : crowns >= 2000 ? "Tier II" : "Tier I");
+
+  const roster = document.getElementById("clan-roster");
+  if (roster) {
+    roster.innerHTML = "";
+    const list = CLAN_ROSTER.filter((m) => m.name !== "You" || joined);
+    for (const m of list) {
+      const cid = m.champ && CHAMPION_MAP[m.champ] ? m.champ : loadoutState.deck[0];
+      const row = document.createElement("div");
+      row.className = "clan-member" + (m.name === "You" ? " you" : "");
+      const trophies = m.name === "You" ? getBestWave(STORAGE_BEST_WAVE) * 10 : m.trophies;
+      row.innerHTML =
+        '<img src="' + getChampionSprite(cid, 3) + '" alt="" />' +
+        '<div class="clan-member-info"><strong>' + (m.name === "You" ? "You (" + (joined ? name : "") + ")" : m.name) + "</strong><span>" + (m.name === "You" ? "Member" : m.role) + "</span></div>" +
+        '<span class="clan-member-trophies">🏆 ' + trophies.toLocaleString() + "</span>";
+      roster.appendChild(row);
+    }
+  }
+}
+
+(function wireClans() {
+  const form = document.getElementById("clan-form");
+  const joinV = document.getElementById("btn-clan-join-vanguard");
+  const custom = document.getElementById("btn-clan-customize");
+  const leave = document.getElementById("btn-clan-leave");
+  const cancel = document.getElementById("btn-clan-cancel");
+  const save = document.getElementById("btn-clan-save");
+  const input = document.getElementById("clan-name-input");
+  if (joinV) joinV.addEventListener("click", () => {
+    clanState = { name: "Starforge Vanguard", emblem: "🛡️", custom: false };
+    saveClan(); renderClans();
+  });
+  if (custom) custom.addEventListener("click", () => {
+    if (!form) return;
+    form.classList.remove("hidden");
+    if (input) { input.value = clanState && clanState.custom ? clanState.name : ""; input.focus(); }
+  });
+  if (cancel) cancel.addEventListener("click", () => form && form.classList.add("hidden"));
+  document.querySelectorAll("#clan-emblem-picker .emblem-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      clanEmblemPick = b.dataset.emblem;
+      document.querySelectorAll("#clan-emblem-picker .emblem-btn").forEach((x) => x.classList.toggle("active", x === b));
+    });
+  });
+  if (save) save.addEventListener("click", () => {
+    const nm = (input && input.value.trim()) || "Starforge Clan";
+    clanState = { name: nm.slice(0, 24), emblem: clanEmblemPick, custom: true };
+    saveClan();
+    if (form) form.classList.add("hidden");
+    renderClans();
+  });
+  if (leave) leave.addEventListener("click", () => { clanState = null; saveClan(); renderClans(); });
+})();
+
+// Debug hooks for automated verification
+window.__sf = {
+  get loopRunning() { return loopRunning; },
+  get loopFrames() { return loopFrames; },
+  get match() { return match; },
+  get screen() { return loadoutState.activeScreen; },
+};
 
 // Boot onto the new Home Screen Hub!
 showScreen("home");
