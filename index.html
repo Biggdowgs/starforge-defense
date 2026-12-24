@@ -4,36 +4,193 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0e17" />
-  <title>Starforge Defense — Random Dice × Plants on Fire</title>
+  <title>Starforge Defense — RD2 Tactical Gacha Tower Defense</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div id="app">
-    <!-- ==================== DECK BUILDER / LOADOUT SCREEN ==================== -->
-    <section id="loadout-screen" class="screen active">
-      <header class="top-banner">
-        <div class="brand">
-          <div class="brand-emblem">✦</div>
-          <div>
-            <h1>STARFORGE DEFENSE</h1>
-            <p class="subtitle">Random Dice × Plants on Fire • Web Prototype</p>
+    <!-- ==================== SHARED HUB TOP BAR (HOME / DECK / SKILL TREE) ==================== -->
+    <header id="hub-header" class="top-banner hub-header">
+      <div class="brand">
+        <div class="brand-emblem">✦</div>
+        <div>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.0</span></div>
+          <p class="subtitle">RD2 Tactical Synergy • 5 Factions • Transcendents</p>
+        </div>
+      </div>
+
+      <nav class="hub-nav" id="hub-nav" aria-label="Main Navigation">
+        <button class="hub-nav-btn active" data-screen="home">🏠 Home</button>
+        <button class="hub-nav-btn" data-screen="deck">🃏 Deck Builder</button>
+        <button class="hub-nav-btn" data-screen="skills">🌳 Skill Tree</button>
+      </nav>
+
+      <div class="header-right-pills">
+        <button id="btn-season-pill" class="season-pill" title="Active Seasonal Blessing (click to rotate preview)">
+          🌸 Season
+        </button>
+        <button id="btn-prog-mode" class="prog-toggle-pill sandbox" title="Switch between Sandbox (all unlocked) and Progression Mode (Starter 5, Gold unlocks & Skill Points)">
+          🧪 Sandbox: ON
+        </button>
+        <div class="gold-pill" id="gold-pill">🪙 1,200</div>
+        <div class="sp-tree-pill" id="sp-tree-pill">⚡ 10 SP</div>
+      </div>
+    </header>
+
+    <!-- ==================== HOME SCREEN LOBBY ==================== -->
+    <section id="home-screen" class="screen active">
+      <div class="home-scroll">
+        <!-- Hero Showcase + Active Deck + Seasonal Blessings -->
+        <div class="home-hero-grid">
+          <div class="panel hero-showcase-panel">
+            <div class="hero-stage-wrap" id="home-hero-stage">
+              <div class="hero-glow"></div>
+              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg" alt="Featured Champion" />
+              <div class="hero-sheen"></div>
+              <div class="hero-badge-row">
+                <span class="hero-faction-pill" id="home-hero-faction">⚙️ Engineer</span>
+                <span class="hero-role-pill" id="home-hero-role">Linked Gear Carry</span>
+              </div>
+              <div class="hero-caption">
+                <div class="hero-name" id="home-hero-name">Kaelis Gearhart</div>
+                <div class="hero-sub" id="home-hero-sub">Slot-1 Primary Carry • Live art escalates with connected Gears!</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="home-right-col">
+            <!-- Active Deck Strip -->
+            <div class="panel home-deck-panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Active 5-Champion Deck</h2>
+                  <span class="hint" id="home-deck-meta">Weighted Deck • Alchemist</span>
+                </div>
+                <button id="btn-home-edit-deck" class="btn-secondary btn-sm">🃏 Edit Deck</button>
+              </div>
+              <div id="home-deck-strip" class="home-deck-strip"></div>
+              <div id="home-synergy-pills" class="home-synergy-pills"></div>
+            </div>
+
+            <!-- Seasonal Blessings Banner -->
+            <div class="panel season-banner-panel">
+              <div class="panel-header">
+                <div>
+                  <h2 id="season-title">🌸 Season of the Overclocked Forge</h2>
+                  <span class="hint" id="season-perk">+30% ATK & +15 bonus SP on merge for blessed Champions!</span>
+                </div>
+                <button id="btn-rotate-season" class="btn-secondary btn-sm">🔄 Rotate Season</button>
+              </div>
+              <div id="season-champs-row" class="season-champs-row"></div>
+            </div>
+
+            <!-- Quick Stats Bar -->
+            <div class="home-stats-strip">
+              <div class="home-stat-chip">
+                <span class="lbl">Best Endless</span>
+                <span class="val" id="home-best-endless">Wave 0</span>
+              </div>
+              <div class="home-stat-chip">
+                <span class="lbl">Best Co-op</span>
+                <span class="val" id="home-best-coop">Wave 0</span>
+              </div>
+              <div class="home-stat-chip">
+                <span class="lbl">Skill Tree</span>
+                <span class="val" id="home-skill-summary">0 / 95 Ranks</span>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="header-right-pills">
-          <button id="btn-prog-mode" class="prog-toggle-pill sandbox" title="Switch between Sandbox (all unlocked) and Progression Mode (Lv.1–10 upgrades & Transcendent unlock gates)">
-            🧪 Sandbox: ON
-          </button>
-          <div class="gold-pill hidden" id="gold-pill">🪙 1,200</div>
-          <div class="high-score-pill" id="best-wave-pill">Best Endless: Wave 0</div>
-        </div>
-      </header>
 
+        <!-- 3 Big Game Mode Cards: SOLO / CO-OP / PVP -->
+        <div class="mode-hub-section">
+          <div class="mode-hub-header">
+            <h2>Choose Your Battle Mode</h2>
+            <span class="hint">Pick Solo, Co-op, or PvP and launch straight into the arena</span>
+          </div>
+          <div class="mode-cards-grid">
+            <!-- SOLO CARD -->
+            <div class="mode-hub-card solo-card">
+              <div class="mode-card-top">
+                <span class="mode-card-icon">⚔️</span>
+                <div>
+                  <h3>SOLO</h3>
+                  <p>Test your deck &amp; climb waves solo</p>
+                </div>
+              </div>
+              <div class="mode-subpicker" id="home-solo-picker">
+                <button class="subpick-btn active" data-solo="blitz">
+                  <strong>⚡ Quick Blitz</strong>
+                  <span>10 Waves • Bosses at 5 &amp; 10</span>
+                </button>
+                <button class="subpick-btn" data-solo="endless">
+                  <strong>♾️ Endless Marathon</strong>
+                  <span>Infinite Waves • Boss every 5</span>
+                </button>
+              </div>
+              <button id="btn-play-solo" class="btn-primary mode-launch-btn solo-btn">⚔️ PLAY SOLO</button>
+            </div>
+
+            <!-- CO-OP CARD -->
+            <div class="mode-hub-card coop-card">
+              <div class="mode-card-top">
+                <span class="mode-card-icon">🤝</span>
+                <div>
+                  <h3>CO-OP</h3>
+                  <p>2 Boards + Shared Center Boss Lane</p>
+                </div>
+              </div>
+              <div class="mode-subpicker" id="home-coop-picker">
+                <button class="subpick-btn active" data-coop="support">
+                  <strong>🛡️ Support Partner</strong>
+                  <span>Feeds +1★ boosts, Corruption &amp; Freeze</span>
+                </button>
+                <button class="subpick-btn" data-coop="carry">
+                  <strong>🔥 Carry Partner</strong>
+                  <span>Transcendent DPS for deep waves</span>
+                </button>
+              </div>
+              <button id="btn-play-coop" class="btn-primary mode-launch-btn coop-btn">🤝 PLAY CO-OP</button>
+            </div>
+
+            <!-- PVP CARD -->
+            <div class="mode-hub-card pvp-card">
+              <div class="mode-card-top">
+                <span class="mode-card-icon">🔥</span>
+                <div>
+                  <h3>PVP</h3>
+                  <p>1v1 Split-Screen • Outlast the AI</p>
+                </div>
+              </div>
+              <div class="mode-subpicker three-col" id="home-pvp-picker">
+                <button class="subpick-btn" data-pvp="easy">
+                  <strong>🌱 Easy</strong>
+                  <span>Relaxed</span>
+                </button>
+                <button class="subpick-btn active" data-pvp="normal">
+                  <strong>⚔️ Normal</strong>
+                  <span>Balanced</span>
+                </button>
+                <button class="subpick-btn" data-pvp="hard">
+                  <strong>🔥 Hard</strong>
+                  <span>Aggressive</span>
+                </button>
+              </div>
+              <button id="btn-play-pvp" class="btn-primary mode-launch-btn pvp-btn">🔥 PLAY PVP</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== DECK BUILDER / LOADOUT SCREEN ==================== -->
+    <section id="loadout-screen" class="screen">
       <div class="loadout-scroll">
         <!-- Active 5-Champion Deck Bar -->
         <div class="panel deck-panel">
           <div class="panel-header">
             <h2>Active Deck (<span id="deck-count">5</span>/5)</h2>
-            <span class="hint">Slot 1 = Primary Carry (Weighted Deck target)</span>
+            <span class="hint">No rarity caps! Slot 1 = Primary Carry (Weighted Deck target)</span>
           </div>
           <div id="active-deck-slots" class="deck-slots"></div>
           <div id="deck-synergy-bar" class="deck-synergy-bar"></div>
@@ -41,15 +198,10 @@
           <div class="preset-row" id="preset-buttons"></div>
         </div>
 
-        <!-- Mode, Board & Commander Selectors -->
-        <div class="config-grid">
+        <!-- Board & Commander Selectors -->
+        <div class="config-grid two-col-config">
           <div class="panel">
-            <div class="panel-header"><h2>Game Mode</h2></div>
-            <div id="mode-list" class="chip-grid two-col"></div>
-            <div id="mode-suboptions" class="mode-suboptions hidden"></div>
-          </div>
-          <div class="panel">
-            <div class="panel-header"><h2>Arena Board</h2></div>
+            <div class="panel-header"><h2>Arena Board (RD1 Ability)</h2></div>
             <div id="board-list" class="chip-grid"></div>
           </div>
           <div class="panel">
@@ -58,16 +210,18 @@
           </div>
         </div>
 
-        <!-- All 20 Champions Roster -->
+        <!-- All 25 Champions Roster (5 Factions + Transcendent) -->
         <div class="panel roster-panel">
           <div class="panel-header">
             <h2 id="roster-title">Champion Roster (25 Unlocked)</h2>
-            <div class="filter-tabs" id="rarity-filters">
-              <button class="filter-btn active" data-rarity="all">All (25)</button>
-              <button class="filter-btn" data-rarity="common">Common (5)</button>
-              <button class="filter-btn" data-rarity="rare">Rare (5)</button>
-              <button class="filter-btn" data-rarity="legendary">Legendary (10)</button>
-              <button class="filter-btn trans-filter" data-rarity="transcendent">✦ Transcendent (5)</button>
+            <div class="filter-tabs" id="faction-filters">
+              <button class="filter-btn active" data-faction="all">All (25)</button>
+              <button class="filter-btn" data-faction="magic">✨ Magic (5)</button>
+              <button class="filter-btn" data-faction="nature">🌿 Nature (5)</button>
+              <button class="filter-btn" data-faction="engineer">⚙️ Engineer (5)</button>
+              <button class="filter-btn" data-faction="order">☀️ Order (5)</button>
+              <button class="filter-btn" data-faction="chaos">🔥 Chaos (5)</button>
+              <button class="filter-btn trans-filter" data-faction="transcendent">✦ Transcendent (5)</button>
             </div>
           </div>
           <div id="roster-grid" class="roster-grid"></div>
@@ -75,10 +229,30 @@
       </div>
 
       <footer class="loadout-footer">
+        <button id="btn-deck-home" class="btn-secondary">🏠 Home</button>
         <button id="btn-start-match" class="btn-primary btn-launch">
           ⚔️ LAUNCH BATTLE
         </button>
       </footer>
+    </section>
+
+    <!-- ==================== 5-BRANCH SKILL TREE SCREEN ==================== -->
+    <section id="skill-tree-screen" class="screen">
+      <div class="skill-tree-scroll">
+        <div class="panel skill-tree-header-panel">
+          <div class="panel-header">
+            <div>
+              <h2>🌳 5-Branch Faction Skill Tree</h2>
+              <span class="hint" id="skill-tree-hint">Invest Skill Points across Magic, Nature, Engineer, Order &amp; Chaos — all bonuses apply live in combat!</span>
+            </div>
+            <div class="skill-tree-actions">
+              <button id="btn-skill-max-all" class="btn-secondary btn-sm">⚡ Max All (Sandbox)</button>
+              <button id="btn-skill-reset" class="btn-secondary btn-sm">↻ Reset Tree</button>
+            </div>
+          </div>
+        </div>
+        <div id="skill-branches-grid" class="skill-branches-grid"></div>
+      </div>
     </section>
 
     <!-- ==================== BATTLE SCREEN ==================== -->
@@ -99,6 +273,7 @@
         <div class="hud-right">
           <button id="btn-speed" class="hud-btn" title="Toggle Game Speed">1×</button>
           <button id="btn-pause" class="hud-btn" title="Pause">⏸</button>
+          <button id="btn-to-home" class="hud-btn" title="Back to Home">🏠</button>
           <button id="btn-to-deck" class="hud-btn" title="Back to Deck Builder">🃏</button>
         </div>
       </header>
@@ -154,7 +329,8 @@
         <div class="result-dmg-list" id="result-dmg-list"></div>
         <div class="result-actions">
           <button id="btn-play-again" class="btn-primary">↻ Play Again</button>
-          <button id="btn-result-deck" class="btn-secondary">🃏 Edit Deck</button>
+          <button id="btn-result-deck" class="btn-secondary">🃏 Deck</button>
+          <button id="btn-result-home" class="btn-secondary">🏠 Home</button>
         </div>
       </div>
     </div>

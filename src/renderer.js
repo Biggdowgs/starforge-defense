@@ -293,8 +293,28 @@ export class GameRenderer {
           stroke = "rgba(56, 189, 248, 0.55)";
         }
 
+        let dragAction = null;
         if (uiState) {
-          if (activeDrag >= 0 && engine.canMerge(activeDrag, idx)) {
+          if (activeDrag >= 0) {
+            dragAction = engine.getMergeActionType ? engine.getMergeActionType(activeDrag, idx) : (engine.canMerge(activeDrag, idx) ? "merge" : null);
+          }
+          if (dragAction === "swap-star") {
+            fill = "rgba(192, 132, 252, 0.28)";
+            stroke = "#e879f9";
+            lw = 2.4;
+          } else if (dragAction === "safe-up") {
+            fill = "rgba(245, 185, 66, 0.28)";
+            stroke = "#facc15";
+            lw = 2.4;
+          } else if (dragAction === "switch") {
+            fill = "rgba(34, 211, 238, 0.26)";
+            stroke = "#22d3ee";
+            lw = 2.4;
+          } else if (dragAction === "copy") {
+            fill = "rgba(244, 114, 182, 0.26)";
+            stroke = "#f472b6";
+            lw = 2.4;
+          } else if (dragAction === "merge") {
             fill = "rgba(253, 224, 71, 0.22)";
             stroke = "#fde047";
             lw = 2.2;
@@ -313,6 +333,28 @@ export class GameRenderer {
         this.roundRect(ctx, tx, ty, tw, th, 6);
         ctx.fill();
         ctx.stroke();
+
+        if (dragAction && dragAction !== "merge") {
+          const badgeMap = {
+            "swap-star": { txt: "⇄ ★", col: "#e879f9" },
+            "safe-up": { txt: "⬆+1★", col: "#facc15" },
+            "switch": { txt: "⇄POS", col: "#22d3ee" },
+            "copy": { txt: "COPY", col: "#f472b6" },
+          };
+          const bm = badgeMap[dragAction];
+          if (bm) {
+            ctx.save();
+            ctx.fillStyle = "rgba(7, 9, 15, 0.88)";
+            this.roundRect(ctx, tx + 2, ty + 2, Math.min(tw - 4, 34), 13, 4);
+            ctx.fill();
+            ctx.fillStyle = bm.col;
+            ctx.font = "900 8px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(bm.txt, tx + 2 + Math.min(tw - 4, 34) / 2, ty + 8.5);
+            ctx.restore();
+          }
+        }
       }
     }
   }
@@ -325,17 +367,40 @@ export class GameRenderer {
       for (const link of meta) {
         const pa = this.vpToPx(engine.tileCenter(link.a).x, engine.tileCenter(link.a).y, vp);
         const pb = this.vpToPx(engine.tileCenter(link.b).x, engine.tileCenter(link.b).y, vp);
+        const cSize = link.chainSize || 2;
+        let beamColor = link.color;
+        let lineW = 3.2;
+        if (cSize >= 7) {
+          const hue = (engine.time * 160 + (link.a + link.b) * 28) % 360;
+          beamColor = "hsl(" + Math.round(hue) + ", 95%, 68%)";
+          lineW = 4.8;
+        } else if (cSize >= 5) {
+          beamColor = "#f472b6";
+          lineW = 4.2;
+        } else if (cSize >= 3) {
+          beamColor = "#facc15";
+          lineW = 3.6;
+        } else {
+          beamColor = link.isTrans ? link.color : "#38bdf8";
+        }
         ctx.beginPath();
         ctx.moveTo(pa.x, pa.y);
         ctx.lineTo(pb.x, pb.y);
-        ctx.strokeStyle = link.color;
-        ctx.globalAlpha = link.isTrans ? 0.7 + pulse * 0.25 : 0.7;
-        ctx.lineWidth = link.isTrans ? 3.8 : 3;
-        if (link.isTrans) {
-          ctx.shadowColor = link.color;
-          ctx.shadowBlur = 8;
-        }
+        ctx.strokeStyle = beamColor;
+        ctx.globalAlpha = cSize >= 7 || link.isTrans ? 0.78 + pulse * 0.22 : 0.72 + pulse * 0.18;
+        ctx.lineWidth = lineW;
+        ctx.shadowColor = beamColor;
+        ctx.shadowBlur = cSize >= 7 ? 14 : cSize >= 3 ? 9 : 6;
         ctx.stroke();
+
+        // Pulsing energy spark traveling along the gear conduit
+        const frac = (engine.time * 1.4 + (link.a * 0.17)) % 1;
+        const sx = pa.x + (pb.x - pa.x) * frac;
+        const sy = pa.y + (pb.y - pa.y) * frac;
+        ctx.beginPath();
+        ctx.arc(sx, sy, cSize >= 7 ? 3.5 : 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
         ctx.shadowBlur = 0;
       }
     } else {
@@ -405,7 +470,11 @@ export class GameRenderer {
 
   drawSingleUnit(ctx, engine, u, cx, cy, maxW, maxH, tileIdx) {
     const def = CHAMPION_MAP[u.id];
-    const isTrans = Boolean(def.isTranscendentCard || (u.star >= 7 && def.transcendent));
+    const uStats = tileIdx >= 0 && engine.synergy.unitStats ? engine.synergy.unitStats[tileIdx] : null;
+    const isBaseKaelis = u.id === "kaelis-gearhart";
+    const kaelisChain = (isBaseKaelis || u.id === "t-kaelis-gearhart") ? (uStats ? uStats.kaelisChainSize || 1 : 1) : 0;
+    const kaelisOverdrive = isBaseKaelis && kaelisChain >= 7;
+    const isTrans = Boolean(def.isTranscendentCard);
     const tModes = TRANSCENDENT_MODES[u.id];
     const tModeDef = tModes ? tModes.find((m) => m.id === u.tMode) : null;
     const cardW = Math.min(maxW, maxH * 0.86);
@@ -414,10 +483,17 @@ export class GameRenderer {
     const y = cy - cardH / 2;
 
     ctx.save();
-    if (isTrans) {
+    if (kaelisOverdrive) {
+      const hue = (engine.time * 160) % 360;
+      ctx.shadowColor = "hsl(" + Math.round(hue) + ", 95%, 65%)";
+      ctx.shadowBlur = 16;
+    } else if (isTrans) {
       const pulse = 0.55 + 0.45 * Math.sin(engine.time * 5);
       ctx.shadowColor = tModeDef ? tModeDef.color : '#e879f9';
       ctx.shadowBlur = 11 + pulse * 8;
+    } else if (isBaseKaelis && kaelisChain >= 3) {
+      ctx.shadowColor = kaelisChain >= 5 ? "#f472b6" : "#facc15";
+      ctx.shadowBlur = 10;
     } else if ((u.id === "solenne-pyra" || u.id === "t-solenne-pyra") && engine.synergy.solenneActive) {
       ctx.shadowColor = '#fb923c';
       ctx.shadowBlur = 12;
@@ -429,7 +505,9 @@ export class GameRenderer {
     this.roundRect(ctx, x, y, cardW, cardH, 6);
     ctx.save();
     ctx.clip();
-    const img = getImage(getChampionSprite(u.id, u.star));
+    // Kaelis Gearhart live board portrait is driven PURELY by connected Gear count (chainSize), NOT Star level!
+    const spriteStage = isBaseKaelis && uStats && uStats.kaelisVisualStage ? uStats.kaelisVisualStage : u.star;
+    const img = getImage(getChampionSprite(u.id, spriteStage));
     if (img) ctx.drawImage(img, x, y, cardW, cardH);
     else { ctx.fillStyle = def.color; ctx.fillRect(x, y, cardW, cardH); }
 
@@ -500,6 +578,18 @@ export class GameRenderer {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("×" + engine.cassiaCombo, x + 13, y + 8);
+    }
+
+    if ((isBaseKaelis || u.id === "t-kaelis-gearhart") && kaelisChain >= 2) {
+      const badgeTxt = kaelisChain >= 7 ? "⚡×" + kaelisChain : "🔗×" + kaelisChain;
+      ctx.fillStyle = kaelisChain >= 7 ? "rgba(192, 38, 211, 0.92)" : "rgba(7, 9, 15, 0.86)";
+      this.roundRect(ctx, x + 2, y + 2, Math.min(cardW - 4, 30), 12, 4);
+      ctx.fill();
+      ctx.fillStyle = kaelisChain >= 7 ? "#fef08a" : (kaelisChain >= 5 ? "#f472b6" : "#38bdf8");
+      ctx.font = "900 8px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(badgeTxt, x + 2 + Math.min(cardW - 4, 30) / 2, y + 8);
     }
 
     if (u.id === "orbitra-vale" && tileIdx >= 0) {

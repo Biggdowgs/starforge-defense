@@ -1,7 +1,13 @@
 import {
+  GAME_VERSION,
+  FACTIONS,
+  FACTION_MAP,
+  STARTER_DECK_IDS,
   CHAMPIONS,
   CHAMPION_MAP,
   TRANSCENDENT_MODES,
+  SEASONAL_BLESSINGS,
+  SKILL_TREE,
   PRESET_DECKS,
   ARENA_BOARDS,
   COMMANDERS,
@@ -18,7 +24,7 @@ import { GameRenderer, preloadDeckSprites } from "./renderer.js";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
-const STORAGE_PROGRESSION = "starforge_progression_v1";
+const STORAGE_PROGRESSION = "starforge_progression_v2";
 
 function loadProgression() {
   try {
@@ -28,11 +34,23 @@ function loadProgression() {
       return {
         sandbox: parsed.sandbox !== undefined ? Boolean(parsed.sandbox) : true,
         gold: typeof parsed.gold === "number" ? parsed.gold : 1200,
+        skillPoints: typeof parsed.skillPoints === "number" ? parsed.skillPoints : 10,
+        unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0 ? parsed.unlocked : [...STARTER_DECK_IDS],
         levels: parsed.levels && typeof parsed.levels === "object" ? parsed.levels : {},
+        skillRanks: parsed.skillRanks && typeof parsed.skillRanks === "object" ? parsed.skillRanks : {},
+        seasonIdx: typeof parsed.seasonIdx === "number" ? parsed.seasonIdx % SEASONAL_BLESSINGS.length : 0,
       };
     }
   } catch (_e) {}
-  return { sandbox: true, gold: 1200, levels: {} };
+  return {
+    sandbox: true,
+    gold: 1200,
+    skillPoints: 10,
+    unlocked: [...STARTER_DECK_IDS],
+    levels: {},
+    skillRanks: {},
+    seasonIdx: 0,
+  };
 }
 
 const progression = loadProgression();
@@ -43,31 +61,48 @@ function saveProgression() {
   } catch (_e) {}
 }
 
+function getActiveSeason() {
+  return SEASONAL_BLESSINGS[progression.seasonIdx % SEASONAL_BLESSINGS.length];
+}
+
 function getCardLevel(id) {
   return Math.max(1, Math.min(10, Number(progression.levels[id] || 1)));
 }
 
 function getCardUpgradeCost(c, curLv) {
   if (curLv >= 10) return null;
-  const base = c.rarity === "transcendent" ? 250 : c.rarity === "legendary" ? 180 : c.rarity === "rare" ? 120 : 80;
+  const base = c.rarity === "transcendent" ? 220 : c.rarity === "legendary" ? 150 : c.rarity === "rare" ? 100 : 70;
   return base * curLv;
 }
 
 function isChampionUnlocked(c) {
   if (progression.sandbox) return true;
-  if (!c.isTranscendentCard) return true;
-  return getCardLevel(c.baseId) >= 10;
+  if (c.isTranscendentCard) return getCardLevel(c.baseId) >= 10;
+  if (c.starter) return true;
+  return progression.unlocked.includes(c.id);
+}
+
+function unlockBaseChampion(c) {
+  if (c.isTranscendentCard || isChampionUnlocked(c)) return false;
+  const cost = c.unlockCost || 250;
+  if (progression.gold < cost) return false;
+  progression.gold -= cost;
+  if (!progression.unlocked.includes(c.id)) progression.unlocked.push(c.id);
+  saveProgression();
+  return true;
 }
 
 const loadoutState = {
-  deck: [...PRESET_DECKS[0].champions],
+  deck: [...STARTER_DECK_IDS],
   boardId: PRESET_DECKS[0].board,
   commanderId: PRESET_DECKS[0].commander,
   modeId: "blitz",
+  soloSubMode: "blitz",
   aiDifficulty: "normal",
   coopPartnerId: "support",
-  rarityFilter: "all",
+  factionFilter: "all",
   selectedSynergyId: null,
+  activeScreen: "home",
 };
 
 let match = null;
@@ -90,24 +125,63 @@ const uiState = {
   swapFirstIdx: -1,
 };
 
+// Shared Header & Screens
+const hubHeader = document.getElementById("hub-header");
+const versionBadge = document.getElementById("version-badge");
+const hubNavBtns = document.querySelectorAll(".hub-nav-btn");
+const homeScreen = document.getElementById("home-screen");
 const loadoutScreen = document.getElementById("loadout-screen");
+const skillTreeScreen = document.getElementById("skill-tree-screen");
 const battleScreen = document.getElementById("battle-screen");
+
+const btnSeasonPill = document.getElementById("btn-season-pill");
+const btnProgMode = document.getElementById("btn-prog-mode");
+const goldPill = document.getElementById("gold-pill");
+const spTreePill = document.getElementById("sp-tree-pill");
+
+// Home Screen elements
+const homeHeroStage = document.getElementById("home-hero-stage");
+const homeHeroImg = document.getElementById("home-hero-img");
+const homeHeroFaction = document.getElementById("home-hero-faction");
+const homeHeroRole = document.getElementById("home-hero-role");
+const homeHeroName = document.getElementById("home-hero-name");
+const homeHeroSub = document.getElementById("home-hero-sub");
+const homeDeckMeta = document.getElementById("home-deck-meta");
+const homeDeckStrip = document.getElementById("home-deck-strip");
+const homeSynergyPills = document.getElementById("home-synergy-pills");
+const btnHomeEditDeck = document.getElementById("btn-home-edit-deck");
+const seasonTitle = document.getElementById("season-title");
+const seasonPerk = document.getElementById("season-perk");
+const seasonChampsRow = document.getElementById("season-champs-row");
+const btnRotateSeason = document.getElementById("btn-rotate-season");
+const homeBestEndless = document.getElementById("home-best-endless");
+const homeBestCoop = document.getElementById("home-best-coop");
+const homeSkillSummary = document.getElementById("home-skill-summary");
+
+const btnPlaySolo = document.getElementById("btn-play-solo");
+const btnPlayCoop = document.getElementById("btn-play-coop");
+const btnPlayPvp = document.getElementById("btn-play-pvp");
+
+// Deck Builder elements
 const activeDeckEl = document.getElementById("active-deck-slots");
 const deckSynergyBarEl = document.getElementById("deck-synergy-bar");
 const deckToastEl = document.getElementById("deck-toast");
 const deckCountEl = document.getElementById("deck-count");
 const presetRowEl = document.getElementById("preset-buttons");
-const modeListEl = document.getElementById("mode-list");
-const modeSubEl = document.getElementById("mode-suboptions");
 const boardListEl = document.getElementById("board-list");
 const commanderListEl = document.getElementById("commander-list");
 const rosterGridEl = document.getElementById("roster-grid");
 const rosterTitleEl = document.getElementById("roster-title");
-const bestWavePill = document.getElementById("best-wave-pill");
-const btnProgMode = document.getElementById("btn-prog-mode");
-const goldPill = document.getElementById("gold-pill");
+const btnDeckHome = document.getElementById("btn-deck-home");
 const btnStartMatch = document.getElementById("btn-start-match");
 
+// Skill Tree elements
+const skillBranchesGrid = document.getElementById("skill-branches-grid");
+const skillTreeHint = document.getElementById("skill-tree-hint");
+const btnSkillMaxAll = document.getElementById("btn-skill-max-all");
+const btnSkillReset = document.getElementById("btn-skill-reset");
+
+// Battle elements
 const canvas = document.getElementById("game-canvas");
 const hudWave = document.getElementById("hud-wave");
 const hudHearts = document.getElementById("hud-hearts");
@@ -124,12 +198,13 @@ const statusBanner = document.getElementById("status-banner");
 const upgradeBar = document.getElementById("upgrade-bar");
 const btnSpeed = document.getElementById("btn-speed");
 const btnPause = document.getElementById("btn-pause");
+const btnToHome = document.getElementById("btn-to-home");
 const btnToDeck = document.getElementById("btn-to-deck");
 
+// Modals
 const champModal = document.getElementById("champ-modal");
 const champModalBody = document.getElementById("champ-modal-body");
 const champModalClose = document.getElementById("champ-modal-close");
-
 const resultModal = document.getElementById("result-modal");
 const resultBadge = document.getElementById("result-badge");
 const resultTitle = document.getElementById("result-title");
@@ -137,140 +212,354 @@ const resultStats = document.getElementById("result-stats");
 const resultDmgList = document.getElementById("result-dmg-list");
 const btnPlayAgain = document.getElementById("btn-play-again");
 const btnResultDeck = document.getElementById("btn-result-deck");
+const btnResultHome = document.getElementById("btn-result-home");
+
+if (versionBadge) versionBadge.textContent = GAME_VERSION;
+
+function getBestWave(key) {
+  try {
+    return Number(localStorage.getItem(key) || "0");
+  } catch {
+    return 0;
+  }
+}
+
+function saveBestWave(key, w) {
+  try {
+    const cur = getBestWave(key);
+    if (w > cur) localStorage.setItem(key, String(w));
+  } catch {}
+}
+
+function getTotalSkillRanks() {
+  let sum = 0;
+  let max = 0;
+  for (const f of FACTIONS) {
+    for (const node of SKILL_TREE[f.id] || []) {
+      sum += progression.skillRanks[node.id] || 0;
+      max += node.maxRank;
+    }
+  }
+  return { sum, max };
+}
 
 function showDeckToast(msg) {
   if (!deckToastEl) return;
   deckToastEl.textContent = msg;
   deckToastEl.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => deckToastEl.classList.add("hidden"), 3200);
+  toastTimer = setTimeout(() => deckToastEl.classList.add("hidden"), 2800);
 }
 
-function getBestWave(key) {
-  return Number(localStorage.getItem(key) || 0);
+function showScreen(name) {
+  loadoutState.activeScreen = name;
+  homeScreen.classList.toggle("active", name === "home");
+  loadoutScreen.classList.toggle("active", name === "deck");
+  skillTreeScreen.classList.toggle("active", name === "skills");
+  battleScreen.classList.toggle("active", name === "battle");
+  hubHeader.classList.toggle("hidden", name === "battle");
+
+  hubNavBtns.forEach((b) => b.classList.toggle("active", b.dataset.screen === name));
+  syncHubHeader();
+  if (name === "home") renderHome();
+  else if (name === "deck") renderLoadout();
+  else if (name === "skills") renderSkillTree();
 }
 
-function updateBestPill() {
-  const endW = getBestWave(STORAGE_BEST_WAVE);
-  const coopW = getBestWave(STORAGE_BEST_COOP);
-  bestWavePill.textContent = coopW > 0 ? "Endless W" + endW + " • Co-op W" + coopW : "Best Endless: Wave " + endW;
-}
-
-function saveBestWave(key, wave) {
-  if (wave > getBestWave(key)) localStorage.setItem(key, String(wave));
-  updateBestPill();
-}
-
-function sanitizeDeckForProgression() {
-  if (progression.sandbox) return;
-  let swapped = false;
-  loadoutState.deck = loadoutState.deck.map((id) => {
-    const c = CHAMPION_MAP[id];
-    if (c && !isChampionUnlocked(c)) {
-      swapped = true;
-      return c.baseId;
-    }
-    return id;
-  });
-  // Deduplicate if base was already present
-  loadoutState.deck = [...new Set(loadoutState.deck)];
-  if (swapped) showDeckToast("Progression Mode: Locked Transcendents swapped to Base cards (max Base to Lv.10 to unlock).");
-}
-
-function renderProgressionHeader() {
-  if (progression.sandbox) {
-    btnProgMode.textContent = "🧪 Sandbox: ON";
-    btnProgMode.className = "prog-toggle-pill sandbox";
-    goldPill.classList.add("hidden");
-  } else {
-    btnProgMode.textContent = "🏆 Progression Mode";
-    btnProgMode.className = "prog-toggle-pill progression";
+function syncHubHeader() {
+  const season = getActiveSeason();
+  if (btnSeasonPill) {
+    btnSeasonPill.textContent = season.icon + " Season";
+    btnSeasonPill.title = season.name + " — " + season.perkText + " (click to rotate)";
+  }
+  if (btnProgMode) {
+    btnProgMode.textContent = progression.sandbox ? "🧪 Sandbox: ON" : "🏆 Progression";
+    btnProgMode.classList.toggle("sandbox", progression.sandbox);
+  }
+  if (goldPill) {
     goldPill.textContent = "🪙 " + progression.gold.toLocaleString();
-    goldPill.classList.remove("hidden");
   }
-  const unlockedCount = CHAMPIONS.filter((c) => isChampionUnlocked(c)).length;
-  rosterTitleEl.textContent = "Champion Roster (" + unlockedCount + "/25 Unlocked)";
+  if (spTreePill) {
+    spTreePill.textContent = progression.sandbox ? "⚡ ∞ SP" : "⚡ " + progression.skillPoints + " SP";
+  }
 }
 
-function renderSynergyBar() {
+function rotateSeason() {
+  progression.seasonIdx = (progression.seasonIdx + 1) % SEASONAL_BLESSINGS.length;
+  saveProgression();
+  syncHubHeader();
+  if (loadoutState.activeScreen === "home") renderHome();
+  else if (loadoutState.activeScreen === "deck") renderLoadout();
+}
+
+// ==================== HOME SCREEN RENDER ====================
+function renderHome() {
+  syncHubHeader();
+  const season = getActiveSeason();
+  const blessedSet = new Set(season.champions);
+
+  // Featured Hero Showcase (Slot 1 Carry)
+  const heroId = loadoutState.deck[0] || STARTER_DECK_IDS[0];
+  const hero = CHAMPION_MAP[heroId] || CHAMPIONS[0];
+  const fDef = FACTION_MAP[hero.factionId] || FACTIONS[0];
+  homeHeroImg.src = getChampionSprite(hero.id, hero.isTranscendentCard ? 7 : 7);
+  homeHeroImg.alt = hero.name;
+  homeHeroFaction.textContent = fDef.icon + " " + fDef.name;
+  homeHeroRole.textContent = hero.role;
+  homeHeroName.textContent = hero.name;
+  homeHeroSub.textContent = hero.id === "kaelis-gearhart"
+    ? "Slot-1 Primary Carry • Live board art escalates purely with connected Gears!"
+    : "Slot-1 Primary Carry • " + hero.summary.slice(0, 74) + "...";
+
+  // Active Deck Strip
+  const board = ARENA_BOARDS.find((b) => b.id === loadoutState.boardId) || ARENA_BOARDS[0];
+  const cmd = COMMANDERS.find((c) => c.id === loadoutState.commanderId) || COMMANDERS[0];
+  homeDeckMeta.textContent = board.icon + " " + board.name + " • " + cmd.icon + " " + cmd.name;
+
+  homeDeckStrip.innerHTML = "";
+  for (const id of loadoutState.deck) {
+    const c = CHAMPION_MAP[id];
+    if (!c) continue;
+    const cf = FACTION_MAP[c.factionId];
+    const isBlessed = blessedSet.has(c.id);
+    const tile = document.createElement("div");
+    tile.className = "home-deck-mini" + (isBlessed ? " blessed" : "");
+    tile.innerHTML =
+      '<img src="' + getChampionSprite(c.id, c.isTranscendentCard ? 7 : 5) + '" alt="' + c.name + '" />' +
+      '<span class="home-deck-mini-tag">' + (isBlessed ? "🌸" : (cf ? cf.icon : "")) + "</span>" +
+      '<div class="home-deck-mini-label">' + c.name.split(" ")[0] + "</div>";
+    tile.addEventListener("click", () => openChampionModal(c));
+    homeDeckStrip.appendChild(tile);
+  }
+
+  // Synergies
   const activeSyns = getActiveDeckSynergies(loadoutState.deck);
-  deckSynergyBarEl.innerHTML = "";
-  if (activeSyns.length === 0) {
-    const hint = document.createElement("span");
-    hint.className = "synergy-empty-hint";
-    hint.textContent = "Tip: Mix Fire + Ice, Venom + Freeze, Aura + Carry, or Aurelia + Mimelle + Cassia to activate Deck Synergies!";
-    deckSynergyBarEl.appendChild(hint);
-    loadoutState.selectedSynergyId = null;
-    return;
+  homeSynergyPills.innerHTML = activeSyns.length > 0
+    ? activeSyns.map((s) => '<span class="home-syn-pill" title="' + s.desc + '">' + s.icon + " " + s.name + "</span>").join("")
+    : '<span class="hint">Pair Faction multipliers in Deck Builder to activate bonus synergies!</span>';
+
+  // Seasonal Blessings Banner
+  seasonTitle.textContent = season.icon + " " + season.name;
+  seasonPerk.textContent = season.perkText;
+  seasonChampsRow.innerHTML = "";
+  for (const cid of season.champions) {
+    const c = CHAMPION_MAP[cid];
+    if (!c) continue;
+    const chip = document.createElement("div");
+    chip.className = "season-champ-chip";
+    chip.innerHTML =
+      '<img src="' + getChampionSprite(c.id, 5) + '" alt="' + c.name + '" />' +
+      "<span>" + c.name + "</span>";
+    chip.style.cursor = "pointer";
+    chip.addEventListener("click", () => openChampionModal(c));
+    seasonChampsRow.appendChild(chip);
   }
 
-  for (const syn of activeSyns) {
-    const pill = document.createElement("button");
-    pill.type = "button";
-    pill.className = "synergy-pill";
-    pill.style.setProperty("--syn-color", syn.color);
-    pill.title = syn.desc;
-    pill.innerHTML = "<span>" + syn.icon + "</span><span>" + syn.name + "</span>";
-    pill.addEventListener("click", () => {
-      loadoutState.selectedSynergyId = loadoutState.selectedSynergyId === syn.id ? null : syn.id;
-      renderSynergyBar();
+  // Stats strip
+  const { sum, max } = getTotalSkillRanks();
+  homeBestEndless.textContent = "Wave " + getBestWave(STORAGE_BEST_WAVE);
+  homeBestCoop.textContent = "Wave " + getBestWave(STORAGE_BEST_COOP);
+  homeSkillSummary.textContent = sum + " / " + max + " Ranks";
+}
+
+// 2.5D interactive tilt on Home Hero Showcase
+if (homeHeroStage) {
+  homeHeroStage.addEventListener("pointermove", (ev) => {
+    const rect = homeHeroStage.getBoundingClientRect();
+    const nx = (ev.clientX - rect.left) / rect.width - 0.5;
+    const ny = (ev.clientY - rect.top) / rect.height - 0.5;
+    homeHeroStage.style.transform =
+      "perspective(700px) rotateY(" + (nx * 14).toFixed(1) + "deg) rotateX(" + (-ny * 12).toFixed(1) + "deg)";
+  });
+  homeHeroStage.addEventListener("pointerleave", () => {
+    homeHeroStage.style.transform = "";
+  });
+  homeHeroStage.addEventListener("click", () => {
+    const heroId = loadoutState.deck[0] || STARTER_DECK_IDS[0];
+    const hero = CHAMPION_MAP[heroId];
+    if (hero) openChampionModal(hero);
+  });
+}
+
+// ==================== 5-BRANCH SKILL TREE RENDER ====================
+function isSkillNodeUnlocked(factionId, tier) {
+  if (tier <= 1 || progression.sandbox) return true;
+  const prev = (SKILL_TREE[factionId] || []).find((n) => n.tier === tier - 1);
+  return prev ? (progression.skillRanks[prev.id] || 0) >= 1 : true;
+}
+
+function renderSkillTree() {
+  syncHubHeader();
+  const { sum, max } = getTotalSkillRanks();
+  skillTreeHint.textContent = progression.sandbox
+    ? "Sandbox ON — click any node freely to test full RD2 Skill Tree builds (" + sum + "/" + max + " ranks active)!"
+    : "Available Skill Points: " + progression.skillPoints + " SP — earn more SP by clearing waves in Solo, Co-op & PvP!";
+
+  btnSkillMaxAll.style.display = progression.sandbox ? "" : "none";
+  skillBranchesGrid.innerHTML = "";
+
+  for (const faction of FACTIONS) {
+    const col = document.createElement("div");
+    col.className = "skill-branch-col";
+    col.style.borderColor = faction.color + "55";
+    col.innerHTML =
+      '<div class="skill-branch-head">' +
+      '<h3 style="color:' + faction.color + ';">' + faction.icon + " " + faction.name + "</h3>" +
+      "<p>" + faction.tagline + "</p>" +
+      "</div>";
+
+    const nodes = SKILL_TREE[faction.id] || [];
+    nodes.forEach((node, idx) => {
+      if (idx > 0) {
+        const prevRank = progression.skillRanks[nodes[idx - 1].id] || 0;
+        const conn = document.createElement("div");
+        conn.className = "skill-node-connector" + (prevRank > 0 ? " lit" : "");
+        col.appendChild(conn);
+      }
+      const rank = progression.skillRanks[node.id] || 0;
+      const unlocked = isSkillNodeUnlocked(faction.id, node.tier);
+      const maxed = rank >= node.maxRank;
+      const canAfford = progression.sandbox || progression.skillPoints >= node.cost;
+
+      const btn = document.createElement("button");
+      btn.className =
+        "skill-node-card" +
+        (maxed ? " maxed" : unlocked && rank > 0 ? " unlocked" : "") +
+        (!unlocked ? " locked" : "");
+      btn.disabled = !unlocked || maxed || !canAfford;
+      btn.innerHTML =
+        '<div class="skill-node-top">' +
+        '<span class="skill-node-name">' + node.icon + " " + node.name + "</span>" +
+        '<span class="skill-node-rank">' + rank + "/" + node.maxRank + "</span>" +
+        "</div>" +
+        '<div class="skill-node-desc">' + node.desc + "</div>" +
+        '<div class="skill-node-cost">' +
+        (maxed ? "✦ MAXED" : !unlocked ? "🔒 Unlock Tier " + (node.tier - 1) + " first" : progression.sandbox ? "Free in Sandbox (+1)" : "Cost: " + node.cost + " SP") +
+        "</div>";
+
+      btn.addEventListener("click", () => {
+        if (!unlocked || maxed) return;
+        if (!progression.sandbox) {
+          if (progression.skillPoints < node.cost) return;
+          progression.skillPoints -= node.cost;
+        }
+        progression.skillRanks[node.id] = rank + 1;
+        saveProgression();
+        renderSkillTree();
+      });
+      col.appendChild(btn);
     });
-    deckSynergyBarEl.appendChild(pill);
-  }
 
-  const chosen = activeSyns.find((s) => s.id === loadoutState.selectedSynergyId);
-  if (chosen) {
-    const box = document.createElement("div");
-    box.className = "synergy-detail-box";
-    box.style.borderLeftColor = chosen.color;
-    box.innerHTML = "<strong>" + chosen.icon + " " + chosen.name + ":</strong> " + chosen.desc;
-    deckSynergyBarEl.appendChild(box);
+    skillBranchesGrid.appendChild(col);
   }
 }
 
+btnSkillMaxAll.addEventListener("click", () => {
+  if (!progression.sandbox) return;
+  for (const f of FACTIONS) {
+    for (const node of SKILL_TREE[f.id] || []) {
+      progression.skillRanks[node.id] = node.maxRank;
+    }
+  }
+  saveProgression();
+  renderSkillTree();
+});
+
+btnSkillReset.addEventListener("click", () => {
+  let refunded = 0;
+  for (const f of FACTIONS) {
+    for (const node of SKILL_TREE[f.id] || []) {
+      const r = progression.skillRanks[node.id] || 0;
+      refunded += r * node.cost;
+      delete progression.skillRanks[node.id];
+    }
+  }
+  if (!progression.sandbox) progression.skillPoints += refunded;
+  saveProgression();
+  renderSkillTree();
+});
+
+// ==================== DECK BUILDER RENDER ====================
 function renderLoadout() {
-  updateBestPill();
-  renderProgressionHeader();
+  syncHubHeader();
   deckCountEl.textContent = String(loadoutState.deck.length);
   btnStartMatch.disabled = loadoutState.deck.length !== 5;
+
+  const unlockedCount = CHAMPIONS.filter((c) => isChampionUnlocked(c)).length;
+  rosterTitleEl.textContent = "Champion Roster (" + unlockedCount + "/25 Unlocked • No Rarity Caps)";
+
+  const season = getActiveSeason();
+  const blessedSet = new Set(season.champions);
 
   activeDeckEl.innerHTML = "";
   for (let i = 0; i < 5; i++) {
     const id = loadoutState.deck[i];
-    const div = document.createElement("div");
-    if (id && CHAMPION_MAP[id]) {
+    const slot = document.createElement("div");
+    if (id) {
       const c = CHAMPION_MAP[id];
-      div.className = "deck-slot rarity-" + c.rarity;
-      div.title = "Tap to remove " + c.name;
-      div.innerHTML =
+      const fDef = FACTION_MAP[c.factionId];
+      slot.className = "deck-slot" + (c.isTranscendentCard ? " transcendent-slot" : "");
+      slot.innerHTML =
         '<img src="' + getChampionSprite(id, c.isTranscendentCard ? 7 : 5) + '" alt="' + c.name + '" />' +
-        '<span class="slot-num">#' + (i + 1) + "</span>" +
-        '<span class="slot-name">' + c.name + "</span>";
-      div.addEventListener("click", () => {
-        loadoutState.deck = loadoutState.deck.filter((x) => x !== id);
+        '<span class="slot-badge">' + (c.isTranscendentCard ? "✦T" : (fDef ? fDef.icon : "#" + (i + 1))) + "</span>" +
+        '<span class="slot-remove" title="Remove">✕</span>' +
+        '<div class="slot-name">' + (blessedSet.has(id) ? "🌸 " : "") + c.name.split(" ")[0] + "</div>";
+      slot.querySelector(".slot-remove").addEventListener("click", (e) => {
+        e.stopPropagation();
+        loadoutState.deck.splice(i, 1);
         renderLoadout();
       });
+      slot.addEventListener("click", () => openChampionModal(c));
     } else {
-      div.className = "deck-slot empty";
-      div.textContent = "Slot " + (i + 1);
+      slot.className = "deck-slot empty";
+      slot.textContent = "+ Slot " + (i + 1);
     }
-    activeDeckEl.appendChild(div);
+    activeDeckEl.appendChild(slot);
   }
 
-  renderSynergyBar();
+  // Cross-Champion Deck Synergies bar
+  const activeSyns = getActiveDeckSynergies(loadoutState.deck);
+  if (activeSyns.length > 0) {
+    if (!activeSyns.some((s) => s.id === loadoutState.selectedSynergyId)) {
+      loadoutState.selectedSynergyId = activeSyns[0].id;
+    }
+    const sel = activeSyns.find((s) => s.id === loadoutState.selectedSynergyId) || activeSyns[0];
+    deckSynergyBarEl.innerHTML =
+      '<div class="syn-label">⚡ Active Deck Synergies (' + activeSyns.length + "):</div>" +
+      '<div class="syn-pills">' +
+      activeSyns
+        .map(
+          (s) =>
+            '<button class="syn-pill' + (s.id === sel.id ? " active" : "") + '" data-syn-id="' + s.id + '" style="--syn-col:' + s.color + ';">' +
+            s.icon + " " + s.name +
+            "</button>"
+        )
+        .join("") +
+      "</div>" +
+      '<div class="syn-detail">' + sel.desc + "</div>";
+    deckSynergyBarEl.querySelectorAll(".syn-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        loadoutState.selectedSynergyId = btn.dataset.synId;
+        renderLoadout();
+      });
+    });
+  } else {
+    deckSynergyBarEl.innerHTML =
+      '<div class="syn-empty">💡 Mix Faction multipliers (e.g. Frostling + Isolde, Sylvara + Ravelle, Kaelis + Iron Striker) to activate cross-Champion synergies!</div>';
+  }
 
+  // Presets
   presetRowEl.innerHTML = "";
   for (const p of PRESET_DECKS) {
     const btn = document.createElement("button");
-    const isMatch = loadoutState.deck.length === 5 && p.champions.every((c, idx) => loadoutState.deck[idx] === c);
-    btn.className = "preset-btn" + (isMatch ? " active" : "");
+    btn.className = "preset-btn";
     btn.textContent = p.name;
     btn.title = p.desc;
     btn.addEventListener("click", () => {
-      if (!progression.sandbox && p.champions.some((id) => !isChampionUnlocked(CHAMPION_MAP[id]))) {
-        progression.sandbox = true;
-        saveProgression();
-        showDeckToast("Enabled Sandbox Mode so you can test " + p.name + " right away!");
+      const hasLocked = p.champions.some((id) => !isChampionUnlocked(CHAMPION_MAP[id]));
+      if (hasLocked) {
+        showDeckToast("Switch Sandbox ON or unlock all preset Champions in Progression Mode!");
+        return;
       }
       loadoutState.deck = [...p.champions];
       loadoutState.boardId = p.board;
@@ -280,109 +569,87 @@ function renderLoadout() {
     presetRowEl.appendChild(btn);
   }
 
-  modeListEl.innerHTML = "";
-  for (const m of MODES) {
-    const btn = document.createElement("button");
-    btn.className = "choice-chip" + (loadoutState.modeId === m.id ? " selected" : "");
-    btn.innerHTML = '<div class="chip-title">' + m.name + '</div><div class="chip-desc">' + m.subtitle + "</div>";
-    btn.addEventListener("click", () => {
-      loadoutState.modeId = m.id;
-      renderLoadout();
-    });
-    modeListEl.appendChild(btn);
-  }
-
-  modeSubEl.innerHTML = "";
-  if (loadoutState.modeId === "pvp") {
-    modeSubEl.classList.remove("hidden");
-    modeSubEl.innerHTML = '<div class="subopt-label">AI Opponent Difficulty</div><div class="subopt-grid" id="subopt-grid"></div>';
-    const grid = modeSubEl.querySelector("#subopt-grid");
-    for (const d of AI_DIFFICULTIES) {
-      const btn = document.createElement("button");
-      btn.className = "choice-chip" + (loadoutState.aiDifficulty === d.id ? " selected" : "");
-      btn.innerHTML = '<div class="chip-title">' + d.icon + " " + d.name + '</div><div class="chip-desc">' + d.desc + "</div>";
-      btn.addEventListener("click", () => {
-        loadoutState.aiDifficulty = d.id;
-        renderLoadout();
-      });
-      grid.appendChild(btn);
-    }
-  } else if (loadoutState.modeId === "coop") {
-    modeSubEl.classList.remove("hidden");
-    modeSubEl.innerHTML = '<div class="subopt-label">Choose AI Co-op Partner</div><div class="subopt-grid" id="subopt-grid"></div>';
-    const grid = modeSubEl.querySelector("#subopt-grid");
-    for (const p of COOP_PARTNERS) {
-      const btn = document.createElement("button");
-      btn.className = "choice-chip" + (loadoutState.coopPartnerId === p.id ? " selected" : "");
-      btn.innerHTML = '<div class="chip-title">' + p.icon + " " + p.name + '</div><div class="chip-desc">' + p.desc + "</div>";
-      btn.addEventListener("click", () => {
-        loadoutState.coopPartnerId = p.id;
-        renderLoadout();
-      });
-      grid.appendChild(btn);
-    }
-  } else {
-    modeSubEl.classList.add("hidden");
-  }
-
+  // Boards
   boardListEl.innerHTML = "";
   for (const b of ARENA_BOARDS) {
-    const btn = document.createElement("button");
-    btn.className = "choice-chip" + (loadoutState.boardId === b.id ? " selected" : "");
-    btn.innerHTML = '<div class="chip-title">' + b.icon + " " + b.name + '</div><div class="chip-desc">' + b.desc + "</div>";
-    btn.addEventListener("click", () => {
+    const chip = document.createElement("button");
+    chip.className = "chip" + (loadoutState.boardId === b.id ? " active" : "");
+    chip.innerHTML = '<div class="chip-title">' + b.icon + " " + b.name + '</div><div class="chip-desc">' + b.desc + "</div>";
+    chip.addEventListener("click", () => {
       loadoutState.boardId = b.id;
       renderLoadout();
     });
-    boardListEl.appendChild(btn);
+    boardListEl.appendChild(chip);
   }
 
+  // Commanders
   commanderListEl.innerHTML = "";
-  for (const cmd of COMMANDERS) {
-    const btn = document.createElement("button");
-    btn.className = "choice-chip" + (loadoutState.commanderId === cmd.id ? " selected" : "");
-    btn.innerHTML = '<div class="chip-title">' + cmd.icon + " " + cmd.name + '</div><div class="chip-desc">' + cmd.desc + "</div>";
-    btn.addEventListener("click", () => {
-      loadoutState.commanderId = cmd.id;
+  for (const c of COMMANDERS) {
+    const chip = document.createElement("button");
+    chip.className = "chip" + (loadoutState.commanderId === c.id ? " active" : "");
+    chip.innerHTML = '<div class="chip-title">' + c.icon + " " + c.name + '</div><div class="chip-desc">' + c.desc + "</div>";
+    chip.addEventListener("click", () => {
+      loadoutState.commanderId = c.id;
       renderLoadout();
     });
-    commanderListEl.appendChild(btn);
+    commanderListEl.appendChild(chip);
   }
 
+  // Roster (filtered by 5 Factions or Transcendent — NO rarity caps!)
   rosterGridEl.innerHTML = "";
-  const list = loadoutState.rarityFilter === "all" ? CHAMPIONS : CHAMPIONS.filter((c) => c.rarity === loadoutState.rarityFilter);
+  const list = CHAMPIONS.filter((c) => {
+    if (loadoutState.factionFilter === "all") return true;
+    if (loadoutState.factionFilter === "transcendent") return Boolean(c.isTranscendentCard);
+    return c.factionId === loadoutState.factionFilter;
+  });
+
   for (const c of list) {
     const inDeck = loadoutState.deck.includes(c.id);
     const unlocked = isChampionUnlocked(c);
     const cardLv = getCardLevel(c.id);
+    const fDef = FACTION_MAP[c.factionId];
+    const isBlessed = blessedSet.has(c.id);
     const card = document.createElement("div");
-    card.className = "champ-card rarity-" + c.rarity + (inDeck ? " in-deck" : "") + (!unlocked ? " locked" : "");
-    const previewStar = c.isTranscendentCard ? 7 : 5;
-    const baseName = c.baseId && CHAMPION_MAP[c.baseId] ? CHAMPION_MAP[c.baseId].name : "";
+    card.className =
+      "champ-card" +
+      (inDeck ? " in-deck" : "") +
+      (c.isTranscendentCard ? " transcendent-card" : "") +
+      (!unlocked ? " locked-card" : "");
+
+    const thumbStage = c.isTranscendentCard ? 7 : 5;
+    let lockTag = "";
+    if (!unlocked) {
+      lockTag = c.isTranscendentCard
+        ? '<span class="lock-badge">🔒 ' + CHAMPION_MAP[c.baseId].name.split(" ")[0] + " Lv.10</span>"
+        : '<span class="lock-badge">🔒 🪙 ' + (c.unlockCost || 250) + "</span>";
+    }
+
     card.innerHTML =
-      '<div class="card-img-wrap">' +
-      '<img src="' + getChampionSprite(c.id, previewStar) + '" alt="' + c.name + '" loading="lazy" />' +
-      '<div class="badge-row">' +
-      '<span class="rarity-tag ' + c.rarity + '">' + (c.isTranscendentCard ? "✦ TRANSCEND" : c.rarity) + "</span>" +
-      (!c.isTranscendentCard && c.transcendentId ? '<span class="trans-tag">HAS ✦</span>' : "") +
+      '<div class="thumb-wrap">' +
+      '<img class="thumb" src="' + getChampionSprite(c.id, thumbStage) + '" alt="' + c.name + '" loading="lazy" />' +
+      '<span class="faction-chip-badge" style="color:' + (fDef ? fDef.color : "#fff") + ';">' + (isBlessed ? "🌸 " : "") + (fDef ? fDef.icon : "") + "</span>" +
+      (c.isTranscendentCard ? '<span class="trans-pill">✦ TRANSCENDENT</span>' : "") +
+      lockTag +
       "</div>" +
-      (!progression.sandbox ? '<span class="card-lv-badge">Lv.' + cardLv + "</span>" : "") +
-      (!unlocked ? '<div class="lock-overlay"><span class="lock-ico">🔒</span><span>Max ' + baseName + " Lv.10</span></div>" : "") +
-      '<button class="info-btn" title="2.5D Preview & Details">i</button>' +
+      '<div class="champ-card-body">' +
+      '<span class="rarity-tag ' + c.rarity + '">' + (c.isTranscendentCard ? "Transcendent" : c.faction) + "</span>" +
+      '<div class="champ-name">' + c.name + "</div>" +
+      '<div class="champ-role">' + c.role + (!progression.sandbox && unlocked ? " · Lv." + cardLv : "") + "</div>" +
+      '<div class="card-actions">' +
+      '<button class="card-btn toggle-btn">' + (!unlocked ? (c.isTranscendentCard ? "🔒 Locked" : "🪙 Unlock") : inDeck ? "✓ In Deck" : "+ Add") + "</button>" +
+      '<button class="card-btn info-btn">2.5D</button>' +
       "</div>" +
-      '<div class="card-body">' +
-      '<div class="card-name">' + c.name + "</div>" +
-      '<div class="card-role">' + c.faction + " · " + c.role + "</div>" +
       "</div>";
 
-    card.querySelector(".info-btn").addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      openChampionModal(c);
-    });
-    card.addEventListener("click", () => {
+    card.querySelector(".toggle-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
       if (!unlocked) {
-        showDeckToast("🔒 Unlock " + c.name + " by upgrading " + baseName + " to Lv.10 (or toggle Sandbox ON)!");
-        openChampionModal(c);
+        if (!c.isTranscendentCard && unlockBaseChampion(c)) {
+          showDeckToast("🎉 Unlocked " + c.name + "!");
+          renderLoadout();
+        } else {
+          openChampionModal(c);
+        }
         return;
       }
       if (inDeck) {
@@ -390,22 +657,36 @@ function renderLoadout() {
       } else {
         const counterpart = getCounterpartId(c.id);
         if (counterpart && loadoutState.deck.includes(counterpart)) {
-          const cpIdx = loadoutState.deck.indexOf(counterpart);
-          loadoutState.deck[cpIdx] = c.id;
-          showDeckToast("Swapped " + CHAMPION_MAP[counterpart].name + " → " + c.name + " (cannot equip both Base & Transcendent).");
+          const cpName = CHAMPION_MAP[counterpart].name;
+          loadoutState.deck = loadoutState.deck.map((x) => (x === counterpart ? c.id : x));
+          showDeckToast("Swapped " + cpName + " → " + c.name + " (can't field both forms together)");
         } else if (loadoutState.deck.length < 5) {
           loadoutState.deck.push(c.id);
         } else {
-          showDeckToast("Deck is full (5/5). Tap a slot above to make room.");
+          showDeckToast("Deck is full (5/5) — remove a Champion first!");
         }
       }
       renderLoadout();
     });
+    card.querySelector(".info-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openChampionModal(c);
+    });
+    card.addEventListener("click", () => openChampionModal(c));
     rosterGridEl.appendChild(card);
   }
 }
 
-// ==================== 2.5D ANIMATED CHAMPION MODAL ====================
+document.getElementById("faction-filters").addEventListener("click", (e) => {
+  const btn = e.target.closest(".filter-btn");
+  if (!btn) return;
+  document.querySelectorAll("#faction-filters .filter-btn").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  loadoutState.factionFilter = btn.dataset.faction;
+  renderLoadout();
+});
+
+// ==================== 2.5D ANIMATED CHAMPION PREVIEW MODAL ====================
 function stopModalParticles() {
   if (modalParticleRaf) {
     cancelAnimationFrame(modalParticleRaf);
@@ -413,20 +694,15 @@ function stopModalParticles() {
   }
 }
 
-function closeChampionModal() {
-  stopModalParticles();
-  champModal.classList.add("hidden");
-}
-
 function getParticleTheme(c, modeColor = null) {
   if (modeColor) return { colors: [modeColor, "#fde047", "#e879f9"], shape: "star", dirY: -0.45 };
   if (c.isTranscendentCard) return { colors: ["#e879f9", "#fde047", "#38bdf8"], shape: "star", dirY: -0.5 };
-  switch (c.faction) {
-    case "Arcane": return { colors: ["#ff6b35", "#fb923c", "#fde047"], shape: "ember", dirY: -0.65 };
-    case "Nature": return { colors: ["#7dd3fc", "#4ade80", "#a3e635"], shape: "petal", dirY: 0.38 };
-    case "Tech": return { colors: ["#38bdf8", "#22d3ee", "#ffd166"], shape: "spark", dirY: -0.3 };
-    case "Order": return { colors: ["#fde047", "#f5b942", "#e2e8f0"], shape: "star", dirY: -0.4 };
-    case "Chaos": return { colors: ["#c084fc", "#f43f5e", "#a855f7"], shape: "wisp", dirY: -0.5 };
+  switch (c.factionId) {
+    case "magic": return { colors: ["#c084fc", "#fb923c", "#fde047"], shape: "ember", dirY: -0.65 };
+    case "nature": return { colors: ["#7dd3fc", "#4ade80", "#a3e635"], shape: "petal", dirY: 0.38 };
+    case "engineer": return { colors: ["#38bdf8", "#22d3ee", "#ffd166"], shape: "spark", dirY: -0.3 };
+    case "order": return { colors: ["#fde047", "#f5b942", "#e2e8f0"], shape: "star", dirY: -0.4 };
+    case "chaos": return { colors: ["#c084fc", "#f43f5e", "#a855f7"], shape: "wisp", dirY: -0.5 };
     default: return { colors: [c.color, "#fde047"], shape: "ember", dirY: -0.4 };
   }
 }
@@ -526,16 +802,23 @@ function openChampionModal(c, initialStar = null) {
   const baseLv = c.baseId ? getCardLevel(c.baseId) : 0;
 
   let progHtml = "";
-  if (!unlocked && baseDef) {
+  if (!unlocked && isTrans && baseDef) {
     progHtml =
       '<div class="prog-upgrade-box">' +
       '<div><strong>🔒 Transcendent Locked</strong><br/><span style="color:#94a3b8;">Upgrade ' + baseDef.name + " to Lv.10 (" + baseLv + "/10) to unlock!</span></div>" +
       '<button class="prog-upgrade-btn" id="btn-jump-base">View Base</button>' +
       "</div>";
+  } else if (!unlocked && !isTrans) {
+    const uCost = c.unlockCost || 250;
+    progHtml =
+      '<div class="prog-upgrade-box">' +
+      '<div><strong>🔒 Champion Locked</strong><br/><span style="color:#94a3b8;">Unlock permanently for Progression Mode (🪙 ' + progression.gold.toLocaleString() + " available)</span></div>" +
+      '<button class="prog-upgrade-btn" id="btn-unlock-card"' + (progression.gold < uCost ? " disabled" : "") + ">Unlock 🪙 " + uCost + "</button>" +
+      "</div>";
   } else {
     progHtml =
       '<div class="prog-upgrade-box">' +
-      '<div><strong>Card Skill Level: Lv.' + cardLv + '/10</strong><br/><span style="color:#94a3b8;">+' + ((cardLv - 1) * 3) + '% Base DMG' + (progression.sandbox ? " (Sandbox: All Unlocked)" : " • 🪙 " + progression.gold.toLocaleString()) + "</span></div>" +
+      '<div><strong>Card Skill Level: Lv.' + cardLv + '/10</strong><br/><span style="color:#94a3b8;">+' + ((cardLv - 1) * 3) + "% Base DMG" + (progression.sandbox ? " (Sandbox: All Unlocked)" : " • 🪙 " + progression.gold.toLocaleString()) + "</span></div>" +
       (upgCost
         ? '<button class="prog-upgrade-btn" id="btn-upgrade-card"' + (progression.gold < upgCost ? " disabled" : "") + ">Upgrade 🪙 " + upgCost + "</button>"
         : '<span style="color:#4ade80;font-weight:900;font-size:11px;">✦ MAX LV.10</span>') +
@@ -555,12 +838,19 @@ function openChampionModal(c, initialStar = null) {
         .join("") +
       '<button class="stage-pill-btn" id="btn-view-base-card">← Base Form</button>';
   } else {
-    const stages = [
-      { label: "1★", star: 1 },
-      { label: "3★", star: 3 },
-      { label: "5★", star: 5 },
-      { label: "7★", star: 7 },
-    ];
+    const stages = c.id === "kaelis-gearhart"
+      ? [
+          { label: "1 Gear", star: 1 },
+          { label: "2 Gears", star: 3 },
+          { label: "3–4 Gears", star: 5 },
+          { label: "5+ Gears", star: 7 },
+        ]
+      : [
+          { label: "1★", star: 1 },
+          { label: "3★", star: 3 },
+          { label: "5★", star: 5 },
+          { label: "7★", star: 7 },
+        ];
     stageButtonsHtml = stages
       .map(
         (s) =>
@@ -586,7 +876,7 @@ function openChampionModal(c, initialStar = null) {
           return (
             '<button class="partner-chip" data-partner-id="' + pc.id + '" title="' + synNames + '">' +
             '<img src="' + getChampionSprite(pc.id, pc.isTranscendentCard ? 7 : 5) + '" alt="' + pc.name + '" />' +
-            '<span>' + pc.name + "</span>" +
+            "<span>" + pc.name + "</span>" +
             "</button>"
           );
         })
@@ -595,101 +885,101 @@ function openChampionModal(c, initialStar = null) {
     : "";
 
   const accentColor = isTrans && tModes ? tModes[0].color : c.color;
+  const fDef = FACTION_MAP[c.factionId];
 
   champModalBody.innerHTML =
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">' +
-    '<span class="rarity-tag ' + c.rarity + '">' + (isTrans ? "✦ TRANSCENDENT" : c.rarity) + "</span>" +
-    '<span style="font-size:11px;color:#94a3b8;">' + c.faction + " · " + c.role + "</span>" +
+    '<span class="rarity-tag ' + c.rarity + '">' + (isTrans ? "✦ TRANSCENDENT" : (fDef ? fDef.icon + " " + fDef.name : c.faction)) + "</span>" +
+    '<span style="font-size:11px;color:#94a3b8;">' + c.role + "</span>" +
     "</div>" +
     '<h2 style="font-size:19px;margin-bottom:2px;">' + c.name + "</h2>" +
     '<div class="stage-25d-wrap">' +
-    '<div class="stage-25d-card' + (isTrans ? " is-trans" : "") + '" id="stage-25d-card" style="--stage-accent:' + accentColor + ';--stage-glow:' + accentColor + '66;">' +
-    '<div class="stage-layer stage-backdrop"></div>' +
-    '<canvas class="stage-layer stage-particles-back" id="stage-p-back"></canvas>' +
-    '<div class="stage-layer stage-aura-ring"></div>' +
-    '<div class="stage-layer stage-portrait-box"><img class="stage-portrait-img" id="stage-portrait-img" src="' + getChampionSprite(c.id, previewStar) + '" alt="' + c.name + '" /></div>' +
-    '<div class="stage-layer stage-sheen" id="stage-sheen"></div>' +
-    '<canvas class="stage-layer stage-particles-front" id="stage-p-front"></canvas>' +
-    '<div class="stage-layer stage-frame"></div>' +
-    '<div class="stage-badge-bottom" id="stage-badge-bottom">' + (isTrans ? "✦ TRANSCENDENT • " + tModes[0].icon + " " + tModes[0].name : previewStar + "★ Evolution • Drag to Tilt") + "</div>" +
+    '<div class="stage-25d-card' + (isTrans ? " is-trans" : "") + '" id="stage-25d-card" style="--stage-accent:' + accentColor + ";--stage-glow:" + accentColor + '66;">' +
+    '<canvas class="stage-particles back" id="stage-p-back"></canvas>' +
+    '<img class="stage-25d-img" id="stage-25d-img" src="' + getChampionSprite(c.id, previewStar) + '" alt="' + c.name + '" />' +
+    '<canvas class="stage-particles front" id="stage-p-front"></canvas>' +
+    '<div class="stage-holo-sheen"></div>' +
+    '<div class="stage-badge-bottom" id="stage-badge-bottom">' +
+    (isTrans && tModes ? tModes[0].icon + " " + tModes[0].name : (c.id === "kaelis-gearhart" ? "Connected Tier " + previewStar + "★" : previewStar + "★ Glamour")) +
     "</div>" +
     "</div>" +
-    '<div class="stage-toggle-row" id="stage-toggle-row">' + stageButtonsHtml + "</div>" +
+    '<div class="stage-pills">' + stageButtonsHtml + "</div>" +
+    "</div>" +
     dualModeHtml +
     progHtml +
-    '<p style="font-size:13px;line-height:1.4;margin-bottom:6px;">' + c.summary + "</p>" +
-    '<p style="font-size:11.5px;color:#fde047;margin-bottom:8px;">★ ' + c.starNotes + "</p>" +
-    '<h3 style="font-size:12px;color:#f5b942;text-transform:uppercase;">In-Match SP Upgrades (Lv.1–Lv.5)</h3>' +
-    '<ul class="perk-list">' + perksHtml + "</ul>" +
-    partnerHtml;
+    '<p style="font-size:13px;color:#cbd5e1;margin-top:8px;">' + c.summary + "</p>" +
+    '<p style="font-size:12px;color:#94a3b8;margin-top:4px;"><strong>Scaling:</strong> ' + c.starNotes + "</p>" +
+    partnerHtml +
+    '<h3 style="font-size:12px;color:#fde047;margin-top:10px;text-transform:uppercase;">In-Match SP Upgrade Perks (Lv.1–Lv.5)</h3>' +
+    '<ul class="perk-list">' + perksHtml + "</ul>";
 
-  champModal.classList.remove("hidden");
-
-  // Wire 2.5D pointer/touch parallax tilt
-  const cardEl = document.getElementById("stage-25d-card");
-  const backCanvas = document.getElementById("stage-p-back");
-  const frontCanvas = document.getElementById("stage-p-front");
-  const portraitImg = document.getElementById("stage-portrait-img");
-  const badgeEl = document.getElementById("stage-badge-bottom");
-
-  function handleTilt(ev) {
-    const rect = cardEl.getBoundingClientRect();
-    const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = ((ev.clientY - rect.top) / rect.height) * 2 - 1;
-    const rotY = Math.max(-15, Math.min(15, nx * 14));
-    const rotX = Math.max(-15, Math.min(15, -ny * 14));
-    const angle = Math.round(125 + nx * 35);
-    cardEl.style.transform = "rotateX(" + rotX.toFixed(1) + "deg) rotateY(" + rotY.toFixed(1) + "deg)";
-    cardEl.style.setProperty("--sheen-angle", angle + "deg");
-  }
-  function resetTilt() {
-    cardEl.style.transform = "rotateX(0deg) rotateY(0deg)";
-    cardEl.style.setProperty("--sheen-angle", "125deg");
-  }
-  cardEl.addEventListener("pointermove", handleTilt);
-  cardEl.addEventListener("pointerdown", handleTilt);
-  cardEl.addEventListener("pointerleave", resetTilt);
-  cardEl.addEventListener("pointerup", resetTilt);
+  const stageCard = champModalBody.querySelector("#stage-25d-card");
+  const stageImg = champModalBody.querySelector("#stage-25d-img");
+  const stageBadge = champModalBody.querySelector("#stage-badge-bottom");
+  const backCanvas = champModalBody.querySelector("#stage-p-back");
+  const frontCanvas = champModalBody.querySelector("#stage-p-front");
 
   startStageParticles(backCanvas, frontCanvas, getParticleTheme(c, isTrans && tModes ? tModes[0].color : null));
 
-  // Wire stage toggle buttons
-  champModalBody.querySelectorAll("[data-star]").forEach((btn) => {
+  stageCard.addEventListener("pointermove", (ev) => {
+    const rect = stageCard.getBoundingClientRect();
+    const nx = (ev.clientX - rect.left) / rect.width - 0.5;
+    const ny = (ev.clientY - rect.top) / rect.height - 0.5;
+    stageCard.style.transform =
+      "perspective(650px) rotateY(" + (nx * 18).toFixed(1) + "deg) rotateX(" + (-ny * 15).toFixed(1) + "deg)";
+  });
+  stageCard.addEventListener("pointerleave", () => {
+    stageCard.style.transform = "";
+  });
+
+  champModalBody.querySelectorAll(".stage-pill-btn[data-star]").forEach((btn) => {
     btn.addEventListener("click", () => {
       previewStar = Number(btn.dataset.star);
-      portraitImg.src = getChampionSprite(c.id, previewStar);
-      badgeEl.textContent = previewStar + "★ Evolution • Drag to Tilt";
-      champModalBody.querySelectorAll("[data-star]").forEach((b) => b.classList.toggle("active", b === btn));
+      stageImg.src = getChampionSprite(c.id, previewStar);
+      stageBadge.textContent = c.id === "kaelis-gearhart" ? btn.textContent + " Art" : previewStar + "★ Glamour";
+      champModalBody.querySelectorAll(".stage-pill-btn[data-star]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
     });
   });
 
-  // Wire Transcendent Dual-Mode preview pills
-  champModalBody.querySelectorAll("[data-mode-idx]").forEach((btn) => {
+  champModalBody.querySelectorAll(".stage-pill-btn[data-mode-idx]").forEach((btn) => {
     btn.addEventListener("click", () => {
       activeModeIdx = Number(btn.dataset.modeIdx);
       const m = tModes[activeModeIdx];
-      cardEl.style.setProperty("--stage-accent", m.color);
-      cardEl.style.setProperty("--stage-glow", m.color + "66");
-      badgeEl.textContent = "✦ TRANSCENDENT • " + m.icon + " " + m.name;
-      const box = document.getElementById("dual-mode-box");
+      stageCard.style.setProperty("--stage-accent", m.color);
+      stageCard.style.setProperty("--stage-glow", m.color + "66");
+      stageBadge.textContent = m.icon + " " + m.name;
+      const box = champModalBody.querySelector("#dual-mode-box");
       if (box) box.innerHTML = "<strong>" + m.icon + " Dual-Mode Twist (" + m.name + "):</strong> " + m.desc;
-      champModalBody.querySelectorAll("[data-mode-idx]").forEach((b) => b.classList.toggle("active", b === btn));
+      champModalBody.querySelectorAll(".stage-pill-btn[data-mode-idx]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
       startStageParticles(backCanvas, frontCanvas, getParticleTheme(c, m.color));
     });
   });
 
-  // Jump between Base & Transcendent cards
-  const btnViewTrans = document.getElementById("btn-view-trans-card");
+  const btnViewTrans = champModalBody.querySelector("#btn-view-trans-card");
   if (btnViewTrans) {
-    btnViewTrans.addEventListener("click", () => openChampionModal(CHAMPION_MAP[c.transcendentId]));
+    btnViewTrans.addEventListener("click", () => {
+      const tc = CHAMPION_MAP[c.transcendentId];
+      if (tc) openChampionModal(tc);
+    });
   }
-  const btnViewBase = document.getElementById("btn-view-base-card") || document.getElementById("btn-jump-base");
+  const btnViewBase = champModalBody.querySelector("#btn-view-base-card") || champModalBody.querySelector("#btn-jump-base");
   if (btnViewBase && baseDef) {
     btnViewBase.addEventListener("click", () => openChampionModal(baseDef));
   }
 
-  // Upgrade Card Lv.1-10
-  const btnUpgradeCard = document.getElementById("btn-upgrade-card");
+  const btnUnlockCard = champModalBody.querySelector("#btn-unlock-card");
+  if (btnUnlockCard) {
+    btnUnlockCard.addEventListener("click", () => {
+      if (unlockBaseChampion(c)) {
+        renderLoadout();
+        openChampionModal(c, previewStar);
+      }
+    });
+  }
+
+  const btnUpgradeCard = champModalBody.querySelector("#btn-upgrade-card");
   if (btnUpgradeCard && upgCost) {
     btnUpgradeCard.addEventListener("click", () => {
       if (progression.gold < upgCost) return;
@@ -701,38 +991,47 @@ function openChampionModal(c, initialStar = null) {
     });
   }
 
-  // Partner chips
-  champModalBody.querySelectorAll("[data-partner-id]").forEach((btn) => {
+  champModalBody.querySelectorAll(".partner-chip").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const target = CHAMPION_MAP[btn.dataset.partnerId];
-      if (target) openChampionModal(target);
+      const pc = CHAMPION_MAP[btn.dataset.partnerId];
+      if (pc) openChampionModal(pc);
     });
   });
+
+  champModal.classList.remove("hidden");
 }
 
-btnProgMode.addEventListener("click", () => {
-  progression.sandbox = !progression.sandbox;
-  saveProgression();
-  sanitizeDeckForProgression();
-  renderLoadout();
+function closeChampModal() {
+  stopModalParticles();
+  champModal.classList.add("hidden");
+}
+
+champModalClose.addEventListener("click", closeChampModal);
+champModal.addEventListener("click", (e) => {
+  if (e.target === champModal) closeChampModal();
 });
 
-document.querySelectorAll("#rarity-filters .filter-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("#rarity-filters .filter-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    loadoutState.rarityFilter = btn.dataset.rarity;
-    renderLoadout();
-  });
-});
+// ==================== BATTLE LIFECYCLE ====================
+function startBattle(forcedModeId = null) {
+  if (loadoutState.deck.length !== 5) {
+    showScreen("deck");
+    showDeckToast("Pick 5 Champions for your Active Deck first!");
+    return;
+  }
+  if (forcedModeId) loadoutState.modeId = forcedModeId;
 
-champModalClose.addEventListener("click", closeChampionModal);
-champModal.addEventListener("click", (e) => { if (e.target === champModal) closeChampionModal(); });
+  const season = getActiveSeason();
+  showScreen("battle");
+  resultModal.classList.add("hidden");
+  resultShown = false;
+  paused = false;
+  speedMult = 1;
+  btnSpeed.textContent = "1×";
+  btnSpeed.classList.remove("active");
+  btnPause.textContent = "⏸";
+  btnPause.classList.remove("active");
+  resetInteraction();
 
-function startBattle() {
-  if (loadoutState.deck.length !== 5) return;
-  closeChampionModal();
-  const cardLevels = progression.sandbox ? {} : progression.levels;
   match = new MatchController({
     deck: loadoutState.deck,
     boardId: loadoutState.boardId,
@@ -740,19 +1039,15 @@ function startBattle() {
     modeId: loadoutState.modeId,
     aiDifficulty: loadoutState.aiDifficulty,
     coopPartnerId: loadoutState.coopPartnerId,
-    cardLevels,
+    cardLevels: progression.levels,
+    skillRanks: progression.skillRanks,
+    season,
   });
-  preloadDeckSprites(match.player.deck);
+
+  preloadDeckSprites(loadoutState.deck);
   if (match.ai) preloadDeckSprites(match.ai.deck);
-  paused = false;
-  resultShown = false;
-  resetInteraction();
 
-  loadoutScreen.classList.remove("active");
-  battleScreen.classList.add("active");
-  resultModal.classList.add("hidden");
-
-  if (!renderer) renderer = new GameRenderer(canvas);
+  renderer = new GameRenderer(canvas);
   renderer.resize();
 
   hudCmdIcon.textContent = match.player.commanderDef.icon;
@@ -850,8 +1145,10 @@ function showResultModal() {
   if (match.modeId === "coop") saveBestWave(STORAGE_BEST_COOP, match.wave);
 
   const won = match.status === "victory";
-  const goldEarned = match.wave * 45 + eng.kills * 2 + (won ? 250 : 0);
+  const goldEarned = match.wave * 50 + eng.kills * 2 + (won ? 280 : 0);
+  const spEarned = Math.max(1, Math.floor(match.wave / 2) + (won ? 3 : 0));
   progression.gold += goldEarned;
+  progression.skillPoints += spEarned;
   saveProgression();
 
   resultBadge.textContent = won ? "VICTORY" : match.modeId === "coop" ? "CO-OP COMPLETE" : "DEFEAT";
@@ -864,50 +1161,47 @@ function showResultModal() {
   }
 
   const pTotalDmg = Object.values(eng.damageByChamp).reduce((a, b) => a + b, 0);
-  const aiTotalDmg = match.ai ? Object.values(match.ai.damageByChamp).reduce((a, b) => a + b, 0) : 0;
-
-  if (match.modeId === "pvp" || match.modeId === "coop") {
-    resultStats.innerHTML =
-      '<div class="stat-box"><div class="val">' + match.wave + '</div><div class="lbl">Wave</div></div>' +
-      '<div class="stat-box"><div class="val">+' + goldEarned + ' 🪙</div><div class="lbl">Gold Earned</div></div>' +
-      '<div class="stat-box"><div class="val">' + Math.round(aiTotalDmg).toLocaleString() + '</div><div class="lbl">AI Total DMG</div></div>';
-  } else {
-    resultStats.innerHTML =
-      '<div class="stat-box"><div class="val">' + match.wave + '</div><div class="lbl">Wave</div></div>' +
-      '<div class="stat-box"><div class="val">' + eng.peakStar + '★</div><div class="lbl">Peak Star</div></div>' +
-      '<div class="stat-box"><div class="val">+' + goldEarned + ' 🪙</div><div class="lbl">Gold Earned</div></div>';
-  }
+  resultStats.innerHTML =
+    '<div class="stat-box"><div class="val">' + match.wave + '</div><div class="lbl">Wave</div></div>' +
+    '<div class="stat-box"><div class="val">+' + goldEarned + ' 🪙</div><div class="lbl">Gold</div></div>' +
+    '<div class="stat-box"><div class="val">+' + spEarned + ' ⚡</div><div class="lbl">Skill Pts</div></div>';
 
   const entries = Object.entries(eng.damageByChamp).sort((a, b) => b[1] - a[1]);
-  let rowsHtml = entries
+  const maxDmg = Math.max(1, entries[0] ? entries[0][1] : 1);
+  resultDmgList.innerHTML = entries
     .map(([id, dmg]) => {
-      const name = CHAMPION_MAP[id] ? CHAMPION_MAP[id].name : id;
-      return '<div class="dmg-row"><span>' + name + "</span><strong>" + Math.round(dmg).toLocaleString() + " DMG</strong></div>";
+      const c = CHAMPION_MAP[id];
+      const pct = Math.round((dmg / maxDmg) * 100);
+      return (
+        '<div class="dmg-row">' +
+        '<span class="dmg-name">' + (c ? c.name : id) + "</span>" +
+        '<div class="dmg-bar-wrap"><div class="dmg-bar" style="width:' + pct + "%;background:" + (c ? c.color : "#38bdf8") + ';"></div></div>' +
+        '<span class="dmg-val">' + Math.round(dmg).toLocaleString() + "</span>" +
+        "</div>"
+      );
     })
-    .join("");
-  if (match.ai) {
-    rowsHtml = '<div class="dmg-row" style="border-left:3px solid #f5b942;"><span>Your Total DMG</span><strong>' + Math.round(pTotalDmg).toLocaleString() + "</strong></div>" + rowsHtml;
-  }
-  resultDmgList.innerHTML = rowsHtml;
+    .join("") +
+    '<div style="font-size:11px;color:#94a3b8;text-align:center;margin-top:6px;">Total DMG: ' + Math.round(pTotalDmg).toLocaleString() + " • Peak Star: " + eng.peakStar + "★" + (eng.peakKaelisChain >= 2 ? " • Peak Kaelis Chain: ×" + eng.peakKaelisChain : "") + "</div>";
+
   resultModal.classList.remove("hidden");
 }
 
 function loop(ts) {
-  const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
+  const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
   lastTs = ts;
-  if (match && !paused) {
-    if (match.status === "playing") {
-      for (let s = 0; s < speedMult; s++) match.update(rawDt);
-      syncHud();
-    } else if (!resultShown) {
-      syncHud();
-      showResultModal();
-    }
+
+  if (match && !paused && match.status === "playing") {
+    match.update(rawDt * speedMult);
+    syncHud();
+    if (match.status !== "playing" && !resultShown) showResultModal();
   }
-  if (match && renderer) renderer.draw(match, uiState);
+  if (match && renderer) {
+    renderer.render(match, uiState);
+  }
   rafId = requestAnimationFrame(loop);
 }
 
+// ==================== CANVAS POINTER & DRAG-DROP ====================
 function getCanvasCoords(ev) {
   const rect = canvas.getBoundingClientRect();
   return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
@@ -985,7 +1279,66 @@ canvas.addEventListener("pointerup", (ev) => {
   }
 });
 
-btnStartMatch.addEventListener("click", startBattle);
+// ==================== NAVIGATION & MODE HUB EVENTS ====================
+hubNavBtns.forEach((btn) => {
+  btn.addEventListener("click", () => showScreen(btn.dataset.screen));
+});
+
+btnSeasonPill.addEventListener("click", rotateSeason);
+btnRotateSeason.addEventListener("click", rotateSeason);
+
+btnProgMode.addEventListener("click", () => {
+  progression.sandbox = !progression.sandbox;
+  // When switching to Progression, replace any locked deck cards with Starter 5
+  if (!progression.sandbox) {
+    const valid = loadoutState.deck.filter((id) => isChampionUnlocked(CHAMPION_MAP[id]));
+    if (valid.length < 5) {
+      for (const sid of STARTER_DECK_IDS) {
+        if (!valid.includes(sid) && valid.length < 5) valid.push(sid);
+      }
+      loadoutState.deck = valid;
+    }
+  }
+  saveProgression();
+  syncHubHeader();
+  if (loadoutState.activeScreen === "home") renderHome();
+  else if (loadoutState.activeScreen === "deck") renderLoadout();
+  else if (loadoutState.activeScreen === "skills") renderSkillTree();
+});
+
+btnHomeEditDeck.addEventListener("click", () => showScreen("deck"));
+btnDeckHome.addEventListener("click", () => showScreen("home"));
+
+// Home Mode Sub-pickers
+document.getElementById("home-solo-picker").addEventListener("click", (e) => {
+  const btn = e.target.closest(".subpick-btn");
+  if (!btn) return;
+  document.querySelectorAll("#home-solo-picker .subpick-btn").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  loadoutState.soloSubMode = btn.dataset.solo;
+});
+
+document.getElementById("home-coop-picker").addEventListener("click", (e) => {
+  const btn = e.target.closest(".subpick-btn");
+  if (!btn) return;
+  document.querySelectorAll("#home-coop-picker .subpick-btn").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  loadoutState.coopPartnerId = btn.dataset.coop;
+});
+
+document.getElementById("home-pvp-picker").addEventListener("click", (e) => {
+  const btn = e.target.closest(".subpick-btn");
+  if (!btn) return;
+  document.querySelectorAll("#home-pvp-picker .subpick-btn").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  loadoutState.aiDifficulty = btn.dataset.pvp;
+});
+
+btnPlaySolo.addEventListener("click", () => startBattle(loadoutState.soloSubMode));
+btnPlayCoop.addEventListener("click", () => startBattle("coop"));
+btnPlayPvp.addEventListener("click", () => startBattle("pvp"));
+
+btnStartMatch.addEventListener("click", () => startBattle());
 btnSummon.addEventListener("click", () => { if (match && match.player.summon()) syncHud(); });
 
 btnCommander.addEventListener("click", () => {
@@ -1023,18 +1376,19 @@ btnPause.addEventListener("click", () => {
   btnPause.classList.toggle("active", paused);
 });
 
-function returnToDeck() {
+function exitBattleTo(target) {
   cancelAnimationFrame(rafId);
   match = null;
-  battleScreen.classList.remove("active");
   resultModal.classList.add("hidden");
-  loadoutScreen.classList.add("active");
-  renderLoadout();
+  showScreen(target);
 }
 
-btnToDeck.addEventListener("click", returnToDeck);
-btnResultDeck.addEventListener("click", returnToDeck);
-btnPlayAgain.addEventListener("click", startBattle);
+btnToHome.addEventListener("click", () => exitBattleTo("home"));
+btnToDeck.addEventListener("click", () => exitBattleTo("deck"));
+btnResultHome.addEventListener("click", () => exitBattleTo("home"));
+btnResultDeck.addEventListener("click", () => exitBattleTo("deck"));
+btnPlayAgain.addEventListener("click", () => startBattle());
 window.addEventListener("resize", () => { if (renderer) renderer.resize(); });
 
-renderLoadout();
+// Boot onto the new Home Screen Hub!
+showScreen("home");

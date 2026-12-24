@@ -9,6 +9,8 @@ import {
   COOP_PARTNERS,
   PVP_AI_DECKS,
   getActiveDeckSynergies,
+  computeSkillBonuses,
+  getKaelisVisualStage,
 } from "./data.js";
 import { AIController } from "./ai.js";
 
@@ -87,7 +89,7 @@ export function getTileCenter(idx, bounds = SOLO_BOARD_BOUNDS) {
 let nextEntityId = 1;
 
 export class GameEngine {
-  constructor({ deck, boardId, commanderId, modeId, side = 'solo', boardBounds = SOLO_BOARD_BOUNDS, trackPoints = TRACK_POINTS, hooks = {}, cardLevels = {} }) {
+  constructor({ deck, boardId, commanderId, modeId, side = 'solo', boardBounds = SOLO_BOARD_BOUNDS, trackPoints = TRACK_POINTS, hooks = {}, cardLevels = {}, skillRanks = {}, season = null }) {
     this.deck = [...deck];
     this.boardId = boardId;
     this.commanderId = commanderId;
@@ -97,6 +99,13 @@ export class GameEngine {
     this.trackPoints = trackPoints;
     this.hooks = hooks;
     this.cardLevels = cardLevels || {};
+    this.skillRanks = skillRanks || {};
+    this.skillBonuses = computeSkillBonuses(this.skillRanks);
+    this.season = season || null;
+    this.blessedSet = new Set(season && season.champions ? season.champions : []);
+    this.frostlingBankedAtk = 0;
+    this.isoldeOvercharge = 0;
+    this.peakKaelisChain = 0;
     this.activeDeckSynergyDefs = getActiveDeckSynergies(this.deck);
     this.activeDeckSynergies = new Set(this.activeDeckSynergyDefs.map((s) => s.id));
     this.synergyTriggers = {};
@@ -236,6 +245,10 @@ export class GameEngine {
 
     this.sp -= cost;
     this.summonCount++;
+    if (this.deck.includes("isolde-solace")) {
+      const chaosSpec = (this.skillBonuses.chaos && this.skillBonuses.chaos.specialty) || 0;
+      this.isoldeOvercharge += 1 + chaosSpec * 0.3;
+    }
     if (this.brokerDiscountCharges > 0) this.brokerDiscountCharges--;
 
     const idx = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
@@ -248,24 +261,86 @@ export class GameEngine {
     return true;
   }
 
-  canMerge(fromIdx, toIdx) {
-    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return false;
+  getMergeActionType(fromIdx, toIdx) {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return null;
     const a = this.grid[fromIdx];
     const b = this.grid[toIdx];
-    if (!a || !b) return false;
-    if (a.star !== b.star) return false;
-    if (a.id === "mimelle-jinx" && b.id !== "mimelle-jinx") return true;
-    if (a.star >= 7) return false;
-    return a.id === b.id;
+    if (!a || !b) return null;
+    // Iron Striker (RD1 Reverse): swaps Star levels with ANY ally of a different star rank
+    if (a.id === "iron-striker" && b.id !== "iron-striker" && a.star !== b.star) return "swap-star";
+    if (a.star !== b.star) return null;
+    // Mimelle Jinx (RD1 Joker): copies any same-★ ally
+    if (a.id === "mimelle-jinx" && b.id !== "mimelle-jinx") return "copy";
+    // Spark Link (RD1/RD2 Switch): swaps tile positions with any same-★ ally + haste burst
+    if (a.id === "spark-link" && b.id !== "spark-link") return "switch";
+    // Coin Sprite (RD1 Supplement): safely adds +1★ to same-★ ally (<7★) without randomizing it
+    if (a.id === "coin-sprite" && b.id !== "coin-sprite" && b.star < 7) return "safe-up";
+    if (a.star >= 7) return null;
+    if (a.id === b.id) return "merge";
+    return null;
+  }
+
+  canMerge(fromIdx, toIdx) {
+    return this.getMergeActionType(fromIdx, toIdx) !== null;
   }
 
   merge(fromIdx, toIdx) {
-    if (!this.canMerge(fromIdx, toIdx)) return false;
+    const action = this.getMergeActionType(fromIdx, toIdx);
+    if (!action) return false;
     const a = this.grid[fromIdx];
     const b = this.grid[toIdx];
     const pos = this.tileCenter(toIdx);
+    const fromPos = this.tileCenter(fromIdx);
 
-    if (a.id === "mimelle-jinx" && b.id !== "mimelle-jinx") {
+    // 1. Iron Striker — Star Swapper (RD1 Reverse)
+    if (action === "swap-star") {
+      const lv = this.levels["iron-striker"] || 1;
+      const tmpStar = a.star;
+      a.star = b.star;
+      b.star = tmpStar;
+      if (b.star > this.peakStar) this.peakStar = b.star;
+      if (a.star > this.peakStar) this.peakStar = a.star;
+      if (lv >= 2) b.speedBuffTimer = Math.max(b.speedBuffTimer, 3.0);
+      this.addRing(pos.x, pos.y, 0.08, "#e07a5f", 0.45);
+      this.addRing(fromPos.x, fromPos.y, 0.065, "#c084fc", 0.4);
+      this.addText(pos.x, pos.y - 0.02, "⇄ STAR SWAP!", "#f472b6", 0.9);
+      this.recomputeSynergies();
+      return true;
+    }
+
+    // 2. Spark Link — Position Swapper (RD1/RD2 Switch)
+    if (action === "switch") {
+      const lv = this.levels["spark-link"] || 1;
+      const dur = lv >= 2 ? 4.5 : 3.0;
+      this.grid[fromIdx] = b;
+      this.grid[toIdx] = a;
+      a.speedBuffTimer = Math.max(a.speedBuffTimer, dur);
+      b.speedBuffTimer = Math.max(b.speedBuffTimer, dur);
+      this.addRing(pos.x, pos.y, 0.075, "#22d3ee", 0.42);
+      this.addRing(fromPos.x, fromPos.y, 0.075, "#ffd166", 0.42);
+      this.addText(pos.x, pos.y - 0.02, "⇄ SWITCH +35% SPD!", "#22d3ee", 0.85);
+      this.recomputeSynergies();
+      return true;
+    }
+
+    // 3. Coin Sprite — Safe +1★ Upgrader (RD1 Supplement)
+    if (action === "safe-up") {
+      const lv = this.levels["coin-sprite"] || 1;
+      b.star = Math.min(7, b.star + 1);
+      if (b.star > this.peakStar) this.peakStar = b.star;
+      let spGain = 30 + a.star * 10 + (lv >= 2 ? 20 : 0);
+      if (lv >= 5 && Math.random() < 0.2) spGain *= 2;
+      this.sp += spGain;
+      if (lv >= 4) b.speedBuffTimer = Math.max(b.speedBuffTimer, 5.0);
+      this.grid[fromIdx] = null;
+      this.addRing(pos.x, pos.y, 0.085, "#f5b942", 0.5);
+      this.addText(pos.x, pos.y - 0.02, "⬆ +1★ SAFE UP! +" + spGain + " SP", "#fde047", 0.95);
+      this.recomputeSynergies();
+      return true;
+    }
+
+    // 4. Mimelle Jinx — Wildcard Copier (RD1 Joker)
+    if (action === "copy") {
       const lv = this.levels["mimelle-jinx"] || 1;
       const copy = this.createUnit(b.id, a.star);
       if (a.star >= 5 || lv >= 2) copy.speedBuffTimer = lv >= 4 || a.star >= 5 ? 6.0 : 4.0;
@@ -281,12 +356,27 @@ export class GameEngine {
       return true;
     }
 
+    // 5. Standard same-Champion merge
     const newStar = Math.min(7, a.star + 1);
     const mergedId = a.id;
+    const mergedDef = CHAMPION_MAP[mergedId];
 
     if (mergedId === "cassia-combo") {
       this.cassiaCombo++;
       this.addText(pos.x, pos.y - 0.03, "COMBO x" + this.cassiaCombo, "#fb7185");
+    }
+
+    if (mergedId === "mintara-coil") {
+      const lv = this.levels["mintara-coil"] || 1;
+      const engSpec = (this.skillBonuses.engineer && this.skillBonuses.engineer.specialty) || 0;
+      const spBurst = Math.round((40 + a.star * 15) * (lv >= 2 ? 1.3 : 1) * (1 + engSpec * 0.15));
+      this.sp += spBurst;
+      if (lv >= 3) this.mintaraHasteTimer = Math.max(this.mintaraHasteTimer, 4.0);
+      this.addText(pos.x, pos.y - 0.04, "+" + spBurst + " SP!", "#2dd4bf", 0.85);
+    }
+
+    if (mergedId === "frostling") {
+      this.bankFrostlingAtk(a.star, "MERGE");
     }
 
     if (mergedId === "nyxara-blade") {
@@ -302,6 +392,21 @@ export class GameEngine {
       const refund = Math.max(5, Math.floor(this.getSummonCost() * 0.25));
       this.sp += refund;
       this.addText(pos.x, pos.y + 0.03, "+" + refund + " SP", "#f5b942");
+    }
+
+    // Seasonal Blessing merge SP bonus
+    if (this.season && this.blessedSet.has(mergedId) && this.season.mergeSpBonus) {
+      this.sp += this.season.mergeSpBonus;
+      this.addText(pos.x, pos.y + 0.045, "🌸 +" + this.season.mergeSpBonus + " SP", "#f472b6", 0.8);
+    }
+
+    // Magic Skill Tree Tier 3: Merge Resonance
+    if (mergedDef && mergedDef.factionId === "magic") {
+      const magicSpec = (this.skillBonuses.magic && this.skillBonuses.magic.specialty) || 0;
+      if (magicSpec > 0) {
+        const bonusSp = magicSpec * 15;
+        this.sp += bonusSp;
+      }
     }
 
     if (this.activeDeckSynergies.has("merge-cascade")) {
@@ -321,6 +426,25 @@ export class GameEngine {
     this.grid[fromIdx] = null;
     this.grid[toIdx] = this.createUnit(nextChampId, newStar);
 
+    // Ember Scout (RD2 Summon): merging spawns a FREE random 1★ Champion on an empty tile + refunds +35 SP!
+    if (mergedId === "ember-scout") {
+      const lv = this.levels["ember-scout"] || 1;
+      const spRefund = lv >= 2 ? 50 : 35;
+      this.sp += spRefund;
+      const empty = [];
+      for (let i = 0; i < this.grid.length; i++) if (!this.grid[i]) empty.push(i);
+      if (empty.length > 0) {
+        const spawnIdx = empty[Math.floor(Math.random() * empty.length)];
+        const spawnId = this.rollRandomDeckChampion();
+        const spawnStar = lv >= 4 && Math.random() < 0.25 ? 2 : 1;
+        this.grid[spawnIdx] = this.createUnit(spawnId, spawnStar);
+        const spPos = this.tileCenter(spawnIdx);
+        this.addRing(spPos.x, spPos.y, 0.065, "#ff6b35", 0.45);
+        this.addText(spPos.x, spPos.y - 0.02, "🔥 FREE " + spawnStar + "★!", "#fb923c", 0.9);
+      }
+      this.addText(pos.x, pos.y - 0.04, "SUMMON +" + spRefund + " SP!", "#ff6b35", 0.9);
+    }
+
     if ((nextChampId === "aurelia-verdant" || nextChampId === "t-aurelia-verdant") && newStar === 7) {
       this.sp += 180;
       this.addText(pos.x, pos.y - 0.04, "+180 SP", "#34d399");
@@ -329,6 +453,39 @@ export class GameEngine {
     this.addRing(pos.x, pos.y, 0.08, "#fde047", 0.45);
     this.recomputeSynergies();
     return true;
+  }
+
+  bankFrostlingAtk(star = 1, reason = "WAVE") {
+    const lv = this.levels["frostling"] || 1;
+    const natSpec = (this.skillBonuses.nature && this.skillBonuses.nature.specialty) || 0;
+    const baseGain = (8 + star * 4 + (lv - 1) * 3) * (lv >= 2 ? 1.4 : 1) + natSpec * 8;
+    const gain = Math.round(baseGain);
+    this.frostlingBankedAtk += gain;
+    // Show callout on highest-★ ally
+    let bestIdx = -1;
+    let bestStar = 0;
+    for (let i = 0; i < this.grid.length; i++) {
+      const u = this.grid[i];
+      if (u && u.star > bestStar) {
+        bestStar = u.star;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0) {
+      const p = this.tileCenter(bestIdx);
+      this.addRing(p.x, p.y, 0.065, "#56ccf2", 0.45);
+      this.addText(p.x, p.y - 0.03, "❄️ +" + gain + " ATK BANKED!", "#7dd3fc", 0.9);
+    }
+  }
+
+  onWaveCleared() {
+    for (const u of this.grid) {
+      if (u && u.id === "frostling") {
+        const lv = this.levels["frostling"] || 1;
+        this.bankFrostlingAtk(u.star, "WAVE");
+        if (lv >= 4 && u.star >= 3) this.bankFrostlingAtk(u.star, "WAVE_BONUS");
+      }
+    }
   }
 
   triggerNyxaraMergeSolo(mergeStar, excludeIdx) {
@@ -399,6 +556,10 @@ export class GameEngine {
     if (!cost || this.sp < cost) return false;
     this.sp -= cost;
     this.levels[champId] = (this.levels[champId] || 1) + 1;
+    if (this.deck.includes("isolde-solace")) {
+      const chaosSpec = (this.skillBonuses.chaos && this.skillBonuses.chaos.specialty) || 0;
+      this.isoldeOvercharge += 3 + chaosSpec * 1.0;
+    }
     this.recomputeSynergies();
     this.showBanner("⬆ " + CHAMPION_MAP[champId].name + " Lv." + this.levels[champId] + "!", 1.8);
     return true;
@@ -472,7 +633,7 @@ export class GameEngine {
       if (u.id === "solenne-pyra" || u.id === "t-solenne-pyra") solenneCount++;
       if (u.id === "lunessa-moon") lunessaCount++;
     }
-    const solenneActive = solenneCount === 1 || solenneCount === 4 || solenneCount === 9;
+    const solenneActive = solenneCount === 1 || solenneCount === 4 || solenneCount === 7 || solenneCount === 9;
     const lunessaActive = lunessaCount === 3 || lunessaCount === 5 || lunessaCount === 7;
     const hasAuraOverdrive = this.activeDeckSynergies.has("aura-overdrive");
     const hasAlignmentEngine = this.activeDeckSynergies.has("alignment-engine");
@@ -516,7 +677,7 @@ export class GameEngine {
               const linkColor = isTLink
                 ? (cu.tMode === "power" || this.grid[ni].tMode === "power" ? "#facc15" : "#22d3ee")
                 : "#38bdf8";
-              kaelisLinkMeta.push({ a: cur, b: ni, color: linkColor, isTrans: isTLink });
+              kaelisLinkMeta.push({ a: cur, b: ni, color: linkColor, isTrans: isTLink, chainSize: 2 });
             }
             if (!visited.has(ni)) {
               visited.add(ni);
@@ -531,6 +692,10 @@ export class GameEngine {
         kaelisSpeedCores[idx] = spdCores;
         kaelisPowerCores[idx] = pwrCores;
       }
+      if (comp.length >= 7 && comp.length > this.peakKaelisChain) {
+        this.showBanner("⚡ KAELIS CHAIN OVERDRIVE ×" + comp.length + "!", 2.8);
+      }
+      if (comp.length > this.peakKaelisChain) this.peakKaelisChain = comp.length;
     }
 
     const fullYinRows = new Array(ROWS).fill(false);
@@ -552,6 +717,21 @@ export class GameEngine {
       fullYinCols[c] = ok;
     }
 
+    for (const m of kaelisLinkMeta) m.chainSize = kaelisCompSize[m.a] || 2;
+
+    // Petalia Lume (RD2 Resonance): board-wide attack speed aura without strict adjacency!
+    let petaliaGlobalSpeed = 0;
+    let petaliaGlobalAtk = 0;
+    for (const cell of this.grid) {
+      if (cell && cell.id === "petalia-lume") {
+        const pLv = this.levels["petalia-lume"] || 1;
+        petaliaGlobalSpeed += 0.10 + cell.star * 0.04 + (pLv >= 2 ? 0.05 : 0) + (pLv >= 4 ? 0.08 : 0);
+        if (pLv >= 5) petaliaGlobalAtk += 0.12;
+      }
+    }
+    petaliaGlobalSpeed = Math.min(1.15, petaliaGlobalSpeed);
+    petaliaGlobalAtk = Math.min(0.48, petaliaGlobalAtk);
+
     const auraLinks = [];
     const unitStats = new Array(ROWS * COLS).fill(null);
 
@@ -560,9 +740,12 @@ export class GameEngine {
       if (!u) continue;
       const r = Math.floor(i / COLS);
       const c = i % COLS;
-      let speedMult = 1.0;
-      let dmgMult = 1.0;
-      let critChance = 0.08;
+      const uDef = CHAMPION_MAP[u.id];
+      const fBonus = (uDef && uDef.factionId && this.skillBonuses[uDef.factionId]) || { atk: 0, speed: 0, crit: 0, critDmg: 0, specialty: 0, trans: 0 };
+      const isBlessed = this.blessedSet.has(u.id);
+      let speedMult = 1.0 + fBonus.speed + petaliaGlobalSpeed + (isBlessed && this.season ? (this.season.speedBonus || 0) : 0);
+      let dmgMult = 1.0 + fBonus.atk + petaliaGlobalAtk + (isBlessed && this.season ? (this.season.atkBonus || 0) : 0) + (uDef && uDef.isTranscendentCard ? fBonus.trans : 0);
+      let critChance = 0.08 + fBonus.crit;
       let emptyNeighbors = 0;
 
       if (this.boardId === "apex-furnace" && r === 1 && c >= 1 && c <= 3) dmgMult += 0.35;
@@ -597,8 +780,10 @@ export class GameEngine {
               cr += 0.20;
               if (lLv >= 3) dmgMult += 0.20 * auraAmp;
             }
-            speedMult += spd * auraAmp;
-            critChance += cr * auraAmp;
+            const orderSpec = (this.skillBonuses.order && this.skillBonuses.order.specialty) || 0;
+            const orderAmp = 1 + orderSpec * 0.12;
+            speedMult += spd * auraAmp * orderAmp;
+            critChance += cr * auraAmp * orderAmp;
             auraLinks.push({ from: ni, to: i, color: lunessaActive ? "#c084fc" : "#818cf8", overdrive: hasAuraOverdrive });
           }
         }
@@ -607,18 +792,24 @@ export class GameEngine {
       const lv = this.levels[u.id] || 1;
       if (u.id === "kaelis-gearhart") {
         const linked = Math.max(0, kaelisCompSize[i] - 1);
-        const perLink = lv >= 4 ? 0.46 : lv >= 2 ? 0.36 : 0.28;
+        const engSpec = (this.skillBonuses.engineer && this.skillBonuses.engineer.specialty) || 0;
+        const perLink = (lv >= 4 ? 0.48 : lv >= 2 ? 0.38 : 0.30) * (1 + engSpec * 0.12);
         dmgMult += linked * perLink;
-        if (kaelisCompSize[i] >= 3 && lv >= 3) speedMult += 0.12;
-        if (kaelisHasTranscendent[i]) speedMult += 0.35;
-        if (lv >= 5 && linked > 0) critChance += 0.20;
+        if (kaelisCompSize[i] >= 3 && lv >= 3) speedMult += 0.15;
+        if (kaelisCompSize[i] >= 7) {
+          speedMult += 0.35;
+          dmgMult += 0.35;
+        }
+        if (lv >= 5 && linked > 0) critChance += 0.22;
       } else if (u.id === "t-kaelis-gearhart") {
         const linked = Math.max(0, kaelisCompSize[i] - 1);
-        const perLink = lv >= 4 ? 0.62 : lv >= 2 ? 0.48 : 0.38;
+        const engSpec = (this.skillBonuses.engineer && this.skillBonuses.engineer.specialty) || 0;
+        const perLink = (lv >= 4 ? 0.64 : lv >= 2 ? 0.50 : 0.40) * (1 + engSpec * 0.12);
         const coreAmp = lv >= 2 ? 1.15 : 1.0;
         dmgMult += linked * perLink + kaelisPowerCores[i] * 0.55 * coreAmp;
         speedMult += kaelisSpeedCores[i] * 0.28 * coreAmp;
-        if (kaelisCompSize[i] >= 3 && lv >= 3) speedMult += 0.20;
+        if (kaelisCompSize[i] >= 3 && lv >= 3) speedMult += 0.22;
+        if (kaelisCompSize[i] >= 7) speedMult += 0.25;
         if (lv >= 5 && linked > 0) critChance += 0.25;
       } else if (u.id === "solenne-pyra" && solenneActive) {
         speedMult *= 2.1;
@@ -643,18 +834,25 @@ export class GameEngine {
           dmgMult *= 1.20;
         }
       } else if (u.id === "isolde-solace") {
-        const perEmpty = (lv >= 4 ? 0.70 : lv >= 2 ? 0.55 : 0.42) * (1 + 0.12 * (u.star - 1));
-        dmgMult += emptyNeighbors * perEmpty;
-        critChance += emptyNeighbors * (lv >= 4 ? 0.12 : 0.08);
-        if (lv >= 3) speedMult += 0.15;
+        // PoF Guaca Sage / RD1 Recharge multiplier: scales total ATK (incl. banked Frostling ATK) & SP Overcharge!
+        const statMult = 1 + 0.22 * lv + 0.16 * (u.star - 1) + (lv >= 4 ? 0.25 * (u.star - 1) : 0);
+        dmgMult *= statMult;
+        if (lv >= 3) {
+          speedMult += 0.18;
+          critChance += 0.10;
+        }
       }
 
+      const kChain = kaelisCompSize[i] || (isKaelis(u) ? 1 : 0);
       unitStats[i] = {
         speedMult,
         dmgMult,
-        critChance: Math.min(0.85, critChance),
+        critChance: Math.min(0.88, critChance),
+        critDmgBonus: fBonus.critDmg || 0,
         emptyNeighbors,
-        kaelisLinked: kaelisCompSize[i],
+        kaelisLinked: kChain,
+        kaelisChainSize: kChain,
+        kaelisVisualStage: isKaelis(u) ? getKaelisVisualStage(kChain) : 0,
         yinelleHarmony: u.id === "yinelle-harmony" && fullYinRows[r] && fullYinCols[c],
       };
     }
@@ -690,43 +888,59 @@ export class GameEngine {
 
   spawnEnemy(forceBoss = false, isPressure = false) {
     const w = this.wave;
-    const hpScale = Math.pow(1.28, w - 1);
+    // Difficult-but-plausible 3-phase scaling:
+    // Waves 1-4: Smooth onboarding (1.24x/wave) so Starter 5 builds chains reliably
+    // Waves 5-10 (Blitz climax): Tighter pressure (1.27x/wave) punishing unmerged boards
+    // Waves 11+: Steep Endless/Co-op scaling (1.29x -> 1.32x) demanding multiplicative synergies + Skill Tree
+    let hpScale;
+    if (w <= 4) {
+      hpScale = Math.pow(1.24, w - 1);
+    } else if (w <= 10) {
+      hpScale = Math.pow(1.24, 3) * Math.pow(1.27, w - 4);
+    } else if (w <= 18) {
+      hpScale = Math.pow(1.24, 3) * Math.pow(1.27, 6) * Math.pow(1.29, w - 10);
+    } else {
+      hpScale = Math.pow(1.24, 3) * Math.pow(1.27, 6) * Math.pow(1.29, 8) * Math.pow(1.32, w - 18);
+    }
+
     const isBoss = forceBoss && !isPressure;
     const isMini = !isBoss && !isPressure && this.waveSpawned > 0 && this.waveSpawned % 6 === 0;
-    const isRunner = !isBoss && !isMini && (isPressure ? Math.random() < 0.45 : Math.random() < 0.25);
-    const isTank = !isBoss && !isMini && !isRunner && Math.random() < 0.22;
+    const isRunner = !isBoss && !isMini && (isPressure ? Math.random() < 0.45 : Math.random() < (w >= 5 ? 0.28 : 0.22));
+    const isTank = !isBoss && !isMini && !isRunner && Math.random() < (w >= 5 ? 0.25 : 0.18);
 
-    let maxHp = Math.round(90 * hpScale * (isPressure ? 0.85 : 1));
-    let speed = (0.068 + Math.min(0.032, w * 0.0014)) * (isPressure ? 1.08 : 1);
+    let maxHp = Math.round(82 * hpScale * (isPressure ? 0.85 : 1));
+    let speed = (0.066 + Math.min(0.034, w * 0.0014)) * (isPressure ? 1.08 : 1);
     let radius = isPressure ? 0.017 : 0.019;
-    let spReward = Math.round((9 + w * 1.4) * (isPressure ? 0.65 : 1));
+    let spReward = Math.round((10 + w * 1.6) * (isPressure ? 0.65 : 1));
     let color = isPressure ? "#e879f9" : "#ef4444";
     let bossDef = null;
+    let initShield = 0;
 
     if (isRunner) {
       maxHp = Math.round(maxHp * 0.65);
-      speed *= 1.38;
+      speed *= 1.40;
       radius = 0.015;
       if (!isPressure) color = "#fb923c";
     } else if (isTank) {
-      maxHp = Math.round(maxHp * 1.85);
+      maxHp = Math.round(maxHp * 1.9);
       speed *= 0.72;
       radius = 0.023;
-      spReward = Math.round(spReward * 1.4);
+      spReward = Math.round(spReward * 1.45);
       if (!isPressure) color = "#64748b";
     } else if (isMini) {
-      maxHp = Math.round(maxHp * 3.1);
+      maxHp = Math.round(maxHp * 3.0);
       speed *= 0.78;
       radius = 0.026;
       spReward = Math.round(spReward * 2.5);
       color = "#eab308";
     } else if (isBoss) {
       bossDef = BOSS_TYPES[Math.floor((w / 5 - 1) % BOSS_TYPES.length)];
-      maxHp = Math.round(maxHp * (11.5 + w * 0.6));
-      speed *= 0.52;
+      maxHp = Math.round(maxHp * (10.5 + w * 0.55));
+      speed *= 0.50;
       radius = 0.035;
-      spReward = Math.round(90 + w * 10);
+      spReward = Math.round(100 + w * 12);
       color = bossDef.color;
+      if (w >= 15) initShield = Math.round(maxHp * 0.14);
     }
 
     this.enemies.push({
@@ -735,7 +949,9 @@ export class GameEngine {
       trackPoints: this.trackPoints,
       hp: maxHp,
       maxHp,
-      shield: 0,
+      shield: initShield,
+      corruptTimer: 0,
+      corruptAmp: 0,
       speed,
       radius,
       spReward,
@@ -811,7 +1027,8 @@ export class GameEngine {
         }
       } else if (this.enemies.length === 0) {
         this.inWave = false;
-        this.sp += 35 + this.wave * 5;
+        this.sp += 40 + this.wave * 6;
+        this.onWaveCleared();
         if (this.wave >= this.modeDef.maxWaves) {
           this.status = "victory";
           return;
@@ -848,6 +1065,7 @@ export class GameEngine {
       if (e.dead) continue;
 
       if (e.crackTimer > 0) e.crackTimer -= dt;
+      if (e.corruptTimer > 0) { e.corruptTimer -= dt; if (e.corruptTimer <= 0) e.corruptAmp = 0; }
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.slowTimer > 0) e.slowTimer -= dt;
       if (e.acidTimer > 0) e.acidTimer -= dt;
@@ -937,7 +1155,8 @@ export class GameEngine {
         }
       } else if (u.id === "t-aurelia-verdant") {
         if (u.star < 7) {
-          const interval = Math.max(5.0, 11.5 - 0.65 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.0 : 0));
+          const orderSpec = (this.skillBonuses.order && this.skillBonuses.order.specialty) || 0;
+          const interval = Math.max(4.0, 11.5 - 0.65 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.0 : 0) - orderSpec * 1.0);
           u.timer += dt;
           if (u.timer >= interval) {
             const p = this.tileCenter(i);
@@ -1093,7 +1312,21 @@ export class GameEngine {
     u.shots++;
     const progLv = this.cardLevels[u.id] || 1;
     const progMult = 1 + Math.max(0, progLv - 1) * 0.03;
-    let dmg = def.baseDamage * progMult * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22) * stats.dmgMult;
+    let maxBoardStar = 1;
+    if (this.frostlingBankedAtk > 0) {
+      for (const cell of this.grid) if (cell && cell.star > maxBoardStar) maxBoardStar = cell.star;
+    }
+    let flatBonus = 0;
+    if (this.frostlingBankedAtk > 0 && (u.star >= maxBoardStar || u.id === "isolde-solace")) {
+      const statExplode = u.id === "isolde-solace" && this.activeDeckSynergies.has("stat-explosion") ? 1.35 : 1.0;
+      flatBonus += this.frostlingBankedAtk * statExplode;
+      if (statExplode > 1) this.recordSynergy("stat-explosion");
+    }
+    if (u.id === "isolde-solace" && this.isoldeOvercharge > 0) {
+      const ocRate = (lv >= 2 ? 6.5 : 4.8) + (lv - 1) * 1.8;
+      flatBonus += this.isoldeOvercharge * ocRate;
+    }
+    let dmg = (def.baseDamage * progMult * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22) + flatBonus) * stats.dmgMult;
 
     if (u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") {
       dmg += this.ravelleBonusDmg;
@@ -1120,7 +1353,7 @@ export class GameEngine {
     if (u.id === "cassia-combo" && lv >= 5 && this.cassiaCombo >= 15) critChance += 0.15;
 
     const isCrit = Math.random() < critChance;
-    let critMult = 1.85;
+    let critMult = 1.85 + (stats.critDmgBonus || 0);
     if (u.id === "isolde-solace" && lv >= 5 && stats.emptyNeighbors === 4) critMult = 2.5;
     if (u.id === "ravelle-nocturne" && u.star >= 7) critMult = 2.3;
     if (u.id === "t-ravelle-nocturne" && (u.star >= 5 || lv >= 5)) critMult = 2.4;
@@ -1245,6 +1478,16 @@ export class GameEngine {
         }
 
         if (u.id === "sylvara-thorn") {
+          const natSpec = (this.skillBonuses.nature && this.skillBonuses.nature.specialty) || 0;
+          const corruptVal = 0.18 + u.star * 0.10 + (lv >= 2 ? 0.05 : 0) + (lv >= 4 ? 0.10 : 0) + natSpec * 0.10;
+          e.corruptAmp = Math.max(e.corruptAmp || 0, corruptVal);
+          e.corruptTimer = Math.max(e.corruptTimer || 0, 5.0);
+          if (lv >= 3 && u.star >= 3) {
+            for (const near of this.getEnemiesNear(ep, 0.085, e.uid).slice(0, 2)) {
+              near.corruptAmp = Math.max(near.corruptAmp || 0, corruptVal * 0.85);
+              near.corruptTimer = Math.max(near.corruptTimer || 0, 4.0);
+            }
+          }
           const maxStacks = 4 + u.star + (lv >= 3 ? 3 : 0);
           e.venomStacks = Math.min(maxStacks, e.venomStacks + (u.star >= 5 ? 2 : 1));
           e.venomTimer = 4.5;
@@ -1258,6 +1501,10 @@ export class GameEngine {
         }
 
         if (u.id === "t-sylvara-thorn") {
+          const natSpec = (this.skillBonuses.nature && this.skillBonuses.nature.specialty) || 0;
+          const corruptVal = 0.24 + u.star * 0.12 + (lv >= 4 ? 0.12 : 0) + natSpec * 0.12;
+          e.corruptAmp = Math.max(e.corruptAmp || 0, corruptVal);
+          e.corruptTimer = Math.max(e.corruptTimer || 0, 5.5);
           const maxStacks = 6 + u.star + (lv >= 3 ? 4 : 0);
           e.venomStacks = Math.min(maxStacks, e.venomStacks + (u.star >= 4 ? 2 : 1));
           e.venomTimer = 5.5;
@@ -1351,6 +1598,7 @@ export class GameEngine {
     if (e.dead || amount <= 0) return;
     let mult = 1.0;
     if (e.crackTimer > 0) mult += e.crackMult;
+    if (e.corruptTimer > 0 && e.corruptAmp > 0) mult += e.corruptAmp;
     if (e.venomStacks > 0) {
       const hasTSylv = this.deck.includes("t-sylvara-thorn");
       const sLv = this.levels[hasTSylv ? "t-sylvara-thorn" : "sylvara-thorn"] || 1;
@@ -1444,7 +1692,8 @@ export class GameEngine {
       if (sourceChampId === "ravelle-nocturne" || sourceChampId === "t-ravelle-nocturne") {
         const isT = sourceChampId === "t-ravelle-nocturne";
         const rLv = this.levels[sourceChampId] || 1;
-        let gain = isT ? (rLv >= 4 ? 18 : rLv >= 2 ? 12 : 8) : (rLv >= 4 ? 12 : rLv >= 2 ? 8 : 5);
+        const chaosSpec = (this.skillBonuses.chaos && this.skillBonuses.chaos.specialty) || 0;
+        let gain = Math.round((isT ? (rLv >= 4 ? 18 : rLv >= 2 ? 12 : 8) : (rLv >= 4 ? 12 : rLv >= 2 ? 8 : 5)) * (1 + chaosSpec * 0.30));
         if (isT && e.executedByReaper) {
           gain *= 2;
           if (rLv >= 3) this.sp += 15;
@@ -1548,7 +1797,7 @@ export class GameEngine {
 
 // ==================== MATCH CONTROLLER (SOLO / PVP / CO-OP) ====================
 export class MatchController {
-  constructor({ deck, boardId, commanderId, modeId, aiDifficulty = "normal", coopPartnerId = "support", cardLevels = {} }) {
+  constructor({ deck, boardId, commanderId, modeId, aiDifficulty = "normal", coopPartnerId = "support", cardLevels = {}, skillRanks = {}, season = null }) {
     this.modeId = modeId;
     this.aiDifficulty = aiDifficulty;
     this.coopPartnerId = coopPartnerId;
@@ -1573,6 +1822,8 @@ export class MatchController {
         modeId,
         side: "pvp-player",
         cardLevels,
+        skillRanks,
+        season,
         hooks: {
           onKill: (eng, e) => this.handlePvpKill(eng, e),
           onNyxaraMerge: (eng, star, idx) => this.handlePvpNyxara(eng, star, idx),
@@ -1602,6 +1853,8 @@ export class MatchController {
         modeId,
         side: "coop-player",
         cardLevels,
+        skillRanks,
+        season,
         boardBounds: COOP_BOT_BOARD,
         trackPoints: COOP_BOT_TRACK,
         hooks: {
@@ -1626,7 +1879,7 @@ export class MatchController {
       });
       this.aiBrain = new AIController(this.ai, { difficulty: 'hard', role: partnerDef.id, label: this.aiLabel });
     } else {
-      this.player = new GameEngine({ deck, boardId, commanderId, modeId, side: 'solo', cardLevels });
+      this.player = new GameEngine({ deck, boardId, commanderId, modeId, side: 'solo', cardLevels, skillRanks, season });
       this.ai = null;
       this.aiBrain = null;
       this.aiLabel = "";
@@ -1750,9 +2003,11 @@ export class MatchController {
       const aDone = this.ai.waveSpawned >= this.ai.waveTotal && this.ai.enemies.length === 0;
       if (pDone && aDone) {
         this.inWave = false;
-        const bonus = 35 + this.wave * 5;
+        const bonus = 40 + this.wave * 6;
         this.player.sp += bonus;
         this.ai.sp += bonus;
+        this.player.onWaveCleared();
+        this.ai.onWaveCleared();
         this.wave++;
         this.player.wave = this.wave;
         this.ai.wave = this.wave;
