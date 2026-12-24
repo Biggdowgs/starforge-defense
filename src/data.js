@@ -1,4 +1,4 @@
-export const GAME_VERSION = "v0.5.0";
+export const GAME_VERSION = "v0.5.1";
 
 // Starforge Defense — RD2-First Game Data
 // 5 Factions (Magic, Nature, Engineer, Order, Chaos) × (4 Base + 1 Transcendent) = 25 Champions
