@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0e17" />
   <link rel="icon" href="data:," />
   <title>Starforge Defense — Tactical Cartoon Tower Defense</title>
-  <link rel="stylesheet" href="styles.css?v=0.6.5" />
+  <link rel="stylesheet" href="styles.css?v=0.6.6" />
 </head>
 <body>
   <div id="app">
@@ -15,7 +15,7 @@
       <div class="brand">
         <div class="brand-emblem" id="hub-rank-badge" title="Player Rank">✦<span class="rank-lv" id="hub-rank-lv">Lv.1</span></div>
         <div>
-          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.6.5</span></div>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.6.6</span></div>
           <p class="subtitle">Tactical Synergy • 5 Factions • Transcendents</p>
         </div>
       </div>
@@ -238,7 +238,7 @@
         <div class="lobby-stars"></div>
         <div class="lobby-vignette"></div>
       </div>
-      <!-- Side quick-action rails -->
+      <!-- v0.6.6: Side quick-action rails flanking the Stage card -->
       <div class="pof-rail pof-rail-left" aria-label="Quick actions">
         <button type="button" class="rail-btn rail-pass" id="btn-rail-season-pass" title="Season Pass" aria-label="Season Pass">
           <span class="rail-ico">🎟️</span><span class="rail-badge" id="rail-pass-tier">T1</span><span class="rail-lbl">Pass</span>
@@ -246,23 +246,95 @@
         <button type="button" class="rail-btn rail-bless" id="btn-rail-blessings" title="Seasonal Blessings" aria-label="Seasonal Blessings">
           <span class="rail-ico" id="rail-bless-ico">🌸</span><span class="rail-badge" id="rail-bless-count">5</span><span class="rail-lbl">Blessings</span>
         </button>
-        <button type="button" class="rail-btn rail-skill" id="btn-rail-skilltree" title="Faction Skill Tree" aria-label="Skill Tree">
-          <span class="rail-ico">🌳</span><span class="rail-badge" id="rail-skill-count">0</span><span class="rail-lbl">Skills</span>
+        <button type="button" class="rail-btn rail-chests" id="btn-rail-chests" title="Daily Deals &amp; Supply Chests" aria-label="Daily Deals and Supply Chests">
+          <span class="rail-ico">🎁</span><span class="rail-lbl">Chests</span>
         </button>
       </div>
-      <div class="pof-rail pof-rail-right" aria-label="Deck and settings">
-        <button type="button" class="rail-btn rail-deck" id="btn-rail-deck" title="Active Deck &amp; Synergies" aria-label="Active Deck and Synergies">
-          <span class="rail-ico">🃏</span><span class="rail-badge" id="rail-syn-count">0</span><span class="rail-lbl">Deck</span>
+      <div class="pof-rail pof-rail-right" aria-label="Skill Web, Modes and settings">
+        <button type="button" class="rail-btn rail-skill" id="btn-rail-skilltree" title="Spider-Web Skill Tree" aria-label="Spider-Web Skill Tree">
+          <span class="rail-ico">🕸️</span><span class="rail-badge" id="rail-skill-count">0</span><span class="rail-lbl">Skill Web</span>
+        </button>
+        <button type="button" class="rail-btn rail-modes" id="btn-rail-modes" title="Battle Modes" aria-label="Battle Modes">
+          <span class="rail-ico">✨</span><span class="rail-lbl">Modes</span>
         </button>
         <button type="button" class="rail-btn rail-prog" id="btn-rail-prog" title="Switch Sandbox / Progression" aria-label="Switch Sandbox or Progression mode">
           <span class="rail-ico" id="rail-prog-ico">🧪</span><span class="rail-lbl" id="rail-prog-lbl">Sandbox</span>
         </button>
-        <button type="button" class="rail-btn rail-season" id="btn-rail-season" title="Rotate Season" aria-label="Rotate Season">
-          <span class="rail-ico" id="rail-season-ico">🌸</span><span class="rail-lbl">Season</span>
-        </button>
       </div>
 
-      <div class="home-scroll pof-home">
+      <div class="home-scroll pof-home stage-home">
+        <!-- v0.6.6: Chapter / Stage diorama card -->
+        <div class="stage-card" id="home-stage-card" data-stage="blitz">
+          <div class="stage-ribbon">
+            <button type="button" class="stage-arrow stage-arrow-prev" id="stage-prev" data-no-jiggle="1" aria-label="Previous stage">‹</button>
+            <div class="stage-ribbon-text">
+              <span class="stage-kicker" id="stage-kicker">Stage 1 • Sunlit Meadow</span>
+              <span class="stage-mode-name" id="stage-mode-name">⚡ Quick Blitz • 10 Waves • 2 Boss Rounds</span>
+            </div>
+            <button type="button" class="stage-arrow stage-arrow-next" id="stage-next" data-no-jiggle="1" aria-label="Next stage">›</button>
+          </div>
+
+          <div class="stage-diorama" id="stage-diorama" aria-label="Stage preview">
+            <div class="dio-sun" aria-hidden="true"></div>
+            <div class="dio-cloud c1" aria-hidden="true"></div>
+            <div class="dio-cloud c2" aria-hidden="true"></div>
+            <div class="dio-hill h-back" aria-hidden="true"></div>
+            <div class="dio-hill h-mid" aria-hidden="true"></div>
+            <div class="dio-ground" aria-hidden="true"></div>
+            <div class="dio-path" aria-hidden="true"></div>
+            <div class="dio-tree t-left" aria-hidden="true"><span class="trunk"></span><span class="crown"></span></div>
+            <div class="dio-tree t-right" aria-hidden="true"><span class="trunk"></span><span class="crown"></span></div>
+            <div class="dio-bush b-left" aria-hidden="true"></div>
+            <div class="dio-bush b-right" aria-hidden="true"></div>
+            <div class="dio-flower f1" aria-hidden="true">🌼</div>
+            <div class="dio-flower f2" aria-hidden="true">🌸</div>
+            <div class="dio-flower f3" aria-hidden="true">🌷</div>
+            <div class="dio-aura" id="stage-boss-aura" aria-hidden="true"></div>
+            <div class="dio-pedestal" aria-hidden="true"></div>
+            <div class="dio-boss-shadow" aria-hidden="true"></div>
+            <img id="stage-boss-img" class="dio-boss" src="assets/enemies/mob-boss.png?v=0.6.6" alt="Featured Boss" />
+            <div class="dio-boss-chip" id="stage-boss-chip"><span id="stage-boss-name">King Chomper</span><small id="stage-boss-ability">🌋 Meteor Stomp</small></div>
+            <div class="stage-dots" id="stage-dots" aria-label="Stages"></div>
+          </div>
+
+          <div class="stage-footer">
+            <div class="stage-bosses-row">
+              <span class="stage-bosses-lbl">👹 Bosses Ahead</span>
+              <div class="stage-boss-icons" id="stage-boss-icons"></div>
+              <span class="stage-boss-rounds" id="stage-boss-rounds">👑 2 Rounds</span>
+            </div>
+            <div class="stage-milestone" id="stage-milestone">
+              <div class="stage-ms-track">
+                <div class="stage-ms-fill" id="stage-ms-fill" style="width:0%"></div>
+                <span class="stage-ms-txt" id="stage-ms-txt">Best: Wave 0 / 10</span>
+              </div>
+              <button type="button" class="stage-ms-chest" id="stage-ms-chest" data-no-jiggle="1" title="Stage milestone reward" aria-label="Stage milestone reward">🎁</button>
+            </div>
+            <div class="stage-ms-tip hidden" id="stage-ms-tip"></div>
+          </div>
+        </div>
+
+        <!-- v0.6.6: Compact read-only Active Squad strip -->
+        <div class="squad-strip" id="home-squad-strip">
+          <span class="squad-lbl">Squad</span>
+          <div class="squad-champs" id="home-squad-champs"></div>
+          <button type="button" class="squad-board-chip" id="home-squad-board" title="Board Ability (change on Modes)" aria-label="Board Ability">🎯</button>
+          <button type="button" class="squad-deck-btn" id="btn-home-squad-deck" aria-label="Open Deck and Collection">Deck ›</button>
+        </div>
+      </div>
+
+      <!-- v0.6.6: Prominent BATTLE action bar -->
+      <div class="pof-launch stage-launch" id="home-launch-dock">
+        <div class="stage-ai-row hidden" id="stage-ai-row">
+          <span class="stage-ai-lbl" id="stage-ai-lbl">🤝 Partner AI</span>
+          <div class="stage-ai-pills" id="stage-ai-pills"></div>
+        </div>
+        <button type="button" id="btn-home-battle" class="pof-battle-btn stage-battle-btn"><span class="pof-battle-shine" aria-hidden="true"></span><span class="pof-battle-lbl">⚔️ BATTLE</span><span class="pof-battle-sub" id="pof-battle-sub">Quick Blitz • 10 Waves</span></button>
+      </div>
+
+      <!-- Legacy home nodes kept hidden so existing Deck / Modes wiring keeps working -->
+      <div class="legacy-home-hidden" hidden aria-hidden="true">
+        <div class="home-scroll pof-home">
         <!-- Hero Showcase + Active Deck + Stats -->
         <div class="home-hero-grid">
           <div class="panel hero-showcase-panel">
@@ -270,7 +342,7 @@
             <div class="hero-energy-ring" aria-hidden="true"></div>
             <div class="hero-stage-wrap" id="home-hero-stage" title="Tap to bounce or tilt to sway • tap name for Champion details">
               <div class="hero-glow"></div>
-              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg?v=0.6.5" alt="Featured Champion" />
+              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg?v=0.6.6" alt="Featured Champion" />
               <div class="hero-sheen"></div>
               <div class="hero-badge-row">
                 <span class="hero-faction-pill" id="home-hero-faction">⚙️ Engineer</span>
@@ -439,7 +511,7 @@
         </div>
       </div>
             <!-- v0.5.18: sleek mode selector + glossy BATTLE CTA -->
-        <div class="pof-launch" id="home-launch-dock">
+        <div class="pof-launch" id="home-launch-dock-legacy">
           <div class="pof-seg-row">
             <div class="pof-seg pof-len-seg" id="pof-length-seg" role="group" aria-label="Match length">
               <button type="button" class="pof-seg-btn active" data-len="blitz">⚡ Quick</button>
@@ -456,8 +528,9 @@
             <div class="pof-sub hidden" id="pof-sub-coop"></div>
             <div class="pof-sub hidden" id="pof-sub-pvp"></div>
           </div>
-          <button type="button" id="btn-home-battle" class="pof-battle-btn"><span class="pof-battle-shine" aria-hidden="true"></span><span class="pof-battle-lbl">⚔️ BATTLE</span><span class="pof-battle-sub" id="pof-battle-sub">Solo • Quick Blitz</span></button>
+          <button type="button" id="btn-home-battle-legacy" class="pof-battle-btn"><span class="pof-battle-shine" aria-hidden="true"></span><span class="pof-battle-lbl">⚔️ BATTLE</span><span class="pof-battle-sub" id="pof-battle-sub-legacy">Solo • Quick Blitz</span></button>
         </div>
+      </div>
     </section>
 
     <!-- ==================== DECK BUILDER / LOADOUT SCREEN ==================== -->
@@ -696,7 +769,7 @@
         <canvas id="game-canvas"></canvas>
         <!-- v0.6.5: Non-blocking BOSS ROUND intro banner -->
         <div id="boss-round-banner" class="boss-round-banner hidden" aria-live="polite">
-          <img id="boss-banner-img" class="boss-banner-img" src="assets/enemies/mob-boss.png?v=0.6.5" alt="Boss" />
+          <img id="boss-banner-img" class="boss-banner-img" src="assets/enemies/mob-boss.png?v=0.6.6" alt="Boss" />
           <div class="boss-banner-copy">
             <div class="boss-banner-kicker" id="boss-banner-kicker">👑 BOSS ROUND • WAVE 5</div>
             <div class="boss-banner-name" id="boss-banner-name">King Chomper</div>
@@ -772,6 +845,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=0.6.5"></script>
+  <script type="module" src="src/main.js?v=0.6.6"></script>
 </body>
 </html>

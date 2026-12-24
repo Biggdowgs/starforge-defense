@@ -1,4 +1,4 @@
-export const GAME_VERSION = "v0.6.5";
+export const GAME_VERSION = "v0.6.6";
 
 // v0.6.2: Shared (team-wide) cooldowns for board-utility abilities, so summoning extra copies can't bypass them.
 export const UTILITY_COOLDOWNS = {
@@ -846,17 +846,17 @@ for (const c of CHAMPIONS) {
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.5`;
-  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.5`;
-  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.5`;
-  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.5`;
-  return `assets/champions/${id}_s1.jpg?v=0.6.5`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.6`;
+  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.6`;
+  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.6`;
+  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.6`;
+  return `assets/champions/${id}_s1.jpg?v=0.6.6`;
 }
 
 export function getChampionBattleSprite(id) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return getChampionSprite(id, 1);
-  return `assets/chibis/${id}.png?v=0.6.5`;
+  return `assets/chibis/${id}.png?v=0.6.6`;
 }
 
 export function getKaelisVisualStage(chainSize = 1) {
@@ -1327,7 +1327,7 @@ export const BOSS_TYPES = [
     name: "King Chomper",
     title: "Lava Dragon",
     icon: "🌋",
-    sprite: "assets/enemies/mob-boss.png?v=0.6.5",
+    sprite: "assets/enemies/mob-boss.png?v=0.6.6",
     color: "#f97316",
     accent: "#fbbf24",
     abilityName: "Meteor Stomp",
@@ -1342,7 +1342,7 @@ export const BOSS_TYPES = [
     name: "Glacier Golem",
     title: "Frost Colossus",
     icon: "❄️",
-    sprite: "assets/enemies/boss-glacier.png?v=0.6.5",
+    sprite: "assets/enemies/boss-glacier.png?v=0.6.6",
     color: "#38bdf8",
     accent: "#bae6fd",
     abilityName: "Permafrost Lock",
@@ -1357,7 +1357,7 @@ export const BOSS_TYPES = [
     name: "Hexweaver",
     title: "Arcane Trickster",
     icon: "🕷️",
-    sprite: "assets/enemies/boss-hexweaver.png?v=0.6.5",
+    sprite: "assets/enemies/boss-hexweaver.png?v=0.6.6",
     color: "#a855f7",
     accent: "#e879f9",
     abilityName: "Chaos Scramble",
@@ -1372,7 +1372,7 @@ export const BOSS_TYPES = [
     name: "Slime Monarch",
     title: "Royal Ooze",
     icon: "👑",
-    sprite: "assets/enemies/boss-slime.png?v=0.6.5",
+    sprite: "assets/enemies/boss-slime.png?v=0.6.6",
     color: "#22c55e",
     accent: "#2dd4bf",
     abilityName: "Royal Split",

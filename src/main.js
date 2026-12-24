@@ -10,6 +10,7 @@ import {
   SKILL_TREE,
   PRESET_DECKS,
   ARENA_BOARDS,
+  BOSS_TYPES,
   COMMANDERS,
   MODES,
   AI_DIFFICULTIES,
@@ -25,10 +26,10 @@ import {
   TIER_KEYS,
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
-  computeSkillBonuses, UTILITY_COOLDOWNS } from "./data.js?v=0.6.5";
-import { MatchController } from "./engine.js?v=0.6.5";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.5";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.5";
+  computeSkillBonuses, UTILITY_COOLDOWNS } from "./data.js?v=0.6.6";
+import { MatchController } from "./engine.js?v=0.6.6";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.6";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.6";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -38,7 +39,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.5";
+} from "./skillWeb.js?v=0.6.6";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -482,6 +483,7 @@ function renderHome() {
   homeSkillSummary.textContent = sum + " / " + max + " Ranks";
   if (homeGlobalCrit) homeGlobalCrit.textContent = computeGlobalCritPct(progression.levels) + "%";
   renderPofHome(); // v0.5.17
+  renderStageHome(); // v0.6.6
 }
 
 // 2.5D Live spring physics on Home Hero Showcase (v0.5.9)
@@ -1063,7 +1065,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.5";
+const INFO_ASSET_V = "?v=0.6.6";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1706,6 +1708,7 @@ function showResultModal() {
   const eng = match.player;
   if (match.modeId === "endless") saveBestWave(STORAGE_BEST_WAVE, match.wave);
   if (match.modeId === "coop") saveBestWave(STORAGE_BEST_COOP, match.wave);
+  recordStageBest(match.modeId, match.wave); // v0.6.6: per-stage best wave for the Home milestone bar
 
   const won = match.status === "victory";
   const webB = computeWebBonuses(progression.webRanks);
@@ -2489,7 +2492,7 @@ function renderModes() {
 const btnModesBlitz = document.getElementById("btn-modes-blitz");
 if (btnModesBlitz) btnModesBlitz.addEventListener("click", () => startBattle("blitz"));
 const btnModesLong = document.getElementById("btn-modes-long");
-if (btnModesLong) btnModesLong.addEventListener("click", () => startBattle("long"));
+if (btnModesLong) btnModesLong.addEventListener("click", () => startBattle("endless")); // v0.6.6: Long Run = Endless
 const btnModesPvp = document.getElementById("btn-modes-pvp");
 if (btnModesPvp) btnModesPvp.addEventListener("click", () => startBattle("pvp"));
 document.querySelectorAll("#modes-pvp-picker .subpick-btn").forEach((b) => {
@@ -2991,16 +2994,333 @@ function renderPofHome() {
   // Keep the dock in sync when the legacy pickers change.
   ["home-solo-picker", "home-coop-picker", "home-pvp-picker"].forEach((id) => {
     const el = document.getElementById(id);
-    if (el) el.addEventListener("click", () => setTimeout(() => { syncPofMirrors(); syncPofLaunch(); }, 0));
+    if (el) el.addEventListener("click", () => setTimeout(() => { syncPofMirrors(); syncPofLaunch(); renderStageHome(); }, 0));
   });
 
   const battle = document.getElementById("btn-home-battle");
   if (battle) battle.addEventListener("click", () => {
-    if (pofKind === "coop") btnPlayCoop.click();
-    else if (pofKind === "pvp") btnPlayPvp.click();
-    else btnPlaySolo.click();
+    launchHomeStage(); // v0.6.6: launch the selected Stage/Mode
   });
 })();
+
+
+// ==================== v0.6.6: CHAPTER / STAGE BATTLE HOME SCREEN ====================
+const STORAGE_HOME_STAGE = "starforge_home_stage_v066";
+const STORAGE_BEST_PREFIX = "starforge_best_";
+const HOME_STAGES = [
+  { id: "blitz", num: 1, place: "Sunlit Meadow", mode: "Quick Blitz", modeIcon: "⚡", info: "10 Waves • 2 Bosses", cta: "Quick Blitz • 10 Waves", kind: "solo", bossIdx: 0, goal: 10, rounds: "👑 2 Rounds", theme: "meadow" },
+  { id: "endless", num: 2, place: "Endless Frontier", mode: "Long Run", modeIcon: "♾️", info: "25+ Waves • Endless", cta: "Long Run • 25+ Waves", kind: "solo", bossIdx: 1, goal: 25, rounds: "👑 Endless", theme: "frontier" },
+  { id: "coop", num: 3, place: "Twin Gardens", mode: "Co-op Defense", modeIcon: "🤝", info: "Partner AI • Raids", cta: "Co-op Defense • Boss Raids", kind: "coop", bossIdx: 3, goal: 20, rounds: "👑 Raids", theme: "twin" },
+  { id: "pvp", num: 4, place: "Rival Arena", mode: "PvP Duel", modeIcon: "👑", info: "Rival AI • Duel", cta: "PvP Duel • Head-to-Head", kind: "pvp", bossIdx: 2, goal: 15, rounds: "👑 Rounds", theme: "arena" },
+];
+
+function stageIdFromState() {
+  const m = loadoutState.modeId;
+  if (m === "coop") return "coop";
+  if (m === "pvp") return "pvp";
+  if (m === "endless" || m === "long") return "endless";
+  if (m === "blitz") return loadoutState.soloSubMode === "endless" ? "endless" : "blitz";
+  return "blitz";
+}
+
+let homeStageId = (() => {
+  try {
+    const saved = localStorage.getItem(STORAGE_HOME_STAGE);
+    if (HOME_STAGES.some((s) => s.id === saved)) return saved;
+  } catch {}
+  return stageIdFromState();
+})();
+
+function getHomeStage() {
+  return HOME_STAGES.find((s) => s.id === homeStageId) || HOME_STAGES[0];
+}
+
+function applyStageToState(st) {
+  if (st.kind === "solo") {
+    pofKind = "solo";
+    loadoutState.soloSubMode = st.id === "endless" ? "endless" : "blitz";
+    loadoutState.modeId = loadoutState.soloSubMode;
+    document.querySelectorAll("#home-solo-picker .subpick-btn").forEach((b) => b.classList.toggle("active", b.dataset.solo === loadoutState.soloSubMode));
+  } else {
+    pofKind = st.kind;
+    loadoutState.modeId = st.kind;
+  }
+}
+
+function setHomeStage(id, opts = {}) {
+  const st = HOME_STAGES.find((s) => s.id === id) || HOME_STAGES[0];
+  homeStageId = st.id;
+  try { localStorage.setItem(STORAGE_HOME_STAGE, st.id); } catch {}
+  applyStageToState(st);
+  if (opts.rerender !== false) {
+    renderHome();
+    if (loadoutState.activeScreen === "modes") renderModesStageHighlight();
+  }
+}
+
+function cycleHomeStage(dir) {
+  const cur = Math.max(0, HOME_STAGES.findIndex((s) => s.id === homeStageId));
+  setHomeStage(HOME_STAGES[(cur + dir + HOME_STAGES.length) % HOME_STAGES.length].id);
+  const card = document.getElementById("home-stage-card");
+  if (card) {
+    card.classList.remove("stage-swap");
+    void card.offsetWidth;
+    card.classList.add("stage-swap");
+  }
+}
+
+function getStageBest(stageId) {
+  let best = getBestWave(STORAGE_BEST_PREFIX + stageId + "_wave");
+  if (stageId === "endless") best = Math.max(best, getBestWave(STORAGE_BEST_WAVE));
+  if (stageId === "coop") best = Math.max(best, getBestWave(STORAGE_BEST_COOP));
+  return best;
+}
+
+function recordStageBest(modeId, wave) {
+  let id = modeId;
+  if (modeId === "long") id = "endless";
+  if (!HOME_STAGES.some((s) => s.id === id)) return;
+  saveBestWave(STORAGE_BEST_PREFIX + id + "_wave", wave);
+}
+
+function renderStageBossIcons(featuredId) {
+  const wrap = document.getElementById("stage-boss-icons");
+  if (!wrap) return;
+  if (wrap.childElementCount !== BOSS_TYPES.length) {
+    wrap.innerHTML = "";
+    BOSS_TYPES.forEach((b) => {
+      const ic = document.createElement("span");
+      ic.className = "stage-boss-ico";
+      ic.dataset.boss = b.id;
+      ic.title = b.name + " • " + b.abilityName;
+      ic.style.setProperty("--boss", b.color || "#f97316");
+      ic.innerHTML = '<img src="' + b.sprite + '" alt="' + b.name + '" />';
+      wrap.appendChild(ic);
+    });
+  }
+  wrap.querySelectorAll(".stage-boss-ico").forEach((ic) => ic.classList.toggle("featured", ic.dataset.boss === featuredId));
+}
+
+function renderStageDots() {
+  const dots = document.getElementById("stage-dots");
+  if (!dots) return;
+  if (!dots.childElementCount) {
+    HOME_STAGES.forEach((s) => {
+      const d = document.createElement("button");
+      d.type = "button";
+      d.className = "stage-dot";
+      d.dataset.stage = s.id;
+      d.setAttribute("aria-label", "Stage " + s.num + " " + s.place);
+      d.addEventListener("click", () => setHomeStage(s.id));
+      dots.appendChild(d);
+    });
+  }
+  dots.querySelectorAll(".stage-dot").forEach((d) => d.classList.toggle("active", d.dataset.stage === homeStageId));
+}
+
+function renderStageAiRow(st) {
+  const row = document.getElementById("stage-ai-row");
+  const pills = document.getElementById("stage-ai-pills");
+  const lbl = document.getElementById("stage-ai-lbl");
+  if (!row || !pills) return;
+  const show = st.kind === "coop" || st.kind === "pvp";
+  row.classList.toggle("hidden", !show);
+  if (!show) { pills.innerHTML = ""; pills.dataset.kind = ""; return; }
+  if (st.kind === "coop") {
+    if (lbl) lbl.textContent = "🤝 Partner AI";
+    if (pills.dataset.kind !== "coop") {
+      pills.dataset.kind = "coop";
+      pills.innerHTML = "";
+      document.querySelectorAll("#home-coop-picker .subpick-btn").forEach((orig) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "stage-ai-pill";
+        b.dataset.coop = orig.dataset.coop;
+        b.innerHTML = orig.querySelector("strong") ? orig.querySelector("strong").innerHTML : orig.textContent;
+        b.addEventListener("click", () => { orig.click(); renderStageHome(); });
+        pills.appendChild(b);
+      });
+    }
+    pills.querySelectorAll(".stage-ai-pill").forEach((b) => b.classList.toggle("active", b.dataset.coop === loadoutState.coopPartnerId));
+  } else {
+    if (lbl) lbl.textContent = "👑 Rival AI";
+    if (pills.dataset.kind !== "pvp") {
+      pills.dataset.kind = "pvp";
+      pills.innerHTML = "";
+      const opts = [];
+      document.querySelectorAll("#modes-pvp-picker .subpick-btn").forEach((o) => opts.push({ el: o, id: o.dataset.pvpDiff, label: o.querySelector("strong") ? o.querySelector("strong").innerHTML : o.textContent }));
+      opts.forEach((o) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "stage-ai-pill";
+        b.dataset.pvp = o.id;
+        b.innerHTML = o.label;
+        b.addEventListener("click", () => { o.el.click(); renderStageHome(); });
+        pills.appendChild(b);
+      });
+    }
+    pills.querySelectorAll(".stage-ai-pill").forEach((b) => b.classList.toggle("active", b.dataset.pvp === (loadoutState.aiDifficulty || "normal")));
+  }
+}
+
+function renderSquadStrip() {
+  const wrap = document.getElementById("home-squad-champs");
+  if (wrap) {
+    const season = getActiveSeason();
+    const blessed = new Set(season.champions || []);
+    wrap.innerHTML = "";
+    loadoutState.deck.filter((id) => CHAMPION_MAP[id]).slice(0, 5).forEach((id, i) => {
+      const c = CHAMPION_MAP[id];
+      const cf = FACTION_MAP[c.factionId];
+      const t = document.createElement("button");
+      t.type = "button";
+      t.className = "squad-champ" + (blessed.has(id) ? " blessed" : "") + (i === 0 ? " carry" : "");
+      t.style.setProperty("--fac", (cf && cf.color) || "#f5b942");
+      t.title = c.name + " • Lv." + getCardLevel(id) + (i === 0 ? " • Carry" : "");
+      t.setAttribute("aria-label", c.name);
+      t.innerHTML = '<img src="' + getChampionSprite(id, 7) + '" alt="' + c.name + '" />' + (blessed.has(id) ? '<span class="squad-bless">🌸</span>' : "");
+      t.addEventListener("click", () => openChampionModal(c));
+      wrap.appendChild(t);
+    });
+  }
+  const boardChip = document.getElementById("home-squad-board");
+  if (boardChip) {
+    const board = ARENA_BOARDS.find((b) => b.id === loadoutState.boardId) || ARENA_BOARDS[0];
+    boardChip.innerHTML = '<span class="squad-board-ico">' + board.icon + '</span><span class="squad-board-name">' + board.name + "</span>";
+    boardChip.title = "Board Ability: " + board.name + " — " + board.desc + " (tap to change on Modes)";
+  }
+}
+
+function renderModesStageHighlight() {
+  const map = { blitz: "#modes-screen .blitz-card", endless: "#modes-screen .long-card", coop: "#modes-screen .coop-card", pvp: "#modes-screen .pvp-card" };
+  Object.entries(map).forEach(([id, sel]) => {
+    const el = document.querySelector(sel);
+    if (el) el.classList.toggle("stage-selected", id === homeStageId);
+  });
+}
+
+function renderStageHome() {
+  const st = getHomeStage();
+  const card = document.getElementById("home-stage-card");
+  if (!card) return;
+  card.dataset.stage = st.id;
+  card.dataset.theme = st.theme;
+  const kicker = document.getElementById("stage-kicker");
+  if (kicker) kicker.textContent = "Stage " + st.num + " • " + st.place;
+  const modeName = document.getElementById("stage-mode-name");
+  if (modeName) modeName.textContent = st.modeIcon + " " + st.mode + " • " + st.info;
+
+  const boss = BOSS_TYPES[st.bossIdx % BOSS_TYPES.length] || BOSS_TYPES[0];
+  const img = document.getElementById("stage-boss-img");
+  if (img && img.getAttribute("src") !== boss.sprite) {
+    img.src = boss.sprite;
+    img.classList.remove("boss-pop");
+    void img.offsetWidth;
+    img.classList.add("boss-pop");
+  }
+  if (img) img.alt = boss.name;
+  const bn = document.getElementById("stage-boss-name");
+  if (bn) bn.textContent = boss.name;
+  const ba = document.getElementById("stage-boss-ability");
+  if (ba) ba.textContent = (boss.icon || "👑") + " " + boss.abilityName;
+  card.style.setProperty("--boss-color", boss.color || "#f97316");
+  const rounds = document.getElementById("stage-boss-rounds");
+  if (rounds) rounds.textContent = st.rounds;
+  renderStageBossIcons(boss.id);
+  renderStageDots();
+
+  // Milestone progress
+  const best = getStageBest(st.id);
+  const pct = Math.max(0, Math.min(100, Math.round((best / st.goal) * 100)));
+  const fill = document.getElementById("stage-ms-fill");
+  if (fill) fill.style.width = pct + "%";
+  const txt = document.getElementById("stage-ms-txt");
+  if (txt) txt.textContent = st.id === "blitz" ? "Best: Wave " + Math.min(best, 10) + " / 10" : "Best: Wave " + best + " • Goal " + st.goal;
+  const chest = document.getElementById("stage-ms-chest");
+  if (chest) chest.classList.toggle("ready", best >= st.goal);
+  const tip = document.getElementById("stage-ms-tip");
+  if (tip) {
+    const reward = st.id === "blitz" ? "🪙 300 Gold + 💎 10 Gems" : st.id === "endless" ? "🪙 600 Gold + 💎 20 Gems" : st.id === "coop" ? "🪙 500 Gold + 💎 15 Gems" : "🪙 450 Gold + 💎 15 Gems";
+    tip.textContent = best >= st.goal
+      ? "🏆 Milestone reached! Wave " + st.goal + " cleared • Reward: " + reward
+      : "🎁 Reach Wave " + st.goal + " in " + st.mode + " • Reward: " + reward;
+  }
+
+  // BATTLE CTA
+  const sub = document.getElementById("pof-battle-sub");
+  if (sub) {
+    let extra = "";
+    if (st.kind === "coop") extra = " • " + (loadoutState.coopPartnerId === "carry" ? "Carry AI" : "Support AI");
+    if (st.kind === "pvp") { const d = loadoutState.aiDifficulty || "normal"; extra = " • " + d.charAt(0).toUpperCase() + d.slice(1) + " Rival"; }
+    sub.textContent = "Stage " + st.num + " • " + st.cta + extra;
+  }
+  renderStageAiRow(st);
+  renderSquadStrip();
+  renderModesStageHighlight();
+}
+
+function launchHomeStage() {
+  const st = getHomeStage();
+  applyStageToState(st);
+  if (st.id === "coop") startBattle("coop");
+  else if (st.id === "pvp") startBattle("pvp");
+  else if (st.id === "endless") startBattle("endless");
+  else startBattle("blitz");
+}
+
+(function initStageHome() {
+  applyStageToState(getHomeStage());
+  const prev = document.getElementById("stage-prev");
+  const next = document.getElementById("stage-next");
+  if (prev) prev.addEventListener("click", () => cycleHomeStage(-1));
+  if (next) next.addEventListener("click", () => cycleHomeStage(1));
+  const dio = document.getElementById("stage-diorama");
+  if (dio) {
+    let sx = null;
+    dio.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
+    dio.addEventListener("touchend", (e) => {
+      if (sx === null) return;
+      const dx = e.changedTouches[0].clientX - sx;
+      sx = null;
+      if (Math.abs(dx) > 45) cycleHomeStage(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+  const chest = document.getElementById("stage-ms-chest");
+  const tip = document.getElementById("stage-ms-tip");
+  if (chest && tip) chest.addEventListener("click", () => tip.classList.toggle("hidden"));
+  const deckBtn = document.getElementById("btn-home-squad-deck");
+  if (deckBtn) deckBtn.addEventListener("click", () => showScreen("deck"));
+  const boardChip = document.getElementById("home-squad-board");
+  if (boardChip) boardChip.addEventListener("click", () => {
+    showScreen("modes");
+    requestAnimationFrame(() => {
+      const panel = document.querySelector("#modes-screen .v064-board-panel");
+      if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  });
+  const railChests = document.getElementById("btn-rail-chests");
+  if (railChests) railChests.addEventListener("click", () => {
+    showScreen("market");
+    requestAnimationFrame(() => {
+      const head = document.querySelector("#market-screen .market-section-head");
+      if (head) head.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+  const railModes = document.getElementById("btn-rail-modes");
+  if (railModes) railModes.addEventListener("click", () => showScreen("modes"));
+
+  // Modes tab launches remember the chosen stage so Home stays in sync.
+  const remember = (id) => { homeStageId = id; try { localStorage.setItem(STORAGE_HOME_STAGE, id); } catch {} };
+  const mb = document.getElementById("btn-modes-blitz");
+  if (mb) mb.addEventListener("click", () => remember("blitz"), true);
+  const ml = document.getElementById("btn-modes-long");
+  if (ml) ml.addEventListener("click", () => remember("endless"), true);
+  if (btnPlayCoop) btnPlayCoop.addEventListener("click", () => remember("coop"), true);
+  const mp = document.getElementById("btn-modes-pvp");
+  if (mp) mp.addEventListener("click", () => remember("pvp"), true);
+  renderStageHome();
+})();
+
 
 showScreen("home");
 

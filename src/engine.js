@@ -14,9 +14,9 @@ import {
   getKaelisVisualStage,
   computeGlobalCritPct,
   UTILITY_COOLDOWNS,
-} from "./data.js?v=0.6.5";
-import { AIController } from "./ai.js?v=0.6.5";
-import { computeWebBonuses } from "./skillWeb.js?v=0.6.5";
+} from "./data.js?v=0.6.6";
+import { AIController } from "./ai.js?v=0.6.6";
+import { computeWebBonuses } from "./skillWeb.js?v=0.6.6";
 
 export const ROWS = 3;
 export const COLS = 5;
