@@ -5,22 +5,27 @@ import {
   ARENA_BOARDS,
   COMMANDERS,
   MODES,
+  AI_DIFFICULTIES,
+  COOP_PARTNERS,
   getChampionSprite,
 } from "./data.js";
-import { GameEngine } from "./engine.js";
+import { MatchController } from "./engine.js";
 import { GameRenderer, preloadDeckSprites } from "./renderer.js";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
+const STORAGE_BEST_COOP = "starforge_best_coop_wave";
 
 const loadoutState = {
   deck: [...PRESET_DECKS[0].champions],
   boardId: PRESET_DECKS[0].board,
   commanderId: PRESET_DECKS[0].commander,
   modeId: "blitz",
+  aiDifficulty: "normal",
+  coopPartnerId: "support",
   rarityFilter: "all",
 };
 
-let engine = null;
+let match = null;
 let renderer = null;
 let rafId = 0;
 let lastTs = 0;
@@ -34,17 +39,17 @@ const uiState = {
   dragX: 0,
   dragY: 0,
   dragMoved: false,
-  targetingMode: null, // "commander" | "swap" | null
+  targetingMode: null,
   swapFirstIdx: -1,
 };
 
-// DOM refs
 const loadoutScreen = document.getElementById("loadout-screen");
 const battleScreen = document.getElementById("battle-screen");
 const activeDeckEl = document.getElementById("active-deck-slots");
 const deckCountEl = document.getElementById("deck-count");
 const presetRowEl = document.getElementById("preset-buttons");
 const modeListEl = document.getElementById("mode-list");
+const modeSubEl = document.getElementById("mode-suboptions");
 const boardListEl = document.getElementById("board-list");
 const commanderListEl = document.getElementById("commander-list");
 const rosterGridEl = document.getElementById("roster-grid");
@@ -81,23 +86,26 @@ const resultDmgList = document.getElementById("result-dmg-list");
 const btnPlayAgain = document.getElementById("btn-play-again");
 const btnResultDeck = document.getElementById("btn-result-deck");
 
-function getBestWave() {
-  return Number(localStorage.getItem(STORAGE_BEST_WAVE) || 0);
+function getBestWave(key) {
+  return Number(localStorage.getItem(key) || 0);
 }
 
-function updateBestWave(wave) {
-  const prev = getBestWave();
-  if (wave > prev) localStorage.setItem(STORAGE_BEST_WAVE, String(wave));
-  bestWavePill.textContent = "Best Endless: Wave " + Math.max(prev, wave);
+function updateBestPill() {
+  const endW = getBestWave(STORAGE_BEST_WAVE);
+  const coopW = getBestWave(STORAGE_BEST_COOP);
+  bestWavePill.textContent = coopW > 0 ? "Endless W" + endW + " • Co-op W" + coopW : "Best Endless: Wave " + endW;
 }
 
-// ==================== LOADOUT RENDERING ====================
+function saveBestWave(key, wave) {
+  if (wave > getBestWave(key)) localStorage.setItem(key, String(wave));
+  updateBestPill();
+}
+
 function renderLoadout() {
-  bestWavePill.textContent = "Best Endless: Wave " + getBestWave();
+  updateBestPill();
   deckCountEl.textContent = String(loadoutState.deck.length);
   btnStartMatch.disabled = loadoutState.deck.length !== 5;
 
-  // Active 5 deck slots
   activeDeckEl.innerHTML = "";
   for (let i = 0; i < 5; i++) {
     const id = loadoutState.deck[i];
@@ -121,7 +129,6 @@ function renderLoadout() {
     activeDeckEl.appendChild(div);
   }
 
-  // Preset buttons
   presetRowEl.innerHTML = "";
   for (const p of PRESET_DECKS) {
     const btn = document.createElement("button");
@@ -138,7 +145,7 @@ function renderLoadout() {
     presetRowEl.appendChild(btn);
   }
 
-  // Modes
+  // 4 Game Modes
   modeListEl.innerHTML = "";
   for (const m of MODES) {
     const btn = document.createElement("button");
@@ -151,7 +158,40 @@ function renderLoadout() {
     modeListEl.appendChild(btn);
   }
 
-  // Arena Boards
+  // Inline PvP Difficulty / Co-op Partner picker
+  modeSubEl.innerHTML = "";
+  if (loadoutState.modeId === "pvp") {
+    modeSubEl.classList.remove("hidden");
+    modeSubEl.innerHTML = '<div class="subopt-label">AI Opponent Difficulty</div><div class="subopt-grid" id="subopt-grid"></div>';
+    const grid = modeSubEl.querySelector("#subopt-grid");
+    for (const d of AI_DIFFICULTIES) {
+      const btn = document.createElement("button");
+      btn.className = "choice-chip" + (loadoutState.aiDifficulty === d.id ? " selected" : "");
+      btn.innerHTML = '<div class="chip-title">' + d.icon + " " + d.name + '</div><div class="chip-desc">' + d.desc + "</div>";
+      btn.addEventListener("click", () => {
+        loadoutState.aiDifficulty = d.id;
+        renderLoadout();
+      });
+      grid.appendChild(btn);
+    }
+  } else if (loadoutState.modeId === "coop") {
+    modeSubEl.classList.remove("hidden");
+    modeSubEl.innerHTML = '<div class="subopt-label">Choose AI Co-op Partner</div><div class="subopt-grid" id="subopt-grid"></div>';
+    const grid = modeSubEl.querySelector("#subopt-grid");
+    for (const p of COOP_PARTNERS) {
+      const btn = document.createElement("button");
+      btn.className = "choice-chip" + (loadoutState.coopPartnerId === p.id ? " selected" : "");
+      btn.innerHTML = '<div class="chip-title">' + p.icon + " " + p.name + '</div><div class="chip-desc">' + p.desc + "</div>";
+      btn.addEventListener("click", () => {
+        loadoutState.coopPartnerId = p.id;
+        renderLoadout();
+      });
+      grid.appendChild(btn);
+    }
+  } else {
+    modeSubEl.classList.add("hidden");
+  }
+
   boardListEl.innerHTML = "";
   for (const b of ARENA_BOARDS) {
     const btn = document.createElement("button");
@@ -164,7 +204,6 @@ function renderLoadout() {
     boardListEl.appendChild(btn);
   }
 
-  // Commanders
   commanderListEl.innerHTML = "";
   for (const cmd of COMMANDERS) {
     const btn = document.createElement("button");
@@ -177,7 +216,6 @@ function renderLoadout() {
     commanderListEl.appendChild(btn);
   }
 
-  // Roster grid
   rosterGridEl.innerHTML = "";
   const list = loadoutState.rarityFilter === "all" ? CHAMPIONS : CHAMPIONS.filter((c) => c.rarity === loadoutState.rarityFilter);
   for (const c of list) {
@@ -203,13 +241,9 @@ function renderLoadout() {
       ev.stopPropagation();
       openChampionModal(c);
     });
-
     card.addEventListener("click", () => {
-      if (inDeck) {
-        loadoutState.deck = loadoutState.deck.filter((x) => x !== c.id);
-      } else if (loadoutState.deck.length < 5) {
-        loadoutState.deck.push(c.id);
-      }
+      if (inDeck) loadoutState.deck = loadoutState.deck.filter((x) => x !== c.id);
+      else if (loadoutState.deck.length < 5) loadoutState.deck.push(c.id);
       renderLoadout();
     });
     rosterGridEl.appendChild(card);
@@ -224,12 +258,10 @@ function openChampionModal(c) {
     { label: "7★", star: c.transcendent ? 6 : 7 },
   ];
   if (c.transcendent) stages.push({ label: "✦ Transcend", star: 7 });
-
   const evoHtml = stages
     .map((s) => '<div class="evo-item"><img src="' + getChampionSprite(c.id, s.star) + '" /><span>' + s.label + "</span></div>")
     .join("");
   const perksHtml = c.perks.map((p) => "<li>" + p + "</li>").join("");
-
   champModalBody.innerHTML =
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">' +
     '<span class="rarity-tag ' + c.rarity + '">' + c.rarity + "</span>" +
@@ -255,20 +287,20 @@ document.querySelectorAll("#rarity-filters .filter-btn").forEach((btn) => {
 });
 
 champModalClose.addEventListener("click", () => champModal.classList.add("hidden"));
-champModal.addEventListener("click", (e) => {
-  if (e.target === champModal) champModal.classList.add("hidden");
-});
+champModal.addEventListener("click", (e) => { if (e.target === champModal) champModal.classList.add("hidden"); });
 
-// ==================== BATTLE LIFECYCLE ====================
 function startBattle() {
   if (loadoutState.deck.length !== 5) return;
-  preloadDeckSprites(loadoutState.deck);
-  engine = new GameEngine({
+  match = new MatchController({
     deck: loadoutState.deck,
     boardId: loadoutState.boardId,
     commanderId: loadoutState.commanderId,
     modeId: loadoutState.modeId,
+    aiDifficulty: loadoutState.aiDifficulty,
+    coopPartnerId: loadoutState.coopPartnerId,
   });
+  preloadDeckSprites(match.player.deck);
+  if (match.ai) preloadDeckSprites(match.ai.deck);
   paused = false;
   resultShown = false;
   resetInteraction();
@@ -280,14 +312,10 @@ function startBattle() {
   if (!renderer) renderer = new GameRenderer(canvas);
   renderer.resize();
 
-  // Setup commander & Quantum Core buttons
-  hudCmdIcon.textContent = engine.commanderDef.icon;
-  hudCmdName.textContent = engine.commanderDef.name;
-  if (engine.boardId === "quantum-core") {
-    btnBoardSkill.classList.remove("hidden");
-  } else {
-    btnBoardSkill.classList.add("hidden");
-  }
+  hudCmdIcon.textContent = match.player.commanderDef.icon;
+  hudCmdName.textContent = match.player.commanderDef.name;
+  if (match.player.boardId === "quantum-core") btnBoardSkill.classList.remove("hidden");
+  else btnBoardSkill.classList.add("hidden");
 
   buildUpgradeBar();
   syncHud();
@@ -308,7 +336,7 @@ function resetInteraction() {
 
 function buildUpgradeBar() {
   upgradeBar.innerHTML = "";
-  for (const id of engine.deck) {
+  for (const id of match.player.deck) {
     const c = CHAMPION_MAP[id];
     const btn = document.createElement("button");
     btn.className = "upg-card";
@@ -318,36 +346,35 @@ function buildUpgradeBar() {
       '<span class="upg-lv">Lv.1</span>' +
       '<span class="upg-cost">100 SP</span>';
     btn.addEventListener("click", () => {
-      if (engine && engine.upgradeChampion(id)) syncHud();
+      if (match && match.player.upgradeChampion(id)) syncHud();
     });
     upgradeBar.appendChild(btn);
   }
 }
 
 function syncHud() {
-  if (!engine) return;
-  hudWave.textContent = engine.modeId === "blitz" ? engine.wave + "/10" : String(engine.wave);
-  hudHearts.textContent = "❤️".repeat(engine.lives) + "🖤".repeat(Math.max(0, 3 - engine.lives));
-  hudSp.textContent = String(Math.floor(engine.sp));
+  if (!match) return;
+  const eng = match.player;
+  hudWave.textContent = match.modeId === "blitz" ? match.wave + "/10" : String(match.wave);
+  hudHearts.textContent = "❤️".repeat(eng.lives) + "🖤".repeat(Math.max(0, 3 - eng.lives));
+  hudSp.textContent = String(Math.floor(eng.sp));
 
-  const summonCost = engine.getSummonCost();
+  const summonCost = eng.getSummonCost();
   hudSummonCost.textContent = String(summonCost);
-  const hasSpace = engine.grid.some((x) => !x);
-  btnSummon.disabled = !hasSpace || engine.sp < summonCost;
+  const hasSpace = eng.grid.some((x) => !x);
+  btnSummon.disabled = !hasSpace || eng.sp < summonCost;
 
-  // Commander cooldown
-  if (engine.commanderCd > 0) {
-    hudCmdCd.textContent = Math.ceil(engine.commanderCd) + "s";
+  if (eng.commanderCd > 0) {
+    hudCmdCd.textContent = Math.ceil(eng.commanderCd) + "s";
     btnCommander.disabled = true;
   } else {
     hudCmdCd.textContent = uiState.targetingMode === "commander" ? "TAP UNIT" : "READY";
     btnCommander.disabled = false;
   }
 
-  // Board skill cooldown (Quantum Core)
-  if (engine.boardId === "quantum-core") {
-    if (engine.boardSkillCd > 0) {
-      hudBoardCd.textContent = Math.ceil(engine.boardSkillCd) + "s";
+  if (eng.boardId === "quantum-core") {
+    if (eng.boardSkillCd > 0) {
+      hudBoardCd.textContent = Math.ceil(eng.boardSkillCd) + "s";
       btnBoardSkill.disabled = true;
     } else {
       hudBoardCd.textContent = uiState.targetingMode === "swap" ? "TAP 2 TILES" : "READY";
@@ -355,111 +382,128 @@ function syncHud() {
     }
   }
 
-  // Banner
-  if (engine.bannerText) {
-    statusBanner.textContent = engine.bannerText;
+  if (eng.bannerText) {
+    statusBanner.textContent = eng.bannerText;
     statusBanner.classList.remove("hidden");
   } else {
     statusBanner.classList.add("hidden");
   }
 
-  // Upgrade cards
   upgradeBar.querySelectorAll(".upg-card").forEach((btn) => {
     const id = btn.dataset.champId;
-    const lv = engine.levels[id] || 1;
-    const cost = engine.getUpgradeCost(id);
+    const lv = eng.levels[id] || 1;
+    const cost = eng.getUpgradeCost(id);
     btn.querySelector(".upg-lv").textContent = "Lv." + lv;
     btn.querySelector(".upg-cost").textContent = cost ? cost + " SP" : "MAX";
-    btn.classList.toggle("can-afford", Boolean(cost && engine.sp >= cost));
+    btn.classList.toggle("can-afford", Boolean(cost && eng.sp >= cost));
     btn.classList.toggle("maxed", !cost);
   });
 }
 
 function showResultModal() {
   resultShown = true;
-  if (engine.modeId === "endless") updateBestWave(engine.wave);
-  const won = engine.status === "victory";
-  resultBadge.textContent = won ? "VICTORY" : "DEFEAT";
-  resultTitle.textContent = won ? "Quick Blitz Conquered!" : "Reached Wave " + engine.wave;
+  const eng = match.player;
+  if (match.modeId === "endless") saveBestWave(STORAGE_BEST_WAVE, match.wave);
+  if (match.modeId === "coop") saveBestWave(STORAGE_BEST_COOP, match.wave);
 
-  resultStats.innerHTML =
-    '<div class="stat-box"><div class="val">' + engine.wave + '</div><div class="lbl">Wave</div></div>' +
-    '<div class="stat-box"><div class="val">' + engine.peakStar + '★</div><div class="lbl">Peak Star</div></div>' +
-    '<div class="stat-box"><div class="val">' + engine.transcendentCount + '</div><div class="lbl">Transcendents</div></div>';
+  const won = match.status === "victory";
+  resultBadge.textContent = won ? "VICTORY" : match.modeId === "coop" ? "CO-OP COMPLETE" : "DEFEAT";
+  if (match.modeId === "pvp") {
+    resultTitle.textContent = won ? "You Defeated " + match.aiLabel + "!" : match.aiLabel + " Outlasted You";
+  } else if (match.modeId === "coop") {
+    resultTitle.textContent = "Co-op Reached Wave " + match.wave + "!";
+  } else {
+    resultTitle.textContent = won ? "Quick Blitz Conquered!" : "Reached Wave " + match.wave;
+  }
 
-  const entries = Object.entries(engine.damageByChamp).sort((a, b) => b[1] - a[1]);
-  resultDmgList.innerHTML = entries
+  const pTotalDmg = Object.values(eng.damageByChamp).reduce((a, b) => a + b, 0);
+  const aiTotalDmg = match.ai ? Object.values(match.ai.damageByChamp).reduce((a, b) => a + b, 0) : 0;
+
+  if (match.modeId === "pvp" || match.modeId === "coop") {
+    resultStats.innerHTML =
+      '<div class="stat-box"><div class="val">' + match.wave + '</div><div class="lbl">Wave</div></div>' +
+      '<div class="stat-box"><div class="val">' + eng.peakStar + '★ / ' + match.ai.peakStar + '★</div><div class="lbl">You / AI Peak</div></div>' +
+      '<div class="stat-box"><div class="val">' + Math.round(aiTotalDmg).toLocaleString() + '</div><div class="lbl">AI Total DMG</div></div>';
+  } else {
+    resultStats.innerHTML =
+      '<div class="stat-box"><div class="val">' + match.wave + '</div><div class="lbl">Wave</div></div>' +
+      '<div class="stat-box"><div class="val">' + eng.peakStar + '★</div><div class="lbl">Peak Star</div></div>' +
+      '<div class="stat-box"><div class="val">' + eng.transcendentCount + '</div><div class="lbl">Transcendents</div></div>';
+  }
+
+  const entries = Object.entries(eng.damageByChamp).sort((a, b) => b[1] - a[1]);
+  let rowsHtml = entries
     .map(([id, dmg]) => {
       const name = CHAMPION_MAP[id] ? CHAMPION_MAP[id].name : id;
       return '<div class="dmg-row"><span>' + name + "</span><strong>" + Math.round(dmg).toLocaleString() + " DMG</strong></div>";
     })
     .join("");
+  if (match.ai) {
+    rowsHtml = '<div class="dmg-row" style="border-left:3px solid #f5b942;"><span>Your Total DMG</span><strong>' + Math.round(pTotalDmg).toLocaleString() + "</strong></div>" + rowsHtml;
+  }
+  resultDmgList.innerHTML = rowsHtml;
   resultModal.classList.remove("hidden");
 }
 
 function loop(ts) {
   const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
   lastTs = ts;
-  if (engine && !paused) {
-    if (engine.status === "playing") {
-      const steps = speedMult;
-      for (let s = 0; s < steps; s++) engine.update(rawDt);
+  if (match && !paused) {
+    if (match.status === "playing") {
+      for (let s = 0; s < speedMult; s++) match.update(rawDt);
       syncHud();
     } else if (!resultShown) {
       syncHud();
       showResultModal();
     }
   }
-  if (engine && renderer) renderer.draw(engine, uiState);
+  if (match && renderer) renderer.draw(match, uiState);
   rafId = requestAnimationFrame(loop);
 }
 
-// ==================== BOARD POINTER INPUT (DRAG + TAP-TO-MERGE) ====================
 function getCanvasCoords(ev) {
   const rect = canvas.getBoundingClientRect();
   return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
 }
 
 canvas.addEventListener("pointerdown", (ev) => {
-  if (!engine || engine.status !== "playing") return;
+  if (!match || match.status !== "playing") return;
+  const eng = match.player;
   canvas.setPointerCapture(ev.pointerId);
   const pt = getCanvasCoords(ev);
-  const idx = renderer.hitTestTile(pt.x, pt.y);
+  const idx = renderer.hitTestTile(pt.x, pt.y, match.modeId);
   if (idx < 0) {
     uiState.selectedIdx = -1;
     return;
   }
 
-  // Commander targeting (Downgrader / Shatter)
   if (uiState.targetingMode === "commander") {
-    if (engine.useCommander(idx)) {
+    if (match.useCommanderFor(eng, idx)) {
       resetInteraction();
       syncHud();
     }
     return;
   }
 
-  // Quantum Core tile swap targeting
   if (uiState.targetingMode === "swap") {
     if (uiState.swapFirstIdx < 0) {
       uiState.swapFirstIdx = idx;
     } else {
-      engine.swapTiles(uiState.swapFirstIdx, idx);
+      eng.swapTiles(uiState.swapFirstIdx, idx);
       resetInteraction();
       syncHud();
     }
     return;
   }
 
-  // Tap-to-merge if another tile was already selected
-  if (uiState.selectedIdx >= 0 && uiState.selectedIdx !== idx && engine.canMerge(uiState.selectedIdx, idx)) {
-    engine.merge(uiState.selectedIdx, idx);
+  if (uiState.selectedIdx >= 0 && uiState.selectedIdx !== idx && eng.canMerge(uiState.selectedIdx, idx)) {
+    eng.merge(uiState.selectedIdx, idx);
     uiState.selectedIdx = -1;
     syncHud();
     return;
   }
 
-  if (engine.grid[idx]) {
+  if (eng.grid[idx]) {
     uiState.dragFromIdx = idx;
     uiState.dragX = pt.x;
     uiState.dragY = pt.y;
@@ -479,13 +523,14 @@ canvas.addEventListener("pointermove", (ev) => {
 
 canvas.addEventListener("pointerup", (ev) => {
   if (uiState.dragFromIdx < 0) return;
+  const eng = match.player;
   const pt = getCanvasCoords(ev);
-  const dropIdx = renderer.hitTestTile(pt.x, pt.y);
+  const dropIdx = renderer.hitTestTile(pt.x, pt.y, match.modeId);
   const fromIdx = uiState.dragFromIdx;
   uiState.dragFromIdx = -1;
 
-  if (dropIdx >= 0 && dropIdx !== fromIdx && engine.canMerge(fromIdx, dropIdx)) {
-    engine.merge(fromIdx, dropIdx);
+  if (dropIdx >= 0 && dropIdx !== fromIdx && eng.canMerge(fromIdx, dropIdx)) {
+    eng.merge(fromIdx, dropIdx);
     uiState.selectedIdx = -1;
     syncHud();
   } else if (!uiState.dragMoved) {
@@ -493,28 +538,25 @@ canvas.addEventListener("pointerup", (ev) => {
   }
 });
 
-// ==================== BUTTON WIRING ====================
 btnStartMatch.addEventListener("click", startBattle);
-btnSummon.addEventListener("click", () => {
-  if (engine && engine.summon()) syncHud();
-});
+btnSummon.addEventListener("click", () => { if (match && match.player.summon()) syncHud(); });
 
 btnCommander.addEventListener("click", () => {
-  if (!engine || engine.commanderCd > 0) return;
-  if (engine.commanderDef.needsTile) {
+  if (!match || match.player.commanderCd > 0) return;
+  if (match.player.commanderDef.needsTile) {
     const next = uiState.targetingMode === "commander" ? null : "commander";
     resetInteraction();
     uiState.targetingMode = next;
     if (next) btnCommander.classList.add("targeting");
     syncHud();
   } else {
-    engine.useCommander();
+    match.useCommanderFor(match.player);
     syncHud();
   }
 });
 
 btnBoardSkill.addEventListener("click", () => {
-  if (!engine || engine.boardSkillCd > 0) return;
+  if (!match || match.player.boardSkillCd > 0) return;
   const next = uiState.targetingMode === "swap" ? null : "swap";
   resetInteraction();
   uiState.targetingMode = next;
@@ -536,7 +578,7 @@ btnPause.addEventListener("click", () => {
 
 function returnToDeck() {
   cancelAnimationFrame(rafId);
-  engine = null;
+  match = null;
   battleScreen.classList.remove("active");
   resultModal.classList.add("hidden");
   loadoutScreen.classList.add("active");
@@ -546,10 +588,6 @@ function returnToDeck() {
 btnToDeck.addEventListener("click", returnToDeck);
 btnResultDeck.addEventListener("click", returnToDeck);
 btnPlayAgain.addEventListener("click", startBattle);
+window.addEventListener("resize", () => { if (renderer) renderer.resize(); });
 
-window.addEventListener("resize", () => {
-  if (renderer) renderer.resize();
-});
-
-// Initial render
 renderLoadout();

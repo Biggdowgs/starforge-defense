@@ -815,3 +815,23 @@ html, body {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+.mode-suboptions {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(245, 185, 66, 0.35);
+}
+.mode-suboptions.hidden { display: none; }
+.subopt-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 6px;
+}
+.subopt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+}

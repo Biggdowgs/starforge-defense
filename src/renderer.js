@@ -1,5 +1,18 @@
 import { CHAMPION_MAP, getChampionSprite } from "./data.js";
-import { ROWS, COLS, TRACK_POINTS, getTrackPosition, getBoardBounds, getTileCenter } from "./engine.js";
+import {
+  ROWS,
+  COLS,
+  TRACK_POINTS,
+  SOLO_BOARD_BOUNDS,
+  PVP_AI_VIEWPORT,
+  PVP_PLAYER_VIEWPORT,
+  COOP_TOP_BOARD,
+  COOP_BOT_BOARD,
+  COOP_TOP_TRACK,
+  COOP_BOT_TRACK,
+  getTrackPosition,
+  getTileCenter,
+} from "./engine.js";
 
 const imageCache = new Map();
 
@@ -18,9 +31,7 @@ export function preloadDeckSprites(deck) {
   const stars = [1, 3, 5, 7];
   for (const id of deck) {
     for (const s of stars) getImage(getChampionSprite(id, s));
-    if (CHAMPION_MAP[id] && CHAMPION_MAP[id].transcendent) {
-      getImage(getChampionSprite(id, 6));
-    }
+    if (CHAMPION_MAP[id] && CHAMPION_MAP[id].transcendent) getImage(getChampionSprite(id, 6));
   }
 }
 
@@ -42,114 +53,227 @@ export class GameRenderer {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
-  toPx(nx, ny) {
-    return { x: nx * this.width, y: ny * this.height };
+  getPlayerBoardPixelRect(modeId) {
+    if (modeId === "pvp") {
+      const vpTop = PVP_PLAYER_VIEWPORT.top * this.height;
+      const vpH = PVP_PLAYER_VIEWPORT.height * this.height;
+      const b = SOLO_BOARD_BOUNDS;
+      return { x: b.left * this.width, y: vpTop + b.top * vpH, w: b.width * this.width, h: b.height * vpH };
+    }
+    const b = modeId === "coop" ? COOP_BOT_BOARD : SOLO_BOARD_BOUNDS;
+    return { x: b.left * this.width, y: b.top * this.height, w: b.width * this.width, h: b.height * this.height };
   }
 
-  hitTestTile(px, py) {
-    const nx = px / this.width;
-    const ny = py / this.height;
-    const b = getBoardBounds();
-    if (nx < b.left || nx > b.left + b.width || ny < b.top || ny > b.top + b.height) return -1;
-    const c = Math.min(COLS - 1, Math.max(0, Math.floor(((nx - b.left) / b.width) * COLS)));
-    const r = Math.min(ROWS - 1, Math.max(0, Math.floor(((ny - b.top) / b.height) * ROWS)));
+  hitTestTile(px, py, modeId = 'blitz') {
+    const rect = this.getPlayerBoardPixelRect(modeId);
+    if (px < rect.x || px > rect.x + rect.w || py < rect.y || py > rect.y + rect.h) return -1;
+    const c = Math.min(COLS - 1, Math.max(0, Math.floor(((px - rect.x) / rect.w) * COLS)));
+    const r = Math.min(ROWS - 1, Math.max(0, Math.floor(((py - rect.y) / rect.h) * ROWS)));
     return r * COLS + c;
   }
 
-  draw(engine, uiState) {
+  draw(match, uiState) {
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle arena radial backdrop
     const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
     bg.addColorStop(0, "#151c30");
     bg.addColorStop(1, "#090c14");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    this.drawTrack(ctx, engine);
-    this.drawBoard(ctx, engine, uiState);
-    this.drawLinks(ctx, engine);
-    this.drawUnits(ctx, engine, uiState);
-    this.drawEnemies(ctx, engine);
-    this.drawProjectiles(ctx, engine);
-    this.drawEffects(ctx, engine);
-    this.drawDragGhost(ctx, engine, uiState);
+    if (match.modeId === "pvp") {
+      this.drawPvp(ctx, match, uiState);
+    } else if (match.modeId === "coop") {
+      this.drawCoop(ctx, match, uiState);
+    } else {
+      const vp = { x: 0, y: 0, w, h };
+      this.drawEngineInViewport(ctx, match.player, vp, uiState, true);
+    }
+
+    this.drawCrossEffects(ctx, match);
   }
 
-  drawTrack(ctx, engine) {
-    const pts = TRACK_POINTS.map((p) => this.toPx(p.x, p.y));
+  drawPvp(ctx, match, uiState) {
+    const w = this.width;
+    const h = this.height;
+    const aiVp = { x: 0, y: PVP_AI_VIEWPORT.top * h, w, h: PVP_AI_VIEWPORT.height * h };
+    const plVp = { x: 0, y: PVP_PLAYER_VIEWPORT.top * h, w, h: PVP_PLAYER_VIEWPORT.height * h };
+
+    this.drawEngineInViewport(ctx, match.ai, aiVp, null, false);
+    this.drawEngineInViewport(ctx, match.player, plVp, uiState, true);
+
+    // AI Opponent status pill at top
+    const aiHearts = '❤️'.repeat(match.ai.lives) + '🖤'.repeat(Math.max(0, 3 - match.ai.lives));
+    this.drawTopPill(ctx, w * 0.5, 13, match.aiLabel + '  •  SP ' + Math.floor(match.ai.sp) + '  •  ' + aiHearts, '#f43f5e');
+
+    // Split-screen VS divider
+    const divY = (PVP_AI_VIEWPORT.height + 0.01) * h;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(10, divY);
+    ctx.lineTo(w - 10, divY);
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(w * 0.5, divY, 13, 0, Math.PI * 2);
+    ctx.fillStyle = "#111624";
+    ctx.fill();
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#fde047";
+    ctx.font = "900 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("VS", w * 0.5, divY);
+    ctx.restore();
+  }
+
+  drawCoop(ctx, match, uiState) {
+    const w = this.width;
+    const h = this.height;
+    const vp = { x: 0, y: 0, w, h };
+
+    // Draw top & bottom tracks converging into the Shared Center Lane
+    this.drawPolylineTrack(ctx, COOP_TOP_TRACK, vp, match.ai.time, false);
+    this.drawPolylineTrack(ctx, COOP_BOT_TRACK, vp, match.player.time, true);
+
+    // Shared Center Lane label
+    ctx.save();
+    ctx.font = "800 9px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(253, 224, 71, 0.65)";
+    ctx.fillText("━━━ SHARED CO-OP BOSS LANE ━━━", w * 0.5, 0.455 * h - 13);
+    ctx.restore();
+
+    // Top AI Partner board & bottom Player board
+    this.drawBoard(ctx, match.ai, vp, null);
+    this.drawLinks(ctx, match.ai, vp);
+    this.drawUnits(ctx, match.ai, vp, null);
+
+    this.drawBoard(ctx, match.player, vp, uiState);
+    this.drawLinks(ctx, match.player, vp);
+    this.drawUnits(ctx, match.player, vp, uiState);
+
+    // Draw enemies, projectiles & effects from both engines
+    this.drawEnemies(ctx, match.ai, vp);
+    this.drawEnemies(ctx, match.player, vp);
+    this.drawProjectiles(ctx, match.ai, vp);
+    this.drawProjectiles(ctx, match.player, vp);
+    this.drawEffects(ctx, match.ai, vp);
+    this.drawEffects(ctx, match.player, vp);
+    if (uiState) this.drawDragGhost(ctx, match.player, vp, uiState);
+
+    // AI Partner top pill
+    this.drawTopPill(ctx, w * 0.5, 13, match.aiLabel + '  •  SP ' + Math.floor(match.ai.sp) + '  •  SHARED CO-OP', '#34d399');
+  }
+
+  drawTopPill(ctx, cx, cy, text, accentColor) {
+    ctx.save();
+    ctx.font = "800 10px sans-serif";
+    const tw = ctx.measureText(text).width + 18;
+    ctx.fillStyle = "rgba(11, 14, 23, 0.88)";
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.3;
+    this.roundRect(ctx, cx - tw / 2, cy - 10, tw, 20, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#f1f5f9";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, cx, cy);
+    ctx.restore();
+  }
+
+  drawEngineInViewport(ctx, engine, vp, uiState, interactive) {
+    this.drawPolylineTrack(ctx, engine.trackPoints, vp, engine.time, true);
+    this.drawBoard(ctx, engine, vp, interactive ? uiState : null);
+    this.drawLinks(ctx, engine, vp);
+    this.drawUnits(ctx, engine, vp, interactive ? uiState : null);
+    this.drawEnemies(ctx, engine, vp);
+    this.drawProjectiles(ctx, engine, vp);
+    this.drawEffects(ctx, engine, vp);
+    if (interactive && uiState) this.drawDragGhost(ctx, engine, vp, uiState);
+  }
+
+  vpToPx(nx, ny, vp) {
+    return { x: vp.x + nx * vp.w, y: vp.y + ny * vp.h };
+  }
+
+  drawPolylineTrack(ctx, trackPts, vp, time, drawExit) {
+    const pts = trackPts.map((p) => this.vpToPx(p.x, p.y, vp));
+    const scale = Math.min(vp.w, vp.h);
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Outer neon track glow
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
     ctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
-    ctx.lineWidth = Math.max(22, Math.min(34, this.width * 0.068));
+    ctx.lineWidth = Math.max(14, Math.min(30, scale * 0.068));
     ctx.stroke();
 
-    // Dark lane base
     ctx.strokeStyle = "#101728";
-    ctx.lineWidth = Math.max(16, Math.min(26, this.width * 0.052));
+    ctx.lineWidth = Math.max(10, Math.min(22, scale * 0.05));
     ctx.stroke();
 
-    // Animated center dashes
-    ctx.setLineDash([8, 12]);
-    ctx.lineDashOffset = -engine.time * 28;
+    ctx.setLineDash([7, 11]);
+    ctx.lineDashOffset = -time * 28;
     ctx.strokeStyle = "rgba(245, 185, 66, 0.35)";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Spawn & Exit portals
-    this.drawPortal(ctx, pts[0].x, pts[0].y, '#38bdf8', 'IN');
-    this.drawPortal(ctx, pts[3].x, pts[3].y, '#f43f5e', 'EXIT');
+    this.drawPortal(ctx, pts[0].x, pts[0].y, '#38bdf8', 'IN', Math.max(9, Math.min(13, scale * 0.032)));
+    if (drawExit) {
+      const last = pts[pts.length - 1];
+      this.drawPortal(ctx, last.x, last.y, '#f43f5e', 'EXIT', Math.max(9, Math.min(13, scale * 0.032)));
+    }
     ctx.restore();
   }
 
-  drawPortal(ctx, x, y, color, label) {
+  drawPortal(ctx, x, y, color, label, rad = 12) {
     ctx.beginPath();
-    ctx.arc(x, y, 13, 0, Math.PI * 2);
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(11, 14, 23, 0.9)";
     ctx.fill();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = color;
-    ctx.font = "800 8px sans-serif";
+    ctx.font = "800 7.5px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, x, y);
   }
 
-  drawBoard(ctx, engine, uiState) {
-    const b = getBoardBounds();
-    const bx = b.left * this.width;
-    const by = b.top * this.height;
-    const bw = b.width * this.width;
-    const bh = b.height * this.height;
+  drawBoard(ctx, engine, vp, uiState) {
+    const b = engine.boardBounds;
+    const bx = vp.x + b.left * vp.w;
+    const by = vp.y + b.top * vp.h;
+    const bw = b.width * vp.w;
+    const bh = b.height * vp.h;
     const cw = bw / COLS;
     const ch = bh / ROWS;
 
-    // Board frame
     ctx.fillStyle = "rgba(13, 18, 32, 0.92)";
-    ctx.strokeStyle = "rgba(245, 185, 66, 0.35)";
-    ctx.lineWidth = 1.5;
-    this.roundRect(ctx, bx - 5, by - 5, bw + 10, bh + 10, 12);
+    ctx.strokeStyle = uiState ? "rgba(245, 185, 66, 0.35)" : "rgba(148, 163, 184, 0.25)";
+    ctx.lineWidth = 1.4;
+    this.roundRect(ctx, bx - 4, by - 4, bw + 8, bh + 8, 10);
     ctx.fill();
     ctx.stroke();
 
-    const activeDrag = uiState.dragFromIdx >= 0 ? uiState.dragFromIdx : uiState.selectedIdx;
+    const activeDrag = uiState ? (uiState.dragFromIdx >= 0 ? uiState.dragFromIdx : uiState.selectedIdx) : -1;
 
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const idx = r * COLS + c;
-        const pad = 3;
+        const pad = 2.5;
         const tx = bx + c * cw + pad;
         const ty = by + r * ch + pad;
         const tw = cw - pad * 2;
@@ -157,7 +281,7 @@ export class GameRenderer {
 
         let fill = "#161e33";
         let stroke = "rgba(255,255,255,0.09)";
-        let lw = 1.2;
+        let lw = 1.1;
 
         if (engine.boardId === "apex-furnace" && r === 1 && c >= 1 && c <= 3) {
           fill = "rgba(251, 146, 60, 0.16)";
@@ -167,68 +291,68 @@ export class GameRenderer {
           stroke = "rgba(56, 189, 248, 0.55)";
         }
 
-        if (activeDrag >= 0 && engine.canMerge(activeDrag, idx)) {
-          fill = "rgba(253, 224, 71, 0.22)";
-          stroke = "#fde047";
-          lw = 2.4;
-        } else if (idx === uiState.selectedIdx || idx === uiState.swapFirstIdx) {
-          stroke = "#38bdf8";
-          lw = 2.4;
-        } else if (uiState.targetingMode && engine.grid[idx]) {
-          stroke = "#f472b6";
-          lw = 2;
+        if (uiState) {
+          if (activeDrag >= 0 && engine.canMerge(activeDrag, idx)) {
+            fill = "rgba(253, 224, 71, 0.22)";
+            stroke = "#fde047";
+            lw = 2.2;
+          } else if (idx === uiState.selectedIdx || idx === uiState.swapFirstIdx) {
+            stroke = "#38bdf8";
+            lw = 2.2;
+          } else if (uiState.targetingMode && engine.grid[idx]) {
+            stroke = "#f472b6";
+            lw = 1.8;
+          }
         }
 
         ctx.fillStyle = fill;
         ctx.strokeStyle = stroke;
         ctx.lineWidth = lw;
-        this.roundRect(ctx, tx, ty, tw, th, 8);
+        this.roundRect(ctx, tx, ty, tw, th, 6);
         ctx.fill();
         ctx.stroke();
       }
     }
   }
 
-  drawLinks(ctx, engine) {
+  drawLinks(ctx, engine, vp) {
     ctx.save();
-    // Kaelis orthogonal links
     for (const [a, b] of engine.synergy.kaelisLinks) {
-      const pa = this.toPx(getTileCenter(a).x, getTileCenter(a).y);
-      const pb = this.toPx(getTileCenter(b).x, getTileCenter(b).y);
+      const pa = this.vpToPx(engine.tileCenter(a).x, engine.tileCenter(a).y, vp);
+      const pb = this.vpToPx(engine.tileCenter(b).x, engine.tileCenter(b).y, vp);
       ctx.beginPath();
       ctx.moveTo(pa.x, pa.y);
       ctx.lineTo(pb.x, pb.y);
       ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3;
       ctx.stroke();
     }
-    // Petalia & Lunessa aura links
     for (const link of engine.synergy.auraLinks) {
-      const pa = this.toPx(getTileCenter(link.from).x, getTileCenter(link.from).y);
-      const pb = this.toPx(getTileCenter(link.to).x, getTileCenter(link.to).y);
+      const pa = this.vpToPx(engine.tileCenter(link.from).x, engine.tileCenter(link.from).y, vp);
+      const pb = this.vpToPx(engine.tileCenter(link.to).x, engine.tileCenter(link.to).y, vp);
       ctx.beginPath();
       ctx.moveTo(pa.x, pa.y);
       ctx.lineTo(pb.x, pb.y);
       ctx.strokeStyle = link.color;
-      ctx.globalAlpha = 0.28;
-      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.25;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  drawUnits(ctx, engine, uiState) {
-    const b = getBoardBounds();
-    const cw = (b.width * this.width) / COLS;
-    const ch = (b.height * this.height) / ROWS;
+  drawUnits(ctx, engine, vp, uiState) {
+    const b = engine.boardBounds;
+    const cw = (b.width * vp.w) / COLS;
+    const ch = (b.height * vp.h) / ROWS;
 
     for (let i = 0; i < engine.grid.length; i++) {
       const u = engine.grid[i];
       if (!u) continue;
-      if (i === uiState.dragFromIdx) continue;
-      const c = getTileCenter(i);
-      const p = this.toPx(c.x, c.y);
-      this.drawSingleUnit(ctx, engine, u, p.x, p.y, cw - 10, ch - 10, i);
+      if (uiState && i === uiState.dragFromIdx) continue;
+      const c = engine.tileCenter(i);
+      const p = this.vpToPx(c.x, c.y, vp);
+      this.drawSingleUnit(ctx, engine, u, p.x, p.y, cw - 7, ch - 7, i);
     }
   }
 
@@ -241,142 +365,111 @@ export class GameRenderer {
     const y = cy - cardH / 2;
 
     ctx.save();
-
-    // Special animated glow for Transcendent 7★ or active Solenne/Lunessa
     if (isTrans) {
       const pulse = 0.55 + 0.45 * Math.sin(engine.time * 5);
       ctx.shadowColor = '#e879f9';
-      ctx.shadowBlur = 14 + pulse * 10;
+      ctx.shadowBlur = 12 + pulse * 8;
     } else if (u.id === "solenne-pyra" && engine.synergy.solenneActive) {
       ctx.shadowColor = '#fb923c';
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 12;
     } else if (u.id === "lunessa-moon" && engine.synergy.lunessaActive) {
       ctx.shadowColor = '#c084fc';
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 12;
     }
 
-    // Clip portrait inside rounded card
-    this.roundRect(ctx, x, y, cardW, cardH, 7);
+    this.roundRect(ctx, x, y, cardW, cardH, 6);
     ctx.save();
     ctx.clip();
     const img = getImage(getChampionSprite(u.id, u.star));
-    if (img) {
-      ctx.drawImage(img, x, y, cardW, cardH);
-    } else {
-      ctx.fillStyle = def.color;
-      ctx.fillRect(x, y, cardW, cardH);
-    }
+    if (img) ctx.drawImage(img, x, y, cardW, cardH);
+    else { ctx.fillStyle = def.color; ctx.fillRect(x, y, cardW, cardH); }
 
-    // Bottom gradient for crisp star pips
-    const grad = ctx.createLinearGradient(x, y + cardH * 0.62, x, y + cardH);
+    const grad = ctx.createLinearGradient(x, y + cardH * 0.6, x, y + cardH);
     grad.addColorStop(0, "rgba(7,9,15,0)");
     grad.addColorStop(1, "rgba(7,9,15,0.92)");
     ctx.fillStyle = grad;
-    ctx.fillRect(x, y + cardH * 0.62, cardW, cardH * 0.38);
+    ctx.fillRect(x, y + cardH * 0.6, cardW, cardH * 0.4);
     ctx.restore();
 
-    // Card border
-    this.roundRect(ctx, x, y, cardW, cardH, 7);
+    this.roundRect(ctx, x, y, cardW, cardH, 6);
     ctx.strokeStyle = isTrans ? '#e879f9' : def.rarity === 'legendary' ? '#f5b942' : def.rarity === 'rare' ? '#34d399' : '#7dd3fc';
-    ctx.lineWidth = isTrans ? 2.6 : 1.6;
+    ctx.lineWidth = isTrans ? 2.2 : 1.4;
     ctx.stroke();
     ctx.shadowBlur = 0;
 
-    // Star badge / pips at bottom
-    ctx.font = "900 " + Math.max(9, Math.floor(cardW * 0.22)) + "px sans-serif";
+    ctx.font = "900 " + Math.max(8, Math.floor(cardW * 0.24)) + "px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
     ctx.fillStyle = isTrans ? "#f0abfc" : "#fde047";
-    const starLabel = isTrans ? "✦7★" : u.star + "★";
-    ctx.fillText(starLabel, cx, y + cardH - 2);
+    ctx.fillText(isTrans ? "✦7★" : u.star + "★", cx, y + cardH - 1.5);
 
-    // Top-right synergy badge (Cassia combo / Aurelia timer / Solenne active)
     if (u.id === "aurelia-verdant" && u.star < 7) {
       const lv = engine.levels[u.id] || 1;
       const dur = Math.max(6.5, 15.0 - 0.7 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.2 : 0));
       const pct = Math.min(1, u.timer / dur);
       ctx.fillStyle = "rgba(0,0,0,0.65)";
-      ctx.fillRect(x + 3, y + 3, cardW - 6, 4);
+      ctx.fillRect(x + 2, y + 2, cardW - 4, 3);
       ctx.fillStyle = "#34d399";
-      ctx.fillRect(x + 3, y + 3, (cardW - 6) * pct, 4);
+      ctx.fillRect(x + 2, y + 2, (cardW - 4) * pct, 3);
     } else if (u.id === "cassia-combo" && engine.cassiaCombo > 0) {
       ctx.fillStyle = "rgba(7,9,15,0.82)";
-      this.roundRect(ctx, x + 2, y + 2, 24, 13, 4);
+      this.roundRect(ctx, x + 2, y + 2, 22, 12, 4);
       ctx.fill();
       ctx.fillStyle = "#fb7185";
-      ctx.font = "800 9px sans-serif";
+      ctx.font = "800 8px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("×" + engine.cassiaCombo, x + 14, y + 8.5);
+      ctx.fillText("×" + engine.cassiaCombo, x + 13, y + 8);
     }
 
-    // Orbitra spinning orbs!
     if (u.id === "orbitra-vale" && tileIdx >= 0) {
-      const orbitR = Math.min(cardW, cardH) * 0.62;
+      const orbitR = Math.min(cardW, cardH) * 0.6;
       for (let k = 0; k < u.star; k++) {
         const ang = u.orbitAngle + (k * Math.PI * 2) / u.star;
-        const ox = cx + Math.cos(ang) * orbitR;
-        const oy = cy + Math.sin(ang) * orbitR;
         ctx.beginPath();
-        ctx.arc(ox, oy, 3.6, 0, Math.PI * 2);
+        ctx.arc(cx + Math.cos(ang) * orbitR, cy + Math.sin(ang) * orbitR, 3, 0, Math.PI * 2);
         ctx.fillStyle = "#22d3ee";
         ctx.fill();
       }
     }
-
     ctx.restore();
   }
 
-  drawEnemies(ctx, engine) {
-    const scale = Math.min(this.width, this.height);
+  drawEnemies(ctx, engine, vp) {
+    const scale = Math.min(vp.w, vp.h);
     for (const e of engine.enemies) {
-      const np = getTrackPosition(e.t);
-      const p = this.toPx(np.x, np.y);
-      const r = Math.max(7, e.radius * scale);
+      const np = engine.enemyPos(e);
+      const p = this.vpToPx(np.x, np.y, vp);
+      const r = Math.max(5.5, e.radius * scale);
 
       ctx.save();
-      // Boss aura
       if (e.isBoss) {
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r + 5 + Math.sin(engine.time * 6) * 2, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, r + 4 + Math.sin(engine.time * 6) * 1.5, 0, Math.PI * 2);
         ctx.strokeStyle = e.color;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.8;
         ctx.stroke();
       }
-
-      // Enemy body
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.fillStyle = e.freezeTimer > 0 ? '#7dd3fc' : e.color;
       ctx.fill();
-      ctx.strokeStyle = e.crackTimer > 0 ? "#fde047" : "#0b0e17";
-      ctx.lineWidth = e.crackTimer > 0 ? 2.5 : 1.6;
+      ctx.strokeStyle = e.crackTimer > 0 ? "#fde047" : e.isPressure ? "#f0abfc" : "#0b0e17";
+      ctx.lineWidth = e.crackTimer > 0 || e.isPressure ? 2 : 1.3;
       ctx.stroke();
 
-      // Shield ring
       if (e.shield > 0) {
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r + 3, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, r + 2.5, 0, Math.PI * 2);
         ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.8;
         ctx.stroke();
       }
 
-      // Status dots (burn / venom / slow)
-      if (e.burnTimer > 0) {
-        ctx.beginPath(); ctx.arc(p.x - r * 0.6, p.y - r * 0.6, 3, 0, Math.PI * 2);
-        ctx.fillStyle = "#ff6b35"; ctx.fill();
-      }
-      if (e.venomStacks > 0) {
-        ctx.beginPath(); ctx.arc(p.x + r * 0.6, p.y - r * 0.6, 3, 0, Math.PI * 2);
-        ctx.fillStyle = "#4ade80"; ctx.fill();
-      }
-
-      // HP bar
-      const bw = Math.max(22, r * 2.4);
-      const bh = e.isBoss ? 5 : 3.5;
+      const bw = Math.max(18, r * 2.3);
+      const bh = e.isBoss ? 4.5 : 3;
       const bx = p.x - bw / 2;
-      const by = p.y - r - 8;
+      const by = p.y - r - 6;
       ctx.fillStyle = "rgba(0,0,0,0.75)";
       ctx.fillRect(bx, by, bw, bh);
       const hpPct = Math.max(0, Math.min(1, e.hp / e.maxHp));
@@ -386,41 +479,41 @@ export class GameRenderer {
     }
   }
 
-  drawProjectiles(ctx, engine) {
+  drawProjectiles(ctx, engine, vp) {
     for (const proj of engine.projectiles) {
-      const p = this.toPx(proj.x, proj.y);
+      const p = this.vpToPx(proj.x, proj.y, vp);
       ctx.beginPath();
-      ctx.arc(p.x, p.y, proj.size, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, Math.max(2.5, proj.size * 0.85), 0, Math.PI * 2);
       ctx.fillStyle = proj.color;
       ctx.fill();
     }
   }
 
-  drawEffects(ctx, engine) {
-    const scale = Math.min(this.width, this.height);
+  drawEffects(ctx, engine, vp) {
+    const scale = Math.min(vp.w, vp.h);
     for (const fx of engine.effects) {
       const alpha = Math.max(0, 1 - fx.t / fx.dur);
       ctx.save();
       ctx.globalAlpha = alpha;
       if (fx.type === "beam") {
-        const a = this.toPx(fx.x1, fx.y1);
-        const b = this.toPx(fx.x2, fx.y2);
+        const a = this.vpToPx(fx.x1, fx.y1, vp);
+        const b = this.vpToPx(fx.x2, fx.y2, vp);
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.strokeStyle = fx.color;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.6;
         ctx.stroke();
       } else if (fx.type === "ring") {
-        const p = this.toPx(fx.x, fx.y);
+        const p = this.vpToPx(fx.x, fx.y, vp);
         ctx.beginPath();
         ctx.arc(p.x, p.y, fx.maxR * scale * (fx.t / fx.dur), 0, Math.PI * 2);
         ctx.strokeStyle = fx.color;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.2;
         ctx.stroke();
       } else if (fx.type === "text") {
-        const p = this.toPx(fx.x, fx.y - 0.04 * (fx.t / fx.dur));
-        ctx.font = "800 11px sans-serif";
+        const p = this.vpToPx(fx.x, fx.y - 0.04 * (fx.t / fx.dur), vp);
+        ctx.font = "800 10px sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = fx.color;
         ctx.fillText(fx.text, p.x, p.y);
@@ -429,13 +522,41 @@ export class GameRenderer {
     }
   }
 
-  drawDragGhost(ctx, engine, uiState) {
+  drawCrossEffects(ctx, match) {
+    for (const fx of match.crossEffects) {
+      const progress = Math.min(1, fx.t / fx.dur);
+      const alpha = Math.max(0, 1 - progress * 0.85);
+      const x1 = fx.x1 * this.width;
+      const y1 = fx.y1 * this.height;
+      const x2 = fx.x2 * this.width;
+      const y2 = fx.y2 * this.height;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = 4;
+      ctx.shadowColor = fx.color;
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+      const mx = x1 + (x2 - x1) * progress;
+      const my = y1 + (y2 - y1) * progress;
+      ctx.beginPath();
+      ctx.arc(mx, my, 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  drawDragGhost(ctx, engine, vp, uiState) {
     if (uiState.dragFromIdx < 0) return;
     const u = engine.grid[uiState.dragFromIdx];
     if (!u) return;
-    const b = getBoardBounds();
-    const cw = (b.width * this.width) / COLS;
-    const ch = (b.height * this.height) / ROWS;
+    const b = engine.boardBounds;
+    const cw = (b.width * vp.w) / COLS;
+    const ch = (b.height * vp.h) / ROWS;
     ctx.save();
     ctx.globalAlpha = 0.88;
     this.drawSingleUnit(ctx, engine, u, uiState.dragX, uiState.dragY, cw, ch, -1);

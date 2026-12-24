@@ -543,18 +543,102 @@ export const MODES = [
   {
     id: "blitz",
     name: "Quick Blitz",
-    subtitle: "10 Waves • Bosses at Wave 5 & 10",
+    subtitle: "Solo 10 Waves • Bosses at 5 & 10",
     maxWaves: 10,
   },
   {
     id: "endless",
     name: "Endless Marathon",
-    subtitle: "Infinite Waves • Boss every 5 Waves",
+    subtitle: "Solo Infinite • Boss every 5 Waves",
+    maxWaves: Infinity,
+  },
+  {
+    id: "pvp",
+    name: "PvP vs AI",
+    subtitle: "1v1 Split-Screen • Outlast the AI",
+    maxWaves: Infinity,
+  },
+  {
+    id: "coop",
+    name: "Co-op w/ AI",
+    subtitle: "Shared Center Lane • Endless Co-op",
     maxWaves: Infinity,
   },
 ];
 
-export const SP_UPGRADE_COSTS = [100, 200, 400, 700]; // Lv 1->2, 2->3, 3->4, 4->5
+export const AI_DIFFICULTIES = [
+  {
+    id: "easy",
+    name: "Easy",
+    icon: "🟢",
+    desc: "Slower reactions & basic merges. Great for testing decks.",
+    interval: 1.55,
+    usesCommander: false,
+    smartCounts: false,
+  },
+  {
+    id: "normal",
+    name: "Normal",
+    icon: "🟡",
+    desc: "Steady summons, smart merges & SP Lv.1–5 upgrades.",
+    interval: 0.85,
+    usesCommander: true,
+    smartCounts: false,
+  },
+  {
+    id: "hard",
+    name: "Hard",
+    icon: "🔴",
+    desc: "Fast optimal merges, Mimelle copies, count locks & active Commander.",
+    interval: 0.44,
+    usesCommander: true,
+    smartCounts: true,
+  },
+];
+
+export const COOP_PARTNERS = [
+  {
+    id: "support",
+    name: "Support Partner",
+    icon: "🛡️",
+    desc: "Nyxara + Brinelle + Mimelle + Mintara + Aurelia. Feeds you +1★ boosts & freezes the shared lane!",
+    champions: ["nyxara-blade", "brinelle-frost", "mimelle-jinx", "mintara-coil", "aurelia-verdant"],
+    board: "tactical-forge",
+    commander: "tidebreaker",
+  },
+  {
+    id: "carry",
+    name: "Carry Partner",
+    icon: "🔥",
+    desc: "Solenne + Lunessa + Aurelia + Mimelle + Mintara. Heavy DPS partner for deep Co-op waves!",
+    champions: ["solenne-pyra", "lunessa-moon", "aurelia-verdant", "mimelle-jinx", "mintara-coil"],
+    board: "apex-furnace",
+    commander: "overcharger",
+  },
+];
+
+export const PVP_AI_DECKS = [
+  {
+    name: "Solar Assassin AI",
+    champions: ["solenne-pyra", "nyxara-blade", "aurelia-verdant", "mimelle-jinx", "mintara-coil"],
+    board: "tactical-forge",
+    commander: "overcharger",
+  },
+  {
+    name: "Kaelis Frost AI",
+    champions: ["kaelis-gearhart", "lunessa-moon", "brinelle-frost", "aurelia-verdant", "mintara-coil"],
+    board: "overclock-grid",
+    commander: "tidebreaker",
+  },
+  {
+    name: "Chaos Venom AI",
+    champions: ["ravelle-nocturne", "sylvara-thorn", "nyxara-blade", "mimelle-jinx", "coin-sprite"],
+    board: "apex-furnace",
+    commander: "alchemist",
+  },
+];
+
+export const SP_UPGRADE_COSTS = [100, 200, 400, 700];
 
 export const BOSS_TYPES = [
   {

@@ -1,61 +1,99 @@
-import { CHAMPION_MAP, ARENA_BOARDS, COMMANDERS, MODES, SP_UPGRADE_COSTS, BOSS_TYPES } from "./data.js";
+import {
+  CHAMPION_MAP,
+  ARENA_BOARDS,
+  COMMANDERS,
+  MODES,
+  SP_UPGRADE_COSTS,
+  BOSS_TYPES,
+  COOP_PARTNERS,
+  PVP_AI_DECKS,
+} from "./data.js";
+import { AIController } from "./ai.js";
 
 export const ROWS = 3;
 export const COLS = 5;
 
+// Solo full-screen track & board bounds (normalized 0..1)
 export const TRACK_POINTS = [
   { x: 0.07, y: 0.08 },
   { x: 0.07, y: 0.90 },
   { x: 0.93, y: 0.90 },
   { x: 0.93, y: 0.08 },
 ];
+export const SOLO_BOARD_BOUNDS = { left: 0.15, top: 0.13, width: 0.70, height: 0.66 };
 
-const SEG_LENGTHS = [
-  Math.hypot(TRACK_POINTS[1].x - TRACK_POINTS[0].x, TRACK_POINTS[1].y - TRACK_POINTS[0].y),
-  Math.hypot(TRACK_POINTS[2].x - TRACK_POINTS[1].x, TRACK_POINTS[2].y - TRACK_POINTS[1].y),
-  Math.hypot(TRACK_POINTS[3].x - TRACK_POINTS[2].x, TRACK_POINTS[3].y - TRACK_POINTS[2].y),
+// PvP split-screen bounds (Top 36% AI, Bottom 62% Player)
+export const PVP_AI_VIEWPORT = { top: 0.0, height: 0.36 };
+export const PVP_PLAYER_VIEWPORT = { top: 0.38, height: 0.62 };
+
+// Co-op shared-center bounds (Top AI Partner, Middle Shared Lane, Bottom Player)
+export const COOP_TOP_BOARD = { left: 0.16, top: 0.07, width: 0.68, height: 0.30 };
+export const COOP_BOT_BOARD = { left: 0.16, top: 0.54, width: 0.68, height: 0.36 };
+export const COOP_TOP_TRACK = [
+  { x: 0.07, y: 0.07 },
+  { x: 0.07, y: 0.455 },
+  { x: 0.93, y: 0.455 },
 ];
-const TOTAL_TRACK_LEN = SEG_LENGTHS[0] + SEG_LENGTHS[1] + SEG_LENGTHS[2];
+export const COOP_BOT_TRACK = [
+  { x: 0.07, y: 0.91 },
+  { x: 0.07, y: 0.455 },
+  { x: 0.93, y: 0.455 },
+];
+export const COOP_MERGE_T = 0.31;
 
-export function getTrackPosition(t) {
+export function getPolylinePosition(points, t) {
   const clamped = Math.max(0, Math.min(1, t));
-  let dist = clamped * TOTAL_TRACK_LEN;
-  for (let i = 0; i < SEG_LENGTHS.length; i++) {
-    if (dist <= SEG_LENGTHS[i] || i === SEG_LENGTHS.length - 1) {
-      const ratio = SEG_LENGTHS[i] > 0 ? dist / SEG_LENGTHS[i] : 0;
-      const a = TRACK_POINTS[i];
-      const b = TRACK_POINTS[i + 1];
+  const segs = [];
+  let total = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const len = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
+    segs.push(len);
+    total += len;
+  }
+  let dist = clamped * total;
+  for (let i = 0; i < segs.length; i++) {
+    if (dist <= segs[i] || i === segs.length - 1) {
+      const ratio = segs[i] > 0 ? dist / segs[i] : 0;
+      const a = points[i];
+      const b = points[i + 1];
       return { x: a.x + (b.x - a.x) * ratio, y: a.y + (b.y - a.y) * ratio };
     }
-    dist -= SEG_LENGTHS[i];
+    dist -= segs[i];
   }
-  return { ...TRACK_POINTS[3] };
+  return { ...points[points.length - 1] };
+}
+
+export function getTrackPosition(t, trackPoints = TRACK_POINTS) {
+  return getPolylinePosition(trackPoints, t);
 }
 
 export function getBoardBounds() {
-  return { left: 0.15, top: 0.13, width: 0.70, height: 0.66 };
+  return SOLO_BOARD_BOUNDS;
 }
 
-export function getTileCenter(idx) {
+export function getTileCenter(idx, bounds = SOLO_BOARD_BOUNDS) {
   const r = Math.floor(idx / COLS);
   const c = idx % COLS;
-  const b = getBoardBounds();
-  const cw = b.width / COLS;
-  const ch = b.height / ROWS;
+  const cw = bounds.width / COLS;
+  const ch = bounds.height / ROWS;
   return {
-    x: b.left + (c + 0.5) * cw,
-    y: b.top + (r + 0.5) * ch,
+    x: bounds.left + (c + 0.5) * cw,
+    y: bounds.top + (r + 0.5) * ch,
   };
 }
 
 let nextEntityId = 1;
 
 export class GameEngine {
-  constructor({ deck, boardId, commanderId, modeId }) {
+  constructor({ deck, boardId, commanderId, modeId, side = 'solo', boardBounds = SOLO_BOARD_BOUNDS, trackPoints = TRACK_POINTS, hooks = {} }) {
     this.deck = [...deck];
     this.boardId = boardId;
     this.commanderId = commanderId;
     this.modeId = modeId;
+    this.side = side;
+    this.boardBounds = boardBounds;
+    this.trackPoints = trackPoints;
+    this.hooks = hooks;
 
     this.boardDef = ARENA_BOARDS.find((b) => b.id === boardId) || ARENA_BOARDS[0];
     this.commanderDef = COMMANDERS.find((c) => c.id === commanderId) || COMMANDERS[0];
@@ -86,6 +124,7 @@ export class GameEngine {
     this.peakStar = 1;
     this.transcendentCount = 0;
     this.kills = 0;
+    this.killCounterForPressure = 0;
 
     this.commanderCd = 0;
     this.boardSkillCd = 0;
@@ -108,6 +147,14 @@ export class GameEngine {
     this.bannerTimer = 0;
     this.time = 0;
     this.recomputeSynergies();
+  }
+
+  tileCenter(idx) {
+    return getTileCenter(idx, this.boardBounds);
+  }
+
+  enemyPos(e) {
+    return getTrackPosition(e.t, e.trackPoints || this.trackPoints);
   }
 
   getSummonCost() {
@@ -162,9 +209,7 @@ export class GameEngine {
   summon() {
     if (this.status !== "playing") return false;
     const emptyIndices = [];
-    for (let i = 0; i < this.grid.length; i++) {
-      if (!this.grid[i]) emptyIndices.push(i);
-    }
+    for (let i = 0; i < this.grid.length; i++) if (!this.grid[i]) emptyIndices.push(i);
     if (emptyIndices.length === 0) return false;
     const cost = this.getSummonCost();
     if (this.sp < cost) return false;
@@ -177,7 +222,7 @@ export class GameEngine {
     const champId = this.rollRandomDeckChampion();
     this.grid[idx] = this.createUnit(champId, 1);
 
-    const pos = getTileCenter(idx);
+    const pos = this.tileCenter(idx);
     this.addRing(pos.x, pos.y, 0.055, CHAMPION_MAP[champId].color, 0.35);
     this.recomputeSynergies();
     return true;
@@ -198,14 +243,12 @@ export class GameEngine {
     if (!this.canMerge(fromIdx, toIdx)) return false;
     const a = this.grid[fromIdx];
     const b = this.grid[toIdx];
-    const pos = getTileCenter(toIdx);
+    const pos = this.tileCenter(toIdx);
 
     if (a.id === "mimelle-jinx" && b.id !== "mimelle-jinx") {
       const lv = this.levels["mimelle-jinx"] || 1;
       const copy = this.createUnit(b.id, a.star);
-      if (a.star >= 5 || lv >= 2) {
-        copy.speedBuffTimer = lv >= 4 || a.star >= 5 ? 6.0 : 4.0;
-      }
+      if (a.star >= 5 || lv >= 2) copy.speedBuffTimer = lv >= 4 || a.star >= 5 ? 6.0 : 4.0;
       this.grid[fromIdx] = copy;
       if (lv >= 3) {
         const refund = lv >= 5 ? 45 : 20;
@@ -227,7 +270,11 @@ export class GameEngine {
     }
 
     if (mergedId === "nyxara-blade") {
-      this.triggerNyxaraMerge(a.star, toIdx);
+      if (this.hooks.onNyxaraMerge) {
+        this.hooks.onNyxaraMerge(this, a.star, toIdx);
+      } else {
+        this.triggerNyxaraMergeSolo(a.star, toIdx);
+      }
     }
 
     if (this.boardId === "tactical-forge") {
@@ -250,7 +297,7 @@ export class GameEngine {
     return true;
   }
 
-  triggerNyxaraMerge(mergeStar, excludeIdx) {
+  triggerNyxaraMergeSolo(mergeStar, excludeIdx) {
     const lv = this.levels["nyxara-blade"] || 1;
     const pct = lv >= 2 ? 0.20 : 0.15;
     for (const e of this.enemies) {
@@ -259,21 +306,57 @@ export class GameEngine {
       if (lv >= 2) e.slowTimer = Math.max(e.slowTimer, 2.5);
     }
     const boostCount = mergeStar >= 5 || (lv >= 4 && Math.random() < 0.35) ? 2 : 1;
+    this.boostRandomAllies(boostCount, excludeIdx);
+    if (lv >= 5) this.sp += 60;
+  }
+
+  boostRandomAllies(count, excludeIdx = -1) {
     const candidates = [];
     for (let i = 0; i < this.grid.length; i++) {
       if (i !== excludeIdx && this.grid[i] && this.grid[i].star < 7) candidates.push(i);
     }
-    for (let k = 0; k < boostCount && candidates.length > 0; k++) {
+    const boostedIndices = [];
+    for (let k = 0; k < count && candidates.length > 0; k++) {
       const pickPos = Math.floor(Math.random() * candidates.length);
       const idx = candidates.splice(pickPos, 1)[0];
       const u = this.grid[idx];
       u.star = Math.min(7, u.star + 1);
       if (u.star > this.peakStar) this.peakStar = u.star;
-      const p = getTileCenter(idx);
-      this.addRing(p.x, p.y, 0.07, "#a855f7", 0.5);
-      this.addText(p.x, p.y - 0.02, "+1★", "#e879f9");
+      const def = CHAMPION_MAP[u.id];
+      if (u.star === 7 && def && def.transcendent) {
+        this.transcendentCount++;
+        this.showBanner("✨ TRANSCENDENT AWAKENED: " + def.name + "!", 3.0);
+      }
+      const p = this.tileCenter(idx);
+      this.addRing(p.x, p.y, 0.075, "#4ade80", 0.55);
+      this.addText(p.x, p.y - 0.02, "+1★!", "#4ade80");
+      boostedIndices.push(idx);
     }
-    if (lv >= 5) this.sp += 60;
+    if (boostedIndices.length > 0) this.recomputeSynergies();
+    return boostedIndices;
+  }
+
+  receiveAssassinStrike(count = 1) {
+    const candidates = [];
+    for (let i = 0; i < this.grid.length; i++) if (this.grid[i]) candidates.push(i);
+    const hitIndices = [];
+    for (let k = 0; k < count && candidates.length > 0; k++) {
+      const pickPos = Math.floor(Math.random() * candidates.length);
+      const idx = candidates.splice(pickPos, 1)[0];
+      const u = this.grid[idx];
+      const p = this.tileCenter(idx);
+      if (u.star <= 1) {
+        this.grid[idx] = null;
+        this.addText(p.x, p.y, "DESTROYED!", "#f43f5e");
+      } else {
+        u.star--;
+        this.addText(p.x, p.y, "-1★!", "#c084fc");
+      }
+      this.addRing(p.x, p.y, 0.08, "#a855f7", 0.55);
+      hitIndices.push(idx);
+    }
+    if (hitIndices.length > 0) this.recomputeSynergies();
+    return hitIndices;
   }
 
   upgradeChampion(champId) {
@@ -283,11 +366,11 @@ export class GameEngine {
     this.sp -= cost;
     this.levels[champId] = (this.levels[champId] || 1) + 1;
     this.recomputeSynergies();
-    this.showBanner("⬆ " + CHAMPION_MAP[champId].name + " upgraded to Lv." + this.levels[champId] + "!", 1.8);
+    this.showBanner("⬆ " + CHAMPION_MAP[champId].name + " Lv." + this.levels[champId] + "!", 1.8);
     return true;
   }
 
-  useCommander(targetIdx = null) {
+  useCommander(targetIdx = null, extraEnemies = []) {
     if (this.status !== "playing" || this.commanderCd > 0) return false;
     const cmd = this.commanderDef;
 
@@ -295,7 +378,7 @@ export class GameEngine {
       if (targetIdx === null || !this.grid[targetIdx] || this.grid[targetIdx].star <= 1) return false;
       this.grid[targetIdx].star--;
       this.sp += 150;
-      const p = getTileCenter(targetIdx);
+      const p = this.tileCenter(targetIdx);
       this.addRing(p.x, p.y, 0.07, "#38bdf8", 0.5);
       this.addText(p.x, p.y, "-1★ +150 SP", "#38bdf8");
     } else if (cmd.id === "shatter") {
@@ -303,7 +386,7 @@ export class GameEngine {
       const old = this.grid[targetIdx];
       const newId = this.rollRandomDeckChampion(old.id);
       this.grid[targetIdx] = this.createUnit(newId, old.star);
-      const p = getTileCenter(targetIdx);
+      const p = this.tileCenter(targetIdx);
       this.addRing(p.x, p.y, 0.07, "#f472b6", 0.5);
       this.addText(p.x, p.y, "REROLLED!", "#f472b6");
     } else if (cmd.id === "alchemist") {
@@ -311,12 +394,14 @@ export class GameEngine {
       this.alchemistBuffTimer = 10.0;
       this.showBanner("🧪 Alchemist: +200 SP & 2× Kill SP for 10s!", 2.5);
     } else if (cmd.id === "tidebreaker") {
-      for (const e of this.enemies) {
+      const allTargets = [...this.enemies, ...extraEnemies];
+      for (const e of allTargets) {
+        if (e.dead) continue;
         e.freezeTimer = Math.max(e.freezeTimer, 4.0);
         const dmg = e.maxHp * (e.isBoss ? 0.08 : 0.15);
         this.damageEnemy(e, dmg, this.deck[0]);
       }
-      this.showBanner("❄️ Tidebreaker: All enemies frozen for 4s!", 2.2);
+      this.showBanner("❄️ Tidebreaker: Enemies frozen for 4s!", 2.2);
     } else if (cmd.id === "broker") {
       this.brokerDiscountCharges += 3;
       this.showBanner("💎 Broker: Next 3 summons cost 50% SP!", 2.2);
@@ -337,8 +422,8 @@ export class GameEngine {
     this.grid[idxA] = this.grid[idxB];
     this.grid[idxB] = tmp;
     this.boardSkillCd = 20;
-    const pA = getTileCenter(idxA);
-    const pB = getTileCenter(idxB);
+    const pA = this.tileCenter(idxA);
+    const pB = this.tileCenter(idxB);
     this.addRing(pA.x, pA.y, 0.06, "#22d3ee", 0.45);
     this.addRing(pB.x, pB.y, 0.06, "#22d3ee", 0.45);
     this.recomputeSynergies();
@@ -511,7 +596,8 @@ export class GameEngine {
     };
   }
 
-  startWave() {
+  startWave(forcedWave = null) {
+    if (forcedWave !== null) this.wave = forcedWave;
     this.inWave = true;
     this.waveSpawned = 0;
     this.spawnAcc = 0;
@@ -527,32 +613,32 @@ export class GameEngine {
     }
   }
 
-  spawnEnemy(forceBoss = false) {
+  spawnEnemy(forceBoss = false, isPressure = false) {
     const w = this.wave;
-    const hpScale = Math.pow(1.29, w - 1);
-    const isBoss = forceBoss;
-    const isMini = !isBoss && this.waveSpawned > 0 && this.waveSpawned % 6 === 0;
-    const isRunner = !isBoss && !isMini && Math.random() < 0.25;
+    const hpScale = Math.pow(1.28, w - 1);
+    const isBoss = forceBoss && !isPressure;
+    const isMini = !isBoss && !isPressure && this.waveSpawned > 0 && this.waveSpawned % 6 === 0;
+    const isRunner = !isBoss && !isMini && (isPressure ? Math.random() < 0.45 : Math.random() < 0.25);
     const isTank = !isBoss && !isMini && !isRunner && Math.random() < 0.22;
 
-    let maxHp = Math.round(90 * hpScale);
-    let speed = 0.068 + Math.min(0.032, w * 0.0014);
-    let radius = 0.019;
-    let spReward = Math.round(9 + w * 1.4);
-    let color = "#ef4444";
+    let maxHp = Math.round(90 * hpScale * (isPressure ? 0.85 : 1));
+    let speed = (0.068 + Math.min(0.032, w * 0.0014)) * (isPressure ? 1.08 : 1);
+    let radius = isPressure ? 0.017 : 0.019;
+    let spReward = Math.round((9 + w * 1.4) * (isPressure ? 0.65 : 1));
+    let color = isPressure ? "#e879f9" : "#ef4444";
     let bossDef = null;
 
     if (isRunner) {
       maxHp = Math.round(maxHp * 0.65);
-      speed *= 1.42;
+      speed *= 1.38;
       radius = 0.015;
-      color = "#fb923c";
+      if (!isPressure) color = "#fb923c";
     } else if (isTank) {
       maxHp = Math.round(maxHp * 1.85);
       speed *= 0.72;
       radius = 0.023;
       spReward = Math.round(spReward * 1.4);
-      color = "#64748b";
+      if (!isPressure) color = "#64748b";
     } else if (isMini) {
       maxHp = Math.round(maxHp * 3.1);
       speed *= 0.78;
@@ -563,7 +649,7 @@ export class GameEngine {
       bossDef = BOSS_TYPES[Math.floor((w / 5 - 1) % BOSS_TYPES.length)];
       maxHp = Math.round(maxHp * (11.5 + w * 0.6));
       speed *= 0.52;
-      radius = 0.036;
+      radius = 0.035;
       spReward = Math.round(90 + w * 10);
       color = bossDef.color;
     }
@@ -571,6 +657,7 @@ export class GameEngine {
     this.enemies.push({
       uid: nextEntityId++,
       t: 0,
+      trackPoints: this.trackPoints,
       hp: maxHp,
       maxHp,
       shield: 0,
@@ -580,6 +667,7 @@ export class GameEngine {
       color,
       isBoss,
       isMini,
+      isPressure,
       bossDef,
       bossTimer: bossDef ? bossDef.abilityInterval * 0.75 : 0,
       slowTimer: 0,
@@ -599,7 +687,16 @@ export class GameEngine {
     });
   }
 
-  update(dt) {
+  getTargetableEnemies() {
+    const own = this.enemies.filter((e) => !e.dead);
+    if (this.hooks.getExternalEnemies) {
+      const ext = this.hooks.getExternalEnemies(this);
+      if (ext && ext.length > 0) return own.concat(ext);
+    }
+    return own;
+  }
+
+  update(dt, { externalWaveControl = false } = {}) {
     if (this.status !== "playing") return;
     this.time += dt;
 
@@ -613,11 +710,12 @@ export class GameEngine {
       if (this.bannerTimer === 0) this.bannerText = "";
     }
 
-    if (!this.inWave) {
-      this.waveBreakTimer -= dt;
-      if (this.waveBreakTimer <= 0) this.startWave();
-    } else {
-      if (this.waveSpawned < this.waveTotal) {
+    // Wave spawning
+    if (!externalWaveControl) {
+      if (!this.inWave) {
+        this.waveBreakTimer -= dt;
+        if (this.waveBreakTimer <= 0) this.startWave();
+      } else if (this.waveSpawned < this.waveTotal) {
         this.spawnAcc += dt;
         if (this.spawnAcc >= this.spawnInterval) {
           this.spawnAcc -= this.spawnInterval;
@@ -635,8 +733,17 @@ export class GameEngine {
         this.wave++;
         this.waveBreakTimer = 2.4;
       }
+    } else if (this.inWave && this.waveSpawned < this.waveTotal) {
+      this.spawnAcc += dt;
+      if (this.spawnAcc >= this.spawnInterval) {
+        this.spawnAcc -= this.spawnInterval;
+        this.waveSpawned++;
+        const isBossSpawn = this.wave % 5 === 0 && this.waveSpawned === this.waveTotal;
+        this.spawnEnemy(isBossSpawn);
+      }
     }
 
+    // Update own enemies
     for (const e of this.enemies) {
       if (e.dead) continue;
       if (e.burnTimer > 0) {
@@ -674,16 +781,22 @@ export class GameEngine {
 
       if (e.t >= 1) {
         e.dead = true;
-        this.lives -= e.isBoss ? 2 : 1;
-        this.showBanner("💥 Enemy breached! " + Math.max(0, this.lives) + " hearts left", 2.0);
-        if (this.lives <= 0) {
-          this.lives = 0;
-          this.status = "gameover";
-          return;
+        const loss = e.isBoss ? 2 : 1;
+        if (this.hooks.onLeak) {
+          this.hooks.onLeak(this, loss);
+        } else {
+          this.lives -= loss;
+          this.showBanner("💥 Enemy breached! " + Math.max(0, this.lives) + " hearts left", 2.0);
+          if (this.lives <= 0) {
+            this.lives = 0;
+            this.status = "gameover";
+            return;
+          }
         }
       }
     }
 
+    const visibleEnemies = this.getTargetableEnemies();
     const globalHaste = (this.overchargerBuffTimer > 0 ? 1.6 : 1.0) * (this.mintaraHasteTimer > 0 ? 1.15 : 1.0);
 
     for (let i = 0; i < this.grid.length; i++) {
@@ -704,7 +817,7 @@ export class GameEngine {
           let gain = Math.round(12 * u.star * lvMult);
           if (lv >= 5 && Math.random() < 0.2) gain *= 2;
           this.sp += gain;
-          const p = getTileCenter(i);
+          const p = this.tileCenter(i);
           this.addText(p.x, p.y - 0.02, "+" + gain + " SP", "#f5b942");
         }
       } else if (u.id === "mintara-coil") {
@@ -715,15 +828,15 @@ export class GameEngine {
           const lvMult = 1 + (lv >= 2 ? 0.3 : 0);
           const gain = Math.round(22 * u.star * lvMult);
           this.sp += gain;
-          const p = getTileCenter(i);
+          const p = this.tileCenter(i);
           this.addText(p.x, p.y - 0.02, "+" + gain + " SP", "#2dd4bf");
           this.addRing(p.x, p.y, 0.06, "#2dd4bf", 0.35);
           if (lv >= 5) this.mintaraHasteTimer = Math.max(this.mintaraHasteTimer, 2.0);
-          if (u.star >= 5 && this.enemies.length > 0) {
-            const targets = this.getLeadEnemies(lv >= 4 ? 3 : 1);
+          if (u.star >= 5 && visibleEnemies.length > 0) {
+            const targets = this.getLeadEnemies(lv >= 4 ? 3 : 1, visibleEnemies);
             const zapDmg = (70 + u.star * 35) * (lv >= 4 ? 2 : 1);
             for (const t of targets) {
-              const ep = getTrackPosition(t.t);
+              const ep = this.enemyPos(t);
               this.addBeam(p.x, p.y, ep.x, ep.y, "#2dd4bf", 0.22);
               this.damageEnemy(t, zapDmg, "mintara-coil");
             }
@@ -733,7 +846,7 @@ export class GameEngine {
         const interval = Math.max(6.5, 15.0 - 0.7 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.2 : 0));
         u.timer += dt;
         if (u.timer >= interval) {
-          const p = getTileCenter(i);
+          const p = this.tileCenter(i);
           const doubleJump = (lv >= 5 || u.star <= 3) && Math.random() < (lv >= 5 ? 0.30 : 0.14);
           const nextStar = Math.min(7, u.star + (doubleJump ? 2 : 1));
           const nextId = this.rollRandomDeckChampion();
@@ -756,15 +869,15 @@ export class GameEngine {
       if (u.id === "orbitra-vale") {
         u.orbitAngle += dt * (2.2 + u.star * 0.25 + (lv >= 2 ? 0.5 : 0));
         u.orbitPulseCd -= dt;
-        if (u.orbitPulseCd <= 0 && this.enemies.length > 0) {
+        if (u.orbitPulseCd <= 0 && visibleEnemies.length > 0) {
           u.orbitPulseCd = Math.max(0.28, 0.75 - u.star * 0.06);
-          const p = getTileCenter(i);
+          const p = this.tileCenter(i);
           const reach = lv >= 3 ? 0.38 : 0.30;
           const pct = lv >= 4 ? 0.045 : lv >= 2 ? 0.034 : 0.025;
           let hits = 0;
-          for (const e of this.enemies) {
+          for (const e of visibleEnemies) {
             if (e.dead) continue;
-            const ep = getTrackPosition(e.t);
+            const ep = this.enemyPos(e);
             if (Math.hypot(ep.x - p.x, ep.y - p.y) <= reach) {
               const dmg = Math.max(12, e.hp * (e.isBoss ? Math.min(0.015, pct * 0.4) : pct));
               this.damageEnemy(e, dmg, "orbitra-vale");
@@ -782,9 +895,9 @@ export class GameEngine {
       const unitHaste = globalHaste * stats.speedMult * (u.speedBuffTimer > 0 ? 1.45 : 1.0);
       const starRateBoost = 1 + (u.star - 1) * 0.48;
       u.cd -= dt * def.fireRate * starRateBoost * unitHaste;
-      if (u.cd <= 0 && this.enemies.length > 0) {
+      if (u.cd <= 0 && visibleEnemies.length > 0) {
         u.cd = 1.0;
-        this.fireUnit(i, u, stats);
+        this.fireUnit(i, u, stats, visibleEnemies);
       }
     }
 
@@ -794,7 +907,7 @@ export class GameEngine {
         proj.done = true;
         continue;
       }
-      const tp = getTrackPosition(proj.target.t);
+      const tp = this.enemyPos(proj.target);
       const dx = tp.x - proj.x;
       const dy = tp.y - proj.y;
       const dist = Math.hypot(dx, dy);
@@ -813,17 +926,18 @@ export class GameEngine {
     this.effects = this.effects.filter((fx) => fx.t < fx.dur);
   }
 
-  getLeadEnemies(count = 1) {
-    const alive = this.enemies.filter((e) => !e.dead);
+  getLeadEnemies(count = 1, list = null) {
+    const src = list || this.getTargetableEnemies();
+    const alive = src.filter((e) => !e.dead);
     alive.sort((a, b) => b.t - a.t);
     return alive.slice(0, count);
   }
 
-  fireUnit(tileIdx, u, stats) {
+  fireUnit(tileIdx, u, stats, visibleEnemies) {
     const def = CHAMPION_MAP[u.id];
     const lv = this.levels[u.id] || 1;
-    const p = getTileCenter(tileIdx);
-    const target = this.getLeadEnemies(1)[0];
+    const p = this.tileCenter(tileIdx);
+    const target = this.getLeadEnemies(1, visibleEnemies)[0];
     if (!target) return;
 
     u.shots++;
@@ -859,11 +973,11 @@ export class GameEngine {
 
     if (u.id === "spark-link") {
       const bounces = u.star + 1 + (lv >= 4 ? 1 : 0);
-      const targets = this.getLeadEnemies(bounces);
+      const targets = this.getLeadEnemies(bounces, visibleEnemies);
       let prev = p;
       let curDmg = dmg;
       for (const e of targets) {
-        const ep = getTrackPosition(e.t);
+        const ep = this.enemyPos(e);
         this.addBeam(prev.x, prev.y, ep.x, ep.y, "#ffd166", 0.18);
         this.damageEnemy(e, curDmg, u.id, false, isCrit);
         curDmg *= lv >= 2 ? 0.88 : 0.78;
@@ -873,9 +987,9 @@ export class GameEngine {
     }
 
     if (u.id === "kaelis-gearhart" && u.star >= 7) {
-      const targets = this.getLeadEnemies(4);
+      const targets = this.getLeadEnemies(4, visibleEnemies);
       for (const e of targets) {
-        const ep = getTrackPosition(e.t);
+        const ep = this.enemyPos(e);
         this.addBeam(p.x, p.y, ep.x, ep.y, "#38bdf8", 0.22);
         this.damageEnemy(e, dmg * 1.15, u.id, false, isCrit);
       }
@@ -883,7 +997,7 @@ export class GameEngine {
     }
 
     if (u.id === "yinelle-harmony" && stats.yinelleHarmony) {
-      const ep = getTrackPosition(target.t);
+      const ep = this.enemyPos(target);
       this.addBeam(p.x, p.y, ep.x, ep.y, "#f8fafc", 0.18);
       this.damageEnemy(target, dmg, u.id, false, isCrit);
       if (lv >= 3) {
@@ -1007,9 +1121,9 @@ export class GameEngine {
 
   getEnemiesNear(pos, radius, excludeUid = null) {
     const out = [];
-    for (const e of this.enemies) {
+    for (const e of this.getTargetableEnemies()) {
       if (e.dead || e.uid === excludeUid) continue;
-      const ep = getTrackPosition(e.t);
+      const ep = this.enemyPos(e);
       if (Math.hypot(ep.x - pos.x, ep.y - pos.y) <= radius) out.push(e);
     }
     return out;
@@ -1038,7 +1152,7 @@ export class GameEngine {
     }
 
     if (!isDot && (isCrit || dmg >= 60)) {
-      const ep = getTrackPosition(e.t);
+      const ep = this.enemyPos(e);
       this.addText(
         ep.x + (Math.random() - 0.5) * 0.03,
         ep.y - 0.02,
@@ -1050,9 +1164,11 @@ export class GameEngine {
     if (e.hp <= 0) {
       e.dead = true;
       this.kills++;
-      const ep = getTrackPosition(e.t);
+      const ep = this.enemyPos(e);
       const spGain = e.spReward * (this.alchemistBuffTimer > 0 ? 2 : 1);
       this.sp += spGain;
+
+      if (this.hooks.onKill) this.hooks.onKill(this, e);
 
       if (sourceChampId === "ravelle-nocturne") {
         const rLv = this.levels["ravelle-nocturne"] || 1;
@@ -1086,7 +1202,7 @@ export class GameEngine {
 
   triggerBossAbility(boss) {
     const id = boss.bossDef.id;
-    const ep = getTrackPosition(boss.t);
+    const ep = this.enemyPos(boss);
     this.addRing(ep.x, ep.y, 0.12, boss.color, 0.6);
 
     if (id === "chaos-knight") {
@@ -1107,7 +1223,7 @@ export class GameEngine {
       if (targets.length > 0) {
         const idx = targets[Math.floor(Math.random() * targets.length)];
         this.grid[idx].star--;
-        const p = getTileCenter(idx);
+        const p = this.tileCenter(idx);
         this.addRing(p.x, p.y, 0.08, "#a855f7", 0.5);
         this.addText(p.x, p.y, "-1★!", "#f43f5e");
         this.recomputeSynergies();
@@ -1135,5 +1251,228 @@ export class GameEngine {
   addText(x, y, text, color = "#fff", dur = 0.7) {
     if (this.effects.length > 90) return;
     this.effects.push({ type: "text", x, y, text, color, t: 0, dur });
+  }
+}
+
+// ==================== MATCH CONTROLLER (SOLO / PVP / CO-OP) ====================
+export class MatchController {
+  constructor({ deck, boardId, commanderId, modeId, aiDifficulty = "normal", coopPartnerId = "support" }) {
+    this.modeId = modeId;
+    this.aiDifficulty = aiDifficulty;
+    this.coopPartnerId = coopPartnerId;
+    this.crossEffects = []; // full-canvas beams between AI & Player boards
+    this.wave = 1;
+    this.waveBreakTimer = 1.2;
+    this.inWave = false;
+    this.coopLives = 3;
+    this.status = "playing"; // playing | victory | gameover
+    this.pressureSentByPlayer = 0;
+    this.pressureSentByAi = 0;
+    this.nyxaraStrikes = 0;
+    this.nyxaraCoopBoosts = 0;
+
+    if (modeId === "pvp") {
+      const aiDeckDef = PVP_AI_DECKS[Math.floor(Math.random() * PVP_AI_DECKS.length)];
+      this.aiLabel = aiDeckDef.name + ' (' + aiDifficulty.toUpperCase() + ')';
+      this.player = new GameEngine({
+        deck,
+        boardId,
+        commanderId,
+        modeId,
+        side: "pvp-player",
+        hooks: {
+          onKill: (eng, e) => this.handlePvpKill(eng, e),
+          onNyxaraMerge: (eng, star, idx) => this.handlePvpNyxara(eng, star, idx),
+          onLeak: (eng, loss) => this.handlePvpLeak(eng, loss),
+        },
+      });
+      this.ai = new GameEngine({
+        deck: aiDeckDef.champions,
+        boardId: aiDeckDef.board,
+        commanderId: aiDeckDef.commander,
+        modeId,
+        side: "pvp-ai",
+        hooks: {
+          onKill: (eng, e) => this.handlePvpKill(eng, e),
+          onNyxaraMerge: (eng, star, idx) => this.handlePvpNyxara(eng, star, idx),
+          onLeak: (eng, loss) => this.handlePvpLeak(eng, loss),
+        },
+      });
+      this.aiBrain = new AIController(this.ai, { difficulty: aiDifficulty, role: "pvp", label: this.aiLabel });
+    } else if (modeId === "coop") {
+      const partnerDef = COOP_PARTNERS.find((p) => p.id === coopPartnerId) || COOP_PARTNERS[0];
+      this.aiLabel = partnerDef.name;
+      this.player = new GameEngine({
+        deck,
+        boardId,
+        commanderId,
+        modeId,
+        side: "coop-player",
+        boardBounds: COOP_BOT_BOARD,
+        trackPoints: COOP_BOT_TRACK,
+        hooks: {
+          getExternalEnemies: () => this.ai.enemies.filter((e) => !e.dead && e.t >= COOP_MERGE_T),
+          onNyxaraMerge: (eng, star, idx) => this.handleCoopNyxara(eng, star, idx),
+          onLeak: (_eng, loss) => this.handleCoopLeak(loss),
+        },
+      });
+      this.ai = new GameEngine({
+        deck: partnerDef.champions,
+        boardId: partnerDef.board,
+        commanderId: partnerDef.commander,
+        modeId,
+        side: "coop-ai",
+        boardBounds: COOP_TOP_BOARD,
+        trackPoints: COOP_TOP_TRACK,
+        hooks: {
+          getExternalEnemies: () => this.player.enemies.filter((e) => !e.dead && e.t >= COOP_MERGE_T),
+          onNyxaraMerge: (eng, star, idx) => this.handleCoopNyxara(eng, star, idx),
+          onLeak: (_eng, loss) => this.handleCoopLeak(loss),
+        },
+      });
+      this.aiBrain = new AIController(this.ai, { difficulty: 'hard', role: partnerDef.id, label: this.aiLabel });
+    } else {
+      this.player = new GameEngine({ deck, boardId, commanderId, modeId, side: 'solo' });
+      this.ai = null;
+      this.aiBrain = null;
+      this.aiLabel = "";
+    }
+  }
+
+  getVisibleEnemies(eng) {
+    return eng.getTargetableEnemies();
+  }
+
+  useCommanderFor(eng, targetIdx = null) {
+    if (this.modeId === "coop" && eng.commanderDef.id === "tidebreaker") {
+      const other = eng === this.player ? this.ai : this.player;
+      return eng.useCommander(targetIdx, other ? other.enemies : []);
+    }
+    return eng.useCommander(targetIdx);
+  }
+
+  handlePvpKill(eng, enemy) {
+    const opp = eng === this.player ? this.ai : this.player;
+    if (!opp || enemy.isPressure) return;
+    eng.killCounterForPressure++;
+    const send = enemy.isBoss || enemy.isMini || eng.killCounterForPressure % 2 === 0;
+    if (send) {
+      opp.spawnEnemy(false, true);
+      if (eng === this.player) this.pressureSentByPlayer++;
+      else this.pressureSentByAi++;
+    }
+  }
+
+  handlePvpNyxara(eng, mergeStar, fromIdx) {
+    const opp = eng === this.player ? this.ai : this.player;
+    if (!opp) return;
+    const lv = eng.levels["nyxara-blade"] || 1;
+    const hits = mergeStar >= 5 || (lv >= 4 && Math.random() < 0.35) ? 2 : 1;
+    const hitIndices = opp.receiveAssassinStrike(hits);
+    this.nyxaraStrikes += hitIndices.length;
+    const fromPt = this.toFullCanvasPt(eng, eng.tileCenter(fromIdx));
+    for (const ti of hitIndices) {
+      const toPt = this.toFullCanvasPt(opp, opp.tileCenter(ti));
+      this.crossEffects.push({ x1: fromPt.x, y1: fromPt.y, x2: toPt.x, y2: toPt.y, color: "#c084fc", label: "-1★", t: 0, dur: 0.65 });
+    }
+    if (lv >= 5) eng.sp += 60;
+    if (eng === this.player) {
+      this.player.showBanner("🗡️ Nyxara struck AI opponent (-1★)!", 1.8);
+    } else {
+      this.player.showBanner("⚠️ AI Nyxara struck your board (-1★)!", 2.0);
+    }
+  }
+
+  handlePvpLeak(eng, loss) {
+    eng.lives = Math.max(0, eng.lives - loss);
+    if (eng === this.player) {
+      this.player.showBanner("💥 Breached! " + eng.lives + " hearts left", 2.0);
+    }
+    if (eng.lives <= 0) {
+      this.status = eng === this.ai ? "victory" : "gameover";
+      this.player.status = this.status;
+      this.ai.status = this.status;
+    }
+  }
+
+  handleCoopNyxara(eng, mergeStar, fromIdx) {
+    const ally = eng === this.player ? this.ai : this.player;
+    if (!ally) return;
+    const lv = eng.levels["nyxara-blade"] || 1;
+    const boosts = mergeStar >= 5 || (lv >= 4 && Math.random() < 0.35) ? 2 : 1;
+    const boosted = ally.boostRandomAllies(boosts);
+    this.nyxaraCoopBoosts += boosted.length;
+    const fromPt = eng.tileCenter(fromIdx);
+    for (const ti of boosted) {
+      const toPt = ally.tileCenter(ti);
+      this.crossEffects.push({ x1: fromPt.x, y1: fromPt.y, x2: toPt.x, y2: toPt.y, color: "#4ade80", label: "+1★", t: 0, dur: 0.7 });
+    }
+    if (lv >= 5) eng.sp += 60;
+    if (eng === this.ai && boosted.length > 0) {
+      this.player.showBanner("✨ Partner Nyxara boosted your Champion +" + boosted.length + "★!", 2.0);
+    }
+  }
+
+  handleCoopLeak(loss) {
+    this.coopLives = Math.max(0, this.coopLives - loss);
+    this.player.lives = this.coopLives;
+    this.ai.lives = this.coopLives;
+    this.player.showBanner("💥 Shared Lane breached! " + this.coopLives + " hearts left", 2.0);
+    if (this.coopLives <= 0) {
+      this.status = "gameover";
+      this.player.status = "gameover";
+      this.ai.status = "gameover";
+    }
+  }
+
+  toFullCanvasPt(eng, pt) {
+    if (this.modeId === "pvp") {
+      const vp = eng === this.ai ? PVP_AI_VIEWPORT : PVP_PLAYER_VIEWPORT;
+      return { x: pt.x, y: vp.top + pt.y * vp.height };
+    }
+    return pt;
+  }
+
+  update(dt) {
+    if (this.status !== "playing") return;
+
+    if (this.modeId !== "pvp" && this.modeId !== "coop") {
+      this.player.update(dt);
+      this.wave = this.player.wave;
+      this.status = this.player.status;
+      return;
+    }
+
+    // Synchronized wave controller for PvP and Co-op
+    if (!this.inWave) {
+      this.waveBreakTimer -= dt;
+      if (this.waveBreakTimer <= 0) {
+        this.inWave = true;
+        this.player.startWave(this.wave);
+        this.ai.startWave(this.wave);
+      }
+    } else {
+      const pDone = this.player.waveSpawned >= this.player.waveTotal && this.player.enemies.length === 0;
+      const aDone = this.ai.waveSpawned >= this.ai.waveTotal && this.ai.enemies.length === 0;
+      if (pDone && aDone) {
+        this.inWave = false;
+        const bonus = 35 + this.wave * 5;
+        this.player.sp += bonus;
+        this.ai.sp += bonus;
+        this.wave++;
+        this.player.wave = this.wave;
+        this.ai.wave = this.wave;
+        this.waveBreakTimer = 2.2;
+      }
+    }
+
+    this.player.update(dt, { externalWaveControl: true });
+    if (this.status !== 'playing') return;
+    this.ai.update(dt, { externalWaveControl: true });
+    if (this.status !== 'playing') return;
+    this.aiBrain.update(dt, this);
+
+    for (const fx of this.crossEffects) fx.t += dt;
+    this.crossEffects = this.crossEffects.filter((fx) => fx.t < fx.dur);
   }
 }
