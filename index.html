@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0e17" />
   <title>Starforge Defense — RD2 Tactical Gacha Tower Defense</title>
-  <link rel="stylesheet" href="styles.css?v=0.5.5" />
+  <link rel="stylesheet" href="styles.css?v=0.5.6" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
       <div class="brand">
         <div class="brand-emblem">✦</div>
         <div>
-          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.5</span></div>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.6</span></div>
           <p class="subtitle">RD2 Tactical Synergy • 5 Factions • Transcendents</p>
         </div>
       </div>
@@ -38,70 +38,88 @@
       </div>
     </header>
 
-    <!-- ==================== HOME SCREEN LOBBY ==================== -->
+    <!-- ==================== HOME SCREEN LOBBY (v0.5.6 visual-first lobby) ==================== -->
     <section id="home-screen" class="screen active">
+      <div class="lobby-backdrop" aria-hidden="true">
+        <div class="lobby-nebula n1"></div>
+        <div class="lobby-nebula n2"></div>
+        <div class="lobby-nebula n3"></div>
+        <div class="lobby-stars"></div>
+        <div class="lobby-vignette"></div>
+      </div>
       <div class="home-scroll">
         <!-- Hero Showcase + Active Deck + Seasonal Blessings -->
         <div class="home-hero-grid">
           <div class="panel hero-showcase-panel">
-            <div class="hero-stage-wrap" id="home-hero-stage">
+            <div class="hero-aura-halo" aria-hidden="true"></div>
+            <div class="hero-energy-ring" aria-hidden="true"></div>
+            <div class="hero-stage-wrap" id="home-hero-stage" title="Tap for Champion details">
               <div class="hero-glow"></div>
               <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg" alt="Featured Champion" />
               <div class="hero-sheen"></div>
               <div class="hero-badge-row">
                 <span class="hero-faction-pill" id="home-hero-faction">⚙️ Engineer</span>
-                <span class="hero-role-pill" id="home-hero-role">Linked Gear Carry</span>
+                <span class="hero-lv-badge" id="home-hero-level">★ Lv.1</span>
               </div>
               <div class="hero-caption">
                 <div class="hero-name" id="home-hero-name">Kaelis Gearhart</div>
-                <div class="hero-sub" id="home-hero-sub">Slot-1 Primary Carry • Live art escalates with connected Gears!</div>
+                <div class="hero-chip-row">
+                  <span class="hero-role-pill" id="home-hero-role">Linked Gear Carry</span>
+                  <span class="hero-sub" id="home-hero-sub">Slot 1 • Carry</span>
+                </div>
               </div>
             </div>
+            <div class="hero-thumb-rail" id="home-hero-thumbs" aria-label="Switch featured Champion"></div>
           </div>
 
           <div class="home-right-col">
             <!-- Active Deck Strip -->
-            <div class="panel home-deck-panel">
+            <div class="panel home-deck-panel glass-card">
               <div class="panel-header">
-                <div>
-                  <h2>Active 5-Champion Deck</h2>
-                  <span class="hint" id="home-deck-meta">Weighted Deck • Alchemist</span>
+                <div class="strip-title">
+                  <span class="strip-ico deck-ico">🃏</span>
+                  <div>
+                    <h2>Active Deck</h2>
+                    <span class="hint" id="home-deck-meta">Weighted Deck • Alchemist</span>
+                  </div>
                 </div>
-                <button id="btn-home-edit-deck" class="btn-secondary btn-sm">🃏 Edit Deck</button>
+                <button id="btn-home-edit-deck" class="btn-secondary btn-sm glossy-edit-btn">✏️ Edit Deck</button>
               </div>
               <div id="home-deck-strip" class="home-deck-strip"></div>
               <div id="home-synergy-pills" class="home-synergy-pills"></div>
             </div>
 
             <!-- Seasonal Blessings Banner -->
-            <div class="panel season-banner-panel">
-              <div class="panel-header">
-                <div>
+            <div class="panel season-banner-panel glass-card">
+              <div class="season-banner-row">
+                <div class="season-banner-main">
                   <h2 id="season-title">🌸 Season of the Overclocked Forge</h2>
-                  <span class="hint" id="season-perk">+30% ATK & +15 bonus SP on merge for blessed Champions!</span>
+                  <div id="season-champs-row" class="season-champs-row"></div>
                 </div>
-                <button id="btn-rotate-season" class="btn-secondary btn-sm">🔄 Rotate Season</button>
+                <div class="season-banner-side">
+                  <span class="season-buff-badge" id="season-perk">+30% ATK</span>
+                  <button id="btn-rotate-season" class="season-rotate-btn" title="Rotate Season" aria-label="Rotate Season">↻</button>
+                </div>
               </div>
-              <div id="season-champs-row" class="season-champs-row"></div>
             </div>
 
             <!-- Quick Stats Bar -->
             <div class="home-stats-strip">
               <div class="home-stat-chip">
-                <span class="lbl">Best Endless</span>
-                <span class="val" id="home-best-endless">Wave 0</span>
+                <span class="stat-ico">👑</span>
+                <span class="stat-txt"><span class="lbl">Best Endless</span><span class="val" id="home-best-endless">Wave 0</span></span>
               </div>
               <div class="home-stat-chip">
-                <span class="lbl">Best Co-op</span>
-                <span class="val" id="home-best-coop">Wave 0</span>
+                <span class="stat-ico">🤝</span>
+                <span class="stat-txt"><span class="lbl">Best Co-op</span><span class="val" id="home-best-coop">Wave 0</span></span>
               </div>
               <div class="home-stat-chip">
-                <span class="lbl">Skill Tree</span>
-                <span class="val" id="home-skill-summary">0 / 95 Ranks</span>
+                <span class="stat-ico">🌳</span>
+                <span class="stat-txt"><span class="lbl">Skill Tree</span><span class="val" id="home-skill-summary">0 / 95 Ranks</span></span>
               </div>
               <div class="home-stat-chip crit-chip">
-                <span class="lbl">Global Crit</span>
-                <span class="val" id="home-global-crit">150%</span>
+                <span class="stat-ico">💥</span>
+                <span class="stat-txt"><span class="lbl">Global Crit</span><span class="val" id="home-global-crit">150%</span></span>
               </div>
             </div>
           </div>
@@ -110,78 +128,152 @@
         <!-- 3 Big Game Mode Cards: SOLO / CO-OP / PVP -->
         <div class="mode-hub-section">
           <div class="mode-hub-header">
-            <h2>Choose Your Battle Mode</h2>
-            <span class="hint">Pick Solo, Co-op, or PvP and launch straight into the arena</span>
+            <h2><span class="mode-hub-line"></span>⚔️ Battle Modes<span class="mode-hub-line"></span></h2>
           </div>
           <div class="mode-cards-grid">
             <!-- SOLO CARD -->
             <div class="mode-hub-card solo-card">
+              <div class="mode-art" aria-hidden="true">
+                <svg class="mode-emblem" viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="soloGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7c2"/><stop offset="0.5" stop-color="#f5b942"/><stop offset="1" stop-color="#b45309"/></linearGradient>
+                    <linearGradient id="soloBlade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#fde68a"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+                    <radialGradient id="soloSun" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff3b0" stop-opacity="0.95"/><stop offset="0.6" stop-color="#f59e0b" stop-opacity="0.35"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient>
+                  </defs>
+                  <circle cx="100" cy="56" r="50" fill="url(#soloSun)"/>
+                  <g stroke="#fde68a" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round">
+                    <line x1="100" y1="4" x2="100" y2="14"/><line x1="62" y1="16" x2="68" y2="24"/><line x1="138" y1="16" x2="132" y2="24"/>
+                    <line x1="46" y1="56" x2="56" y2="56"/><line x1="144" y1="56" x2="154" y2="56"/>
+                  </g>
+                  <!-- citadel -->
+                  <g fill="url(#soloGold)" opacity="0.9">
+                    <rect x="84" y="58" width="32" height="40" rx="2"/>
+                    <rect x="74" y="68" width="10" height="30"/><rect x="116" y="68" width="10" height="30"/>
+                    <path d="M82 58 L100 40 L118 58 Z"/>
+                    <rect x="72" y="62" width="14" height="6"/><rect x="114" y="62" width="14" height="6"/>
+                  </g>
+                  <rect x="95" y="76" width="10" height="22" rx="4" fill="#7c2d12" opacity="0.8"/>
+                  <!-- crossed blades -->
+                  <g stroke="url(#soloBlade)" stroke-width="5" stroke-linecap="round">
+                    <line x1="52" y1="96" x2="140" y2="18"/>
+                    <line x1="148" y1="96" x2="60" y2="18"/>
+                  </g>
+                  <g stroke="#7c2d12" stroke-width="4" stroke-linecap="round">
+                    <line x1="44" y1="82" x2="66" y2="102"/>
+                    <line x1="156" y1="82" x2="134" y2="102"/>
+                  </g>
+                  <circle cx="100" cy="56" r="7" fill="#fff7c2" stroke="#b45309" stroke-width="2"/>
+                </svg>
+              </div>
               <div class="mode-card-top">
-                <span class="mode-card-icon">⚔️</span>
                 <div>
                   <h3>SOLO</h3>
-                  <p>Test your deck &amp; climb waves solo</p>
+                  <p>Climb the citadel solo</p>
                 </div>
+                <span class="mode-tag">⚡ 10 Waves • Fast Gold</span>
               </div>
               <div class="mode-subpicker" id="home-solo-picker">
                 <button class="subpick-btn active" data-solo="blitz">
                   <strong>⚡ Quick Blitz</strong>
-                  <span>10 Waves • Bosses at 5 &amp; 10</span>
+                  <span>10 Waves</span>
                 </button>
                 <button class="subpick-btn" data-solo="endless">
-                  <strong>♾️ Endless Marathon</strong>
-                  <span>Infinite Waves • Boss every 5</span>
+                  <strong>♾️ Endless</strong>
+                  <span>∞ Waves</span>
                 </button>
               </div>
-              <button id="btn-play-solo" class="btn-primary mode-launch-btn solo-btn">⚔️ PLAY SOLO</button>
+              <button id="btn-play-solo" class="btn-primary mode-launch-btn solo-btn">▶ PLAY SOLO</button>
             </div>
 
             <!-- CO-OP CARD -->
             <div class="mode-hub-card coop-card">
+              <div class="mode-art" aria-hidden="true">
+                <svg class="mode-emblem" viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="coopEm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7f3d0"/><stop offset="0.5" stop-color="#34d399"/><stop offset="1" stop-color="#065f46"/></linearGradient>
+                    <linearGradient id="coopCore" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecfeff"/><stop offset="0.5" stop-color="#5eead4"/><stop offset="1" stop-color="#0d9488"/></linearGradient>
+                    <radialGradient id="coopGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#6ee7b7" stop-opacity="0.9"/><stop offset="1" stop-color="#10b981" stop-opacity="0"/></radialGradient>
+                  </defs>
+                  <circle cx="100" cy="56" r="50" fill="url(#coopGlow)"/>
+                  <!-- linked chain -->
+                  <path d="M70 56 Q100 40 130 56" fill="none" stroke="#a7f3d0" stroke-width="3" stroke-dasharray="5 4" opacity="0.8"/>
+                  <!-- left shield -->
+                  <path d="M40 24 L74 32 L74 62 Q74 84 57 94 Q40 84 40 62 Z" fill="url(#coopEm)" stroke="#d1fae5" stroke-width="2"/>
+                  <path d="M57 40 L61 52 L73 52 L63 60 L67 72 L57 64 L47 72 L51 60 L41 52 L53 52 Z" fill="#ecfdf5" opacity="0.9"/>
+                  <!-- right shield -->
+                  <path d="M160 24 L126 32 L126 62 Q126 84 143 94 Q160 84 160 62 Z" fill="url(#coopEm)" stroke="#d1fae5" stroke-width="2"/>
+                  <path d="M143 40 L147 52 L159 52 L149 60 L153 72 L143 64 L133 72 L137 60 L127 52 L139 52 Z" fill="#ecfdf5" opacity="0.9"/>
+                  <!-- crystal core -->
+                  <path d="M100 22 L118 50 L100 90 L82 50 Z" fill="url(#coopCore)" stroke="#ecfeff" stroke-width="2"/>
+                  <path d="M100 22 L100 90 M82 50 L118 50" stroke="#ffffff" stroke-opacity="0.6" stroke-width="1.5"/>
+                </svg>
+              </div>
               <div class="mode-card-top">
-                <span class="mode-card-icon">🤝</span>
                 <div>
                   <h3>CO-OP</h3>
-                  <p>2 Boards + Shared Center Boss Lane</p>
+                  <p>Fight beside an AI ally</p>
                 </div>
+                <span class="mode-tag">🤝 2x Board • Boss Rush</span>
               </div>
               <div class="mode-subpicker" id="home-coop-picker">
                 <button class="subpick-btn active" data-coop="support">
-                  <strong>🛡️ Support Partner</strong>
-                  <span>Feeds +1★ boosts, Corruption &amp; Freeze</span>
+                  <strong>🛡️ Support AI</strong>
+                  <span>Boosts &amp; Freeze</span>
                 </button>
                 <button class="subpick-btn" data-coop="carry">
-                  <strong>🔥 Carry Partner</strong>
-                  <span>Transcendent DPS for deep waves</span>
+                  <strong>🔥 Carry AI</strong>
+                  <span>Heavy DPS</span>
                 </button>
               </div>
-              <button id="btn-play-coop" class="btn-primary mode-launch-btn coop-btn">🤝 PLAY CO-OP</button>
+              <button id="btn-play-coop" class="btn-primary mode-launch-btn coop-btn">▶ PLAY CO-OP</button>
             </div>
 
             <!-- PVP CARD -->
             <div class="mode-hub-card pvp-card">
+              <div class="mode-art" aria-hidden="true">
+                <svg class="mode-emblem" viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="pvpRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fecdd3"/><stop offset="0.5" stop-color="#f43f5e"/><stop offset="1" stop-color="#881337"/></linearGradient>
+                    <linearGradient id="pvpBlade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#fda4af"/><stop offset="1" stop-color="#be123c"/></linearGradient>
+                    <radialGradient id="pvpGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fb7185" stop-opacity="0.9"/><stop offset="1" stop-color="#e11d48" stop-opacity="0"/></radialGradient>
+                  </defs>
+                  <circle cx="100" cy="56" r="50" fill="url(#pvpGlow)"/>
+                  <!-- arena swords -->
+                  <g stroke="url(#pvpBlade)" stroke-width="5" stroke-linecap="round">
+                    <line x1="50" y1="98" x2="136" y2="30"/>
+                    <line x1="150" y1="98" x2="64" y2="30"/>
+                  </g>
+                  <g stroke="#4c0519" stroke-width="4" stroke-linecap="round">
+                    <line x1="42" y1="84" x2="64" y2="104"/>
+                    <line x1="158" y1="84" x2="136" y2="104"/>
+                  </g>
+                  <!-- crown -->
+                  <path d="M70 52 L76 26 L90 42 L100 18 L110 42 L124 26 L130 52 Z" fill="url(#pvpRed)" stroke="#ffe4e6" stroke-width="2" stroke-linejoin="round"/>
+                  <rect x="70" y="52" width="60" height="9" rx="2" fill="url(#pvpRed)" stroke="#ffe4e6" stroke-width="1.5"/>
+                  <circle cx="76" cy="25" r="3" fill="#fff1f2"/><circle cx="100" cy="17" r="3.5" fill="#fff1f2"/><circle cx="124" cy="25" r="3" fill="#fff1f2"/>
+                  <!-- lightning bolt -->
+                  <path d="M104 64 L92 84 L100 84 L95 102 L112 78 L103 78 L108 64 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="1.2" stroke-linejoin="round"/>
+                </svg>
+              </div>
               <div class="mode-card-top">
-                <span class="mode-card-icon">🔥</span>
                 <div>
                   <h3>PVP</h3>
-                  <p>1v1 Split-Screen • Outlast the AI</p>
+                  <p>Outlast your rival</p>
                 </div>
+                <span class="mode-tag">⚔️ Live AI Duel</span>
               </div>
               <div class="mode-subpicker three-col" id="home-pvp-picker">
                 <button class="subpick-btn" data-pvp="easy">
                   <strong>🌱 Easy</strong>
-                  <span>Relaxed</span>
                 </button>
                 <button class="subpick-btn active" data-pvp="normal">
                   <strong>⚔️ Normal</strong>
-                  <span>Balanced</span>
                 </button>
                 <button class="subpick-btn" data-pvp="hard">
                   <strong>🔥 Hard</strong>
-                  <span>Aggressive</span>
                 </button>
               </div>
-              <button id="btn-play-pvp" class="btn-primary mode-launch-btn pvp-btn">🔥 PLAY PVP</button>
+              <button id="btn-play-pvp" class="btn-primary mode-launch-btn pvp-btn">▶ PLAY PVP</button>
             </div>
           </div>
         </div>
@@ -341,6 +433,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=0.5.5"></script>
+  <script type="module" src="src/main.js?v=0.5.6"></script>
 </body>
 </html>

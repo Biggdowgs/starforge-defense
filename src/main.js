@@ -329,23 +329,65 @@ function rotateSeason() {
 }
 
 // ==================== HOME SCREEN RENDER ====================
+let homeFeaturedId = null;
+const homeHeroThumbs = document.getElementById("home-hero-thumbs");
+const homeHeroLevel = document.getElementById("home-hero-level");
+const homeHeroPanel = document.querySelector(".hero-showcase-panel");
+
 function renderHome() {
   syncHubHeader();
   const season = getActiveSeason();
   const blessedSet = new Set(season.champions);
+  const deckIds = loadoutState.deck.filter((id) => CHAMPION_MAP[id]);
 
-  // Featured Hero Showcase (Slot 1 Carry)
-  const heroId = loadoutState.deck[0] || STARTER_DECK_IDS[0];
+  // Featured Hero Showcase (defaults to Slot 1 Carry; thumbnails switch it)
+  if (!homeFeaturedId || !deckIds.includes(homeFeaturedId)) {
+    homeFeaturedId = deckIds[0] || STARTER_DECK_IDS[0];
+  }
+  const heroId = homeFeaturedId;
   const hero = CHAMPION_MAP[heroId] || CHAMPIONS[0];
   const fDef = FACTION_MAP[hero.factionId] || FACTIONS[0];
-  homeHeroImg.src = getChampionSprite(hero.id, hero.isTranscendentCard ? 7 : 7);
+  const heroSrc = getChampionSprite(hero.id, hero.isTranscendentCard ? 7 : 7);
+  if (homeHeroImg.getAttribute("src") !== heroSrc) {
+    homeHeroImg.src = heroSrc;
+    if (homeHeroStage) {
+      homeHeroStage.classList.remove("hero-swap");
+      void homeHeroStage.offsetWidth;
+      homeHeroStage.classList.add("hero-swap");
+    }
+  }
   homeHeroImg.alt = hero.name;
   homeHeroFaction.textContent = fDef.icon + " " + fDef.name;
   homeHeroRole.textContent = hero.role;
   homeHeroName.textContent = hero.name;
-  homeHeroSub.textContent = hero.id === "kaelis-gearhart"
-    ? "Slot-1 Primary Carry • Live board art escalates purely with connected Gears!"
-    : "Slot-1 Primary Carry • " + hero.summary.slice(0, 74) + "...";
+  const slotIdx = deckIds.indexOf(hero.id);
+  homeHeroSub.textContent = slotIdx === 0 ? "Slot 1 • Carry" : "Slot " + (slotIdx + 1);
+  if (homeHeroLevel) homeHeroLevel.textContent = "★ Lv." + getCardLevel(hero.id);
+  if (homeHeroPanel) homeHeroPanel.style.setProperty("--hero-faction", fDef.color || "#38bdf8");
+  if (homeHeroStage) homeHeroStage.style.setProperty("--hero-faction", fDef.color || "#38bdf8");
+
+  // Featured hero switcher thumbnails (one per Active Deck Champion)
+  if (homeHeroThumbs) {
+    homeHeroThumbs.innerHTML = "";
+    deckIds.forEach((id) => {
+      const c = CHAMPION_MAP[id];
+      const cf = FACTION_MAP[c.factionId];
+      const th = document.createElement("button");
+      th.type = "button";
+      th.className = "hero-thumb" + (id === hero.id ? " active" : "");
+      th.style.setProperty("--fac", (cf && cf.color) || "#f5b942");
+      th.title = c.name;
+      th.setAttribute("aria-label", "Feature " + c.name);
+      th.innerHTML = '<img src="' + getChampionSprite(c.id, c.isTranscendentCard ? 7 : 5) + '" alt="' + c.name + '" />';
+      th.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (homeFeaturedId === id) return;
+        homeFeaturedId = id;
+        renderHome();
+      });
+      homeHeroThumbs.appendChild(th);
+    });
+  }
 
   // Active Deck Strip
   const board = ARENA_BOARDS.find((b) => b.id === loadoutState.boardId) || ARENA_BOARDS[0];
@@ -359,10 +401,12 @@ function renderHome() {
     const cf = FACTION_MAP[c.factionId];
     const isBlessed = blessedSet.has(c.id);
     const tile = document.createElement("div");
-    tile.className = "home-deck-mini" + (isBlessed ? " blessed" : "");
+    tile.className = "home-deck-mini" + (isBlessed ? " blessed" : "") + (c.id === hero.id ? " featured" : "");
+    tile.style.setProperty("--fac", (cf && cf.color) || "#94a3b8");
     tile.innerHTML =
       '<img src="' + getChampionSprite(c.id, c.isTranscendentCard ? 7 : 5) + '" alt="' + c.name + '" />' +
       '<span class="home-deck-mini-tag">' + (isBlessed ? "🌸" : (cf ? cf.icon : "")) + "</span>" +
+      '<span class="home-deck-lv">Lv.' + getCardLevel(c.id) + "</span>" +
       '<div class="home-deck-mini-label">' + c.name.split(" ")[0] + "</div>";
     tile.addEventListener("click", () => openChampionModal(c));
     homeDeckStrip.appendChild(tile);
@@ -372,11 +416,16 @@ function renderHome() {
   const activeSyns = getActiveDeckSynergies(loadoutState.deck);
   homeSynergyPills.innerHTML = activeSyns.length > 0
     ? activeSyns.map((s) => '<span class="home-syn-pill" title="' + s.desc + '">' + s.icon + " " + s.name + "</span>").join("")
-    : '<span class="hint">Pair Faction multipliers in Deck Builder to activate bonus synergies!</span>';
+    : '<span class="hint">No synergies yet • pair factions in Deck Builder</span>';
 
   // Seasonal Blessings Banner
   seasonTitle.textContent = season.icon + " " + season.name;
-  seasonPerk.textContent = season.perkText;
+  const buffs = [];
+  if (season.atkBonus) buffs.push("🔥 +" + Math.round(season.atkBonus * 100) + "% ATK");
+  if (season.speedBonus) buffs.push("⚡ +" + Math.round(season.speedBonus * 100) + "% SPD");
+  if (season.mergeSpBonus) buffs.push("✦ +" + season.mergeSpBonus + " SP");
+  seasonPerk.textContent = buffs.join(" • ");
+  seasonPerk.title = season.perkText;
   seasonChampsRow.innerHTML = "";
   for (const cid of season.champions) {
     const c = CHAMPION_MAP[cid];
@@ -385,7 +434,8 @@ function renderHome() {
     chip.className = "season-champ-chip";
     chip.innerHTML =
       '<img src="' + getChampionSprite(c.id, 5) + '" alt="' + c.name + '" />' +
-      "<span>" + c.name + "</span>";
+      "<span>" + c.name.split(" ")[0] + "</span>";
+    chip.title = c.name;
     chip.style.cursor = "pointer";
     chip.addEventListener("click", () => openChampionModal(c));
     seasonChampsRow.appendChild(chip);
@@ -412,7 +462,7 @@ if (homeHeroStage) {
     homeHeroStage.style.transform = "";
   });
   homeHeroStage.addEventListener("click", () => {
-    const heroId = loadoutState.deck[0] || STARTER_DECK_IDS[0];
+    const heroId = homeFeaturedId || loadoutState.deck[0] || STARTER_DECK_IDS[0];
     const hero = CHAMPION_MAP[heroId];
     if (hero) openChampionModal(hero);
   });
