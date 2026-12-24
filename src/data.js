@@ -1,4 +1,4 @@
-export const GAME_VERSION = "v0.5.4";
+export const GAME_VERSION = "v0.5.5";
 
 // Starforge Defense — RD2-First Game Data
 // 5 Factions (Magic, Nature, Engineer, Order, Chaos) × (4 Base + 1 Transcendent) = 25 Champions
@@ -838,11 +838,11 @@ for (const c of CHAMPIONS) {
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.5.4`;
-  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.5.4`;
-  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.5.4`;
-  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.5.4`;
-  return `assets/champions/${id}_s1.jpg?v=0.5.4`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.5.5`;
+  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.5.5`;
+  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.5.5`;
+  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.5.5`;
+  return `assets/champions/${id}_s1.jpg?v=0.5.5`;
 }
 
 export function getKaelisVisualStage(chainSize = 1) {

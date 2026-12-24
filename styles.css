@@ -1601,6 +1601,8 @@ html, body {
   font-weight: 900;
   letter-spacing: 0.04em;
   border-radius: 12px;
+}
+
 .brand-title-row {
   display: flex;
   align-items: center;
