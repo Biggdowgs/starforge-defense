@@ -1,4 +1,4 @@
-export const GAME_VERSION = "v0.5.19";
+export const GAME_VERSION = "v0.6.0";
 
 // Starforge Defense — RD2-First Game Data
 // 5 Factions (Magic, Nature, Engineer, Order, Chaos) × (4 Base + 1 Transcendent) = 25 Champions
@@ -321,10 +321,10 @@ export const CHAMPIONS = [
     color: "#38bdf8",
     baseDamage: 28,
     fireRate: 1.24,
-    summary: "Starter Engineer carry (RD2 Gear): scales damage & live glamour art PURELY by connected Gear count (1→1★, 2→3★, 3–4→5★, 5+→7★; 7+ triggers Chain Overdrive)!",
-    starNotes: "Live art driven purely by connected Gears: 1→s1, 2→s3, 3–4→s5, 5+→s7 (+ Chain Overdrive beams at 7+! sT art is exclusive to Transcendent Kaelis).",
+    summary: "Starter Engineer carry (RD2 Gear): powers up with extra spinning gears & radiant core aura purely by connected Gear count (1→1★, 2→3★, 3–4→5★, 5+→7★; 7+ triggers Chain Overdrive)!",
+    starNotes: "Powered up purely by connected Gears: 1→Base, 2→Turbo, 3–4→Supercharged, 5+→Mega Gear (+ Chain Overdrive beams at 7+! Mythic evolution unlocks with Transcendent Kaelis).",
     perks: [
-      "Lv.1: +30% damage per orthogonally linked Kaelis (chain escalates art!)",
+      "Lv.1: +30% damage per orthogonally linked Kaelis (bigger chains supercharge spinning gears!)",
       "Lv.2: Link damage rises to +38% per connected Kaelis",
       "Lv.3: 3+ linked Kaelis gain +15% attack speed",
       "Lv.4: Link damage rises to +48% per connected Kaelis",
@@ -838,23 +838,23 @@ for (const c of CHAMPIONS) {
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.5.19`;
-  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.5.19`;
-  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.5.19`;
-  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.5.19`;
-  return `assets/champions/${id}_s1.jpg?v=0.5.19`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.0`;
+  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.0`;
+  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.0`;
+  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.0`;
+  return `assets/champions/${id}_s1.jpg?v=0.6.0`;
 }
 
 export function getChampionBattleSprite(id) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return getChampionSprite(id, 1);
-  return `assets/chibis/${id}.png?v=0.5.19`;
+  return `assets/chibis/${id}.png?v=0.6.0`;
 }
 
 export function getKaelisVisualStage(chainSize = 1) {
-  if (chainSize >= 5) return 7; // s7 ultra-spicy pinnacle (sT is exclusive to T-Kaelis!)
-  if (chainSize >= 3) return 5; // s5 high-voltage glamour
-  if (chainSize >= 2) return 3; // s3 mid-tier glamour
+  if (chainSize >= 5) return 7; // s7 Mega Gear pinnacle (sT is exclusive to T-Kaelis!)
+  if (chainSize >= 3) return 5; // s5 Supercharged Gear aura
+  if (chainSize >= 2) return 3; // s3 Turbo Gear aura
   return 1; // s1 covered tactical
 }
 
@@ -1340,7 +1340,7 @@ export const BOSS_TYPES = [
 // ==================== v0.5.13: STAR / MERGE TIER PROGRESSION (Plants on Fire-style Info Page) ====================
 // Per-Champion tier perks grounded in the engine's real star mechanics.
 // "statStar" = the in-match star rank used to compute ATK / Fire Rate for that tier.
-// Kaelis Gearhart's tiers are connected-Gear counts (her outfit & power scale with linked Gears).
+// Kaelis Gearhart's tiers are connected-Gear counts (spinning gears, aura & power scale with linked Gears).
 export const TIER_KEYS = [1, 2, 3, 5, 7];
 export const KAELIS_GEAR_TIERS = [
   { key: "g1", label: "1 Gear", statStar: 1, gears: 1, art: 1 },
@@ -1422,7 +1422,7 @@ export const STAR_TIER_PERKS = {
   },
   "kaelis-gearhart": {
     g1: { trait: "Solo Gear — base power", text: "Fires on her own. Link her orthogonally to other Kaelis to start a Gear chain." },
-    g2: { trait: "+30% DMG from 1 link", text: "Each orthogonally linked Kaelis adds +30% damage; 2 connected Gears unlock her mid-tier look." },
+    g2: { trait: "+30% DMG from 1 link", text: "Each orthogonally linked Kaelis adds +30% damage; 2 connected Gears supercharge her Turbo Gear aura." },
     g34: { trait: "+60–90% DMG from links", text: "3–4 connected Gears: +30% damage per link, and 3+ linked Kaelis gain +15% attack speed (in-match Lv.3)." },
     g5: { trait: "+120% DMG from 4 links", text: "5+ connected Gears: +120% damage or more. At 7+ linked Gears she enters Chain Overdrive (+35% speed & damage)." },
   },

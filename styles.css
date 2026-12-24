@@ -1,4 +1,4 @@
-/* Starforge Defense — Dark Obsidian / Gold / Neon Anime UI */
+/* Starforge Defense — Bright Plants on Fire Cartoon UI (v0.6.0) */
 :root {
   --bg-deep: #07090f;
   --bg-panel: #111624;
@@ -4473,3 +4473,386 @@ body.home-active #home-screen .pof-rail-right { right: 6px; }
 .rail-btn .rail-lbl { font-size: 0.52rem; letter-spacing: 0; }
 /* v0.5.18: tuck iOS Motion button neatly into bottom-right corner of Home showcase, clear of Champion faces */
 #home-screen .pof-home .motion-pill { top: auto; bottom: 10px; left: auto; right: 10px; transform: none; opacity: 0.88; font-size: 0.66rem; padding: 3px 8px; }
+
+
+/* ==================== v0.6.0: BRIGHT PLANTS ON FIRE CARTOON OVERHAUL ==================== */
+:root {
+  --bg-deep: #0284c7;
+  --bg-panel: #1d4ed8;
+  --bg-card: #1e40af;
+  --bg-card-hover: #2563eb;
+  --border: rgba(15, 23, 42, 0.85);
+  --border-gold: #facc15;
+  --text-main: #ffffff;
+  --text-dim: #dbeafe;
+  --gold: #facc15;
+  --gold-bright: #fef08a;
+  --common: #38bdf8;
+  --rare: #4ade80;
+  --legendary: #facc15;
+  --transcendent: #e879f9;
+  --danger: #fb7185;
+  --cartoon-ink: #0f172a;
+  --cartoon-shadow: 0 4px 0 #0f172a;
+  --radius: 16px;
+}
+
+html, body {
+  background: radial-gradient(circle at 50% 8%, #7dd3fc 0%, #38bdf8 34%, #0284c7 76%, #0369a1 100%) !important;
+  color: #ffffff;
+  font-family: "Fredoka", "Nunito", "Rounded Mplus 1c", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Chunky Cartoon Top HUD Bar */
+.top-banner,
+.hub-top-bar {
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 55%, #1d4ed8 100%) !important;
+  border-bottom: 3px solid var(--cartoon-ink) !important;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.35) !important;
+}
+
+.brand-emblem {
+  border: 2.5px solid var(--cartoon-ink) !important;
+  border-radius: 12px !important;
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 55%, #f59e0b 100%) !important;
+  box-shadow: 0 3px 0 var(--cartoon-ink), inset 0 2px 0 rgba(255, 255, 255, 0.7) !important;
+  color: #451a03 !important;
+}
+
+.top-banner h1,
+.hub-top-bar h1 {
+  background: none !important;
+  -webkit-text-fill-color: #ffffff !important;
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 var(--cartoon-ink), 0 0 8px rgba(250, 204, 21, 0.35) !important;
+}
+
+.version-badge {
+  background: linear-gradient(180deg, #fef08a, #facc15) !important;
+  color: #451a03 !important;
+  border: 2px solid var(--cartoon-ink) !important;
+  box-shadow: 0 2px 0 var(--cartoon-ink) !important;
+  font-weight: 900 !important;
+}
+
+/* Sunny Gold & Gem Currency Pills */
+.gold-pill,
+.high-score-pill,
+.crit-pill {
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 55%, #f59e0b 100%) !important;
+  color: #451a03 !important;
+  border: 2.5px solid var(--cartoon-ink) !important;
+  box-shadow: 0 3px 0 var(--cartoon-ink), inset 0 1.5px 0 rgba(255, 255, 255, 0.75) !important;
+  font-weight: 900 !important;
+}
+
+.gems-pill {
+  background: linear-gradient(180deg, #e879f9 0%, #a855f7 55%, #7e22ce 100%) !important;
+  color: #ffffff !important;
+  border: 2.5px solid var(--cartoon-ink) !important;
+  box-shadow: 0 3px 0 var(--cartoon-ink), inset 0 1.5px 0 rgba(255, 255, 255, 0.45) !important;
+  text-shadow: 0 1.5px 0 #3b0764;
+  font-weight: 900 !important;
+}
+
+/* Glossy Cartoon Panels & Cards */
+.panel,
+.glass-card,
+.modal-card {
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.94) 0%, rgba(29, 78, 216, 0.96) 100%) !important;
+  border: 3px solid var(--cartoon-ink) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 5px 0 rgba(15, 23, 42, 0.75), inset 0 2px 0 rgba(255, 255, 255, 0.30) !important;
+  color: #ffffff;
+}
+
+#home-screen .pof-home .hero-showcase-panel {
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Home Centerpiece Stage: Bright Sunny Cartoon Frame */
+#home-screen .pof-home .hero-stage-wrap {
+  border: 3.5px solid var(--cartoon-ink) !important;
+  border-radius: 24px !important;
+  background: radial-gradient(circle at 50% 35%, #fef9c3 0%, #7dd3fc 52%, #0284c7 100%) !important;
+  box-shadow:
+    0 0 0 3px #facc15,
+    0 8px 0 var(--cartoon-ink),
+    0 14px 28px rgba(15, 23, 42, 0.38),
+    inset 0 3px 0 rgba(255, 255, 255, 0.65) !important;
+  transform: perspective(760px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+  transition: box-shadow 0.16s ease;
+}
+
+#home-screen .pof-home .hero-stage-wrap .hero-sheen {
+  background: radial-gradient(circle at var(--sheen-x, 50%) var(--sheen-y, 35%), rgba(255, 255, 255, 0.32) 0%, transparent 56%) !important;
+}
+
+#home-screen .pof-home .pof-stage-floor {
+  background: radial-gradient(ellipse at center, rgba(250, 204, 21, 0.58) 0%, rgba(52, 211, 153, 0.38) 55%, transparent 76%) !important;
+}
+
+#home-screen .pof-home .hero-caption {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.72), rgba(15, 23, 42, 0.92)) !important;
+  border: 2px solid rgba(250, 204, 21, 0.75) !important;
+  box-shadow: 0 3px 0 var(--cartoon-ink) !important;
+}
+
+#home-screen .pof-home .hero-caption .hero-name {
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 #0f172a !important;
+}
+
+.hero-faction-pill,
+.hero-lv-badge,
+.hero-role-pill {
+  border: 2px solid var(--cartoon-ink) !important;
+  box-shadow: 0 2px 0 var(--cartoon-ink) !important;
+  font-weight: 900 !important;
+}
+
+.hero-faction-pill {
+  background: linear-gradient(180deg, #38bdf8, #0284c7) !important;
+  color: #ffffff !important;
+}
+
+.hero-lv-badge {
+  background: linear-gradient(180deg, #fef08a, #facc15) !important;
+  color: #451a03 !important;
+}
+
+/* Chunky Side Quick-Action Rail Buttons */
+.rail-btn {
+  border: 3px solid var(--cartoon-ink) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 0 var(--cartoon-ink), inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+.rail-btn:active {
+  transform: translateY(3px) scale(0.96) !important;
+  box-shadow: 0 1px 0 var(--cartoon-ink), inset 0 2px 0 rgba(255, 255, 255, 0.35) !important;
+}
+.rail-btn .rail-lbl {
+  color: #ffffff !important;
+  text-shadow: 0 1.5px 0 var(--cartoon-ink) !important;
+}
+.rail-btn .rail-badge {
+  border: 2px solid var(--cartoon-ink) !important;
+  box-shadow: 0 2px 0 var(--cartoon-ink) !important;
+}
+.rail-pass { background: linear-gradient(180deg, #c084fc 0%, #9333ea 100%) !important; }
+.rail-bless { background: linear-gradient(180deg, #f472b6 0%, #db2777 100%) !important; }
+.rail-skill { background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%) !important; }
+.rail-deck { background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%) !important; }
+.rail-prog { background: linear-gradient(180deg, #2dd4bf 0%, #0d9488 100%) !important; }
+.rail-season { background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%) !important; }
+
+.pof-arrow {
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 100%) !important;
+  color: #451a03 !important;
+  border: 2.5px solid var(--cartoon-ink) !important;
+  box-shadow: 0 3px 0 var(--cartoon-ink) !important;
+}
+.pof-arrow:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 1px 0 var(--cartoon-ink) !important;
+}
+
+/* Home Launch Dock + Chunky Emerald Green BATTLE Button */
+.pof-launch {
+  background: linear-gradient(180deg, rgba(30, 64, 175, 0.94) 0%, rgba(23, 37, 84, 0.96) 100%) !important;
+  border: 3px solid var(--cartoon-ink) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 5px 0 rgba(15, 23, 42, 0.65), inset 0 2px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+.pof-seg {
+  background: rgba(15, 23, 42, 0.65) !important;
+  border: 2px solid var(--cartoon-ink) !important;
+}
+
+.pof-seg-btn {
+  color: #bfdbfe !important;
+}
+
+.pof-seg-btn.active {
+  color: #451a03 !important;
+  border: 1.5px solid var(--cartoon-ink) !important;
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 55%, #f59e0b 100%) !important;
+  box-shadow: 0 2px 0 var(--cartoon-ink), inset 0 1.5px 0 rgba(255, 255, 255, 0.8) !important;
+}
+
+.pof-mode-seg .pof-seg-btn.active {
+  color: #082f49 !important;
+  border: 1.5px solid var(--cartoon-ink) !important;
+  background: linear-gradient(180deg, #e0f2fe 0%, #7dd3fc 50%, #38bdf8 100%) !important;
+  box-shadow: 0 2px 0 var(--cartoon-ink), inset 0 1.5px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Vibrant Emerald Green 3D Cartoon BATTLE CTA */
+.pof-battle-btn {
+  border: 3px solid #14532d !important;
+  border-radius: 20px !important;
+  color: #ffffff !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.08) 44%, rgba(0, 0, 0, 0.08) 65%, rgba(20, 83, 45, 0.25) 100%),
+    linear-gradient(180deg, #4ade80 0%, #22c55e 52%, #16a34a 100%) !important;
+  box-shadow:
+    0 0 0 2px #bbf7d0,
+    0 7px 0 #14532d,
+    0 12px 24px rgba(21, 128, 61, 0.45),
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.72) !important;
+  animation: pofEmeraldPulse 2.2s ease-in-out infinite !important;
+}
+.pof-battle-btn:active {
+  transform: translateY(4px) !important;
+  box-shadow:
+    0 0 0 2px #bbf7d0,
+    0 3px 0 #14532d,
+    0 6px 12px rgba(21, 128, 61, 0.45) !important;
+}
+.pof-battle-lbl {
+  color: #ffffff !important;
+  text-shadow: 0 3px 0 #14532d, 0 0 10px rgba(187, 247, 208, 0.45) !important;
+}
+.pof-battle-sub {
+  color: #ecfdf5 !important;
+  text-shadow: 0 1.5px 0 #14532d !important;
+}
+
+@keyframes pofEmeraldPulse {
+  0%, 100% {
+    filter: brightness(1);
+    box-shadow: 0 0 0 2px #bbf7d0, 0 7px 0 #14532d, 0 12px 24px rgba(21, 128, 61, 0.45), inset 0 2.5px 0 rgba(255, 255, 255, 0.72);
+  }
+  50% {
+    filter: brightness(1.07);
+    box-shadow: 0 0 0 2px #dcfce7, 0 7px 0 #14532d, 0 14px 30px rgba(34, 197, 94, 0.62), inset 0 2.5px 0 rgba(255, 255, 255, 0.85);
+  }
+}
+
+/* Tap Sparkle Stars for Cartoon Mascot Hop */
+.cartoon-tap-sparkle {
+  position: absolute;
+  pointer-events: none;
+  z-index: 20;
+  font-size: 1.15rem;
+  font-weight: 900;
+  text-shadow: 0 2px 0 #0f172a;
+  transform: translate(-50%, -50%) scale(0.4);
+  animation: cartoonSparklePop 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cartoonSparklePop {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.45) rotate(0deg); }
+  50% { opacity: 1; transform: translate(calc(-50% + var(--sx) * 0.75), calc(-50% + var(--sy) * 0.75)) scale(1.22) rotate(22deg); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(0.5) rotate(48deg); }
+}
+
+/* Bottom 5-Tab Navigation Bar */
+.bottom-nav {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 55%, #1e3a8a 100%) !important;
+  border-top: 3px solid var(--cartoon-ink) !important;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.3) !important;
+}
+
+.bottom-nav .nav-tab {
+  color: #dbeafe !important;
+  font-weight: 800 !important;
+}
+
+.bottom-nav .nav-tab.active {
+  color: #fef08a !important;
+  text-shadow: 0 1.5px 0 var(--cartoon-ink) !important;
+}
+
+.bottom-nav .nav-tab.nav-battle .nav-ico {
+  border: 3px solid var(--cartoon-ink) !important;
+  background: linear-gradient(180deg, #4ade80 0%, #22c55e 55%, #16a34a 100%) !important;
+  box-shadow: 0 4px 0 var(--cartoon-ink), inset 0 2px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+/* Deck Collection Cards & Character Info Modal */
+.champ-card,
+.deck-slot-card,
+.collection-card {
+  background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%) !important;
+  border: 2.5px solid var(--cartoon-ink) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 0 var(--cartoon-ink), inset 0 2px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+.champ-card.in-deck,
+.collection-card.in-deck {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 0 2px var(--cartoon-ink), 0 4px 0 var(--cartoon-ink) !important;
+}
+
+/* Battle Screen HUD & Bottom Controls */
+.battle-hud {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+  border-bottom: 3px solid var(--cartoon-ink) !important;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.35), inset 0 1.5px 0 rgba(255, 255, 255, 0.3) !important;
+}
+
+.battle-controls {
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%) !important;
+  border-top: 3px solid var(--cartoon-ink) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+.summon-btn {
+  background: linear-gradient(180deg, #4ade80 0%, #22c55e 52%, #16a34a 100%) !important;
+  color: #ffffff !important;
+  border: 3px solid #14532d !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 0 #14532d, inset 0 2px 0 rgba(255, 255, 255, 0.55) !important;
+  text-shadow: 0 1.5px 0 #14532d !important;
+}
+.summon-btn:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 2px 0 #14532d !important;
+}
+
+.upgrade-btn {
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%) !important;
+  border: 2.5px solid var(--cartoon-ink) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 3px 0 var(--cartoon-ink), inset 0 1.5px 0 rgba(255, 255, 255, 0.32) !important;
+}
+.upgrade-btn:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 1px 0 var(--cartoon-ink) !important;
+}
+
+/* Random Dice 2-Style Top-Docked Field Inspector & In-Battle Upgrade Popup */
+.field-inspector-card,
+.battle-upgrade-card {
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%) !important;
+  border: 3px solid var(--cartoon-ink) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 0 0 2px #facc15, 0 6px 0 var(--cartoon-ink), inset 0 2px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+.field-inspector-perk {
+  background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%) !important;
+  border: 2.5px solid #facc15 !important;
+  box-shadow: 0 4px 0 var(--cartoon-ink) !important;
+}
+
+.battle-upgrade-cta {
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 55%, #f59e0b 100%) !important;
+  color: #451a03 !important;
+  border: 2.5px solid var(--cartoon-ink) !important;
+  box-shadow: 0 4px 0 var(--cartoon-ink), inset 0 1.5px 0 rgba(255, 255, 255, 0.75) !important;
+  font-weight: 900 !important;
+}
+
+.motion-pill {
+  background: linear-gradient(180deg, #38bdf8, #0284c7) !important;
+  color: #ffffff !important;
+  border: 2px solid var(--cartoon-ink) !important;
+  box-shadow: 0 3px 0 var(--cartoon-ink) !important;
+  font-weight: 900 !important;
+}

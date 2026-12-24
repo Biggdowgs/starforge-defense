@@ -337,7 +337,7 @@ function drawFlames(c, r, time, phase) {
 }
 
 export function drawEnemyCreature(ctx, e, p, r, time, angle) {
-  // v0.5.19: spicy monster-girl cutouts; falls back to the procedural art until the PNG loads.
+  // v0.6.0: cartoon battle monster cutouts; falls back to the procedural art until the PNG loads.
   if (drawMobSprite(ctx, e, p, r, time, angle)) return;
   const kind = getEnemyKind(e);
   const phase = e.animPhase || 0;
@@ -430,9 +430,9 @@ export function drawEnemyCreature(ctx, e, p, r, time, angle) {
 }
 
 // ---------------------------------------------------------------------------
-// v0.5.19: Spicy anime monster-girl chibi cutouts (assets/enemies/*.png)
+// v0.6.0: Cartoon battle monster & boss cutouts (assets/enemies/*.png)
 // ---------------------------------------------------------------------------
-const MOB_V = '?v=0.5.19';
+const MOB_V = '?v=0.6.0';
 const MOB_SPRITES = {
   imp: 'mob-imp', runner: 'mob-runner', tank: 'mob-tank', swarm: 'mob-swarm', elite: 'mob-elite', boss: 'mob-boss',
 };
@@ -565,7 +565,7 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
     sway = Math.sin(t) * 0.07;
   } else {
     hop = step * r * 0.36;
-    sway = Math.sin(t) * 0.08; // playful tilt/jiggle wobble
+    sway = Math.sin(t) * 0.08; // playful cartoon march wobble
     const s = Math.cos(t * 2);
     sx = 1 - 0.04 * s; sy = 1 + 0.04 * s;
   }

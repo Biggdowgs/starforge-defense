@@ -26,10 +26,10 @@ import {
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
   computeSkillBonuses,
-} from "./data.js?v=0.5.19";
-import { MatchController } from "./engine.js?v=0.5.19";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.19";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.5.19";
+} from "./data.js?v=0.6.0";
+import { MatchController } from "./engine.js?v=0.6.0";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.0";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.0";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -157,7 +157,7 @@ const globalCritPill = document.getElementById("global-crit-pill");
 const goldPill = document.getElementById("gold-pill");
 const spTreePill = document.getElementById("sp-tree-pill");
 
-// Home Screen elements (2.5D tilt/jiggle now driven by src/live25d.js)
+// Home Screen elements (cartoon squash-and-stretch & tilt parallax driven by src/live25d.js)
 const homeHeroStage = document.getElementById("home-hero-stage");
 const homeHeroImg = document.getElementById("home-hero-img");
 const homeHeroFaction = document.getElementById("home-hero-faction");
@@ -454,7 +454,7 @@ function renderHome() {
 }
 
 // 2.5D Live spring physics on Home Hero Showcase (v0.5.9)
-// Tapping the portrait jiggles her on the Home Screen; the nameplate / Details badge opens Character Info.
+// Tapping the mascot triggers a bouncy cartoon hop on the Home Screen; the nameplate / Details badge opens Character Info.
 if (homeHeroStage) {
   attachLiveStage(homeHeroStage, homeHeroImg, { champId: homeFeaturedId || loadoutState.deck[0] || STARTER_DECK_IDS[0] });
   initMotionSensors();
@@ -998,7 +998,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== v0.5.13: PLANTS ON FIRE-STYLE CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.5.19";
+const INFO_ASSET_V = "?v=0.6.0";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -2152,7 +2152,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   }
 });
 
-// v0.5.16: pointer/touch sway — swiping a finger across the battlefield jiggles the Chibis
+// v0.6.0: pointer/touch sway — swiping a finger across the battlefield gives the Chibis a playful cartoon sway
 let battleSwayLast = null;
 canvas.addEventListener("pointermove", (ev) => {
   {

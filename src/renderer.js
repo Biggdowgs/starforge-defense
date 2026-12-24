@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.19";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey } from "./enemyArt.js?v=0.5.19";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.5.19";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.0";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey } from "./enemyArt.js?v=0.6.0";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.0";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.5.19";
+} from "./engine.js?v=0.6.0";
 
 const imageCache = new Map();
 
@@ -45,7 +45,7 @@ export class GameRenderer {
     this.width = 400;
     this.height = 500;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    // v0.5.16: per-tile planted-feet upper-body/bust & hair jiggle springs for battle Chibis
+    // v0.6.0: per-tile Plants on Fire-style cartoon squash-and-stretch & gentle sway springs
     this.chibiSprings = new Map();
     this._lastSpringT = 0;
     this._frameDt = 1 / 60;
@@ -97,11 +97,45 @@ export class GameRenderer {
     const h = this.height;
     ctx.clearRect(0, 0, w, h);
 
-    const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
-    bg.addColorStop(0, "#151c30");
-    bg.addColorStop(1, "#090c14");
+    // v0.6.0: Bright Plants on Fire-style sunlit emerald-teal cartoon meadow arena
+    const bg = ctx.createRadialGradient(w * 0.5, h * 0.36, 18, w * 0.5, h * 0.52, Math.max(w, h) * 0.78);
+    bg.addColorStop(0, "#34d399");
+    bg.addColorStop(0.45, "#10b981");
+    bg.addColorStop(0.85, "#0d9488");
+    bg.addColorStop(1, "#0f766e");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
+
+    // Subtle sunny light beams & meadow grass tufts for joyful cartoon depth
+    ctx.save();
+    const sunGlow = ctx.createRadialGradient(w * 0.5, h * 0.14, 10, w * 0.5, h * 0.14, Math.max(w, h) * 0.55);
+    sunGlow.addColorStop(0, "rgba(254, 240, 138, 0.24)");
+    sunGlow.addColorStop(0.6, "rgba(167, 243, 208, 0.08)");
+    sunGlow.addColorStop(1, "rgba(16, 185, 129, 0)");
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    // Decorative soft cartoon clover/grass accents around outer perimeter
+    const tufts = [
+      [0.06, 0.06], [0.93, 0.08], [0.05, 0.91], [0.94, 0.90],
+      [0.24, 0.04], [0.76, 0.04], [0.22, 0.95], [0.78, 0.95],
+      [0.04, 0.48], [0.96, 0.52],
+    ];
+    ctx.fillStyle = "rgba(6, 95, 70, 0.22)";
+    for (const [tx, ty] of tufts) {
+      const gx = tx * w;
+      const gy = ty * h;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, 11, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(167, 243, 208, 0.26)";
+      ctx.beginPath();
+      ctx.arc(gx - 3, gy - 2, 2.3, 0, Math.PI * 2);
+      ctx.arc(gx + 3, gy - 1, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(6, 95, 70, 0.22)";
+    }
+    ctx.restore();
 
     if (match.modeId === "pvp") {
       this.drawPvp(ctx, match, uiState);
@@ -227,49 +261,111 @@ export class GameRenderer {
   drawPolylineTrack(ctx, trackPts, vp, time, drawExit) {
     const pts = trackPts.map((p) => this.vpToPx(p.x, p.y, vp));
     const scale = Math.min(vp.w, vp.h);
+    const roadW = Math.max(14, Math.min(26, scale * 0.058));
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
+    // Ground contact drop-shadow under the cartoon stone path
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y + 2.5);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y + 2.5);
+    ctx.strokeStyle = "rgba(6, 78, 59, 0.36)";
+    ctx.lineWidth = roadW + 8;
+    ctx.stroke();
+
+    // Chunky dark-brown cartoon border outline
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
-    ctx.lineWidth = Math.max(14, Math.min(30, scale * 0.068));
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = roadW + 6;
     ctx.stroke();
 
-    ctx.strokeStyle = "#101728";
-    ctx.lineWidth = Math.max(10, Math.min(22, scale * 0.05));
+    // Warm golden-sandstone road curb
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = roadW + 1.5;
     ctx.stroke();
 
-    ctx.setLineDash([7, 11]);
-    ctx.lineDashOffset = -time * 28;
-    ctx.strokeStyle = "rgba(245, 185, 66, 0.35)";
-    ctx.lineWidth = 1.8;
+    // Sunlit sandy-cream cobblestone track center
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = Math.max(9, roadW - 3.5);
+    ctx.stroke();
+
+    // Subtle animated center stepping-stone dash
+    ctx.setLineDash([6, 12]);
+    ctx.lineDashOffset = -time * 24;
+    ctx.strokeStyle = "rgba(180, 83, 9, 0.34)";
+    ctx.lineWidth = 2.0;
     ctx.stroke();
     ctx.setLineDash([]);
 
-    this.drawPortal(ctx, pts[0].x, pts[0].y, '#38bdf8', 'IN', Math.max(9, Math.min(13, scale * 0.032)));
+    // Subtle cartoon directional chevron arrows marching along each segment
+    ctx.strokeStyle = "rgba(146, 64, 14, 0.42)";
+    ctx.lineWidth = 2;
+    const chevSpacing = 38;
+    const chevShift = (time * 20) % chevSpacing;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i].x;
+      const ay = pts[i].y;
+      const bx = pts[i + 1].x;
+      const by = pts[i + 1].y;
+      const segLen = Math.hypot(bx - ax, by - ay);
+      if (segLen < 24) continue;
+      const ux = (bx - ax) / segLen;
+      const uy = (by - ay) / segLen;
+      const ang = Math.atan2(uy, ux);
+      for (let d = 14 + chevShift; d < segLen - 14; d += chevSpacing) {
+        const cx = ax + ux * d;
+        const cy = ay + uy * d;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(-3.5, -3.5);
+        ctx.lineTo(2.5, 0);
+        ctx.lineTo(-3.5, 3.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    this.drawPortal(ctx, pts[0].x, pts[0].y, "#38bdf8", "IN", Math.max(10, Math.min(14, scale * 0.034)));
     if (drawExit) {
       const last = pts[pts.length - 1];
-      this.drawPortal(ctx, last.x, last.y, '#f43f5e', 'EXIT', Math.max(9, Math.min(13, scale * 0.032)));
+      this.drawPortal(ctx, last.x, last.y, "#fb7185", "EXIT", Math.max(10, Math.min(14, scale * 0.034)));
     }
     ctx.restore();
   }
 
   drawPortal(ctx, x, y, color, label, rad = 12) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y + 1.5, rad + 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+    ctx.fill();
     ctx.beginPath();
     ctx.arc(x, y, rad, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(11, 14, 23, 0.9)";
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.stroke();
     ctx.fillStyle = color;
-    ctx.font = "800 7.5px sans-serif";
+    ctx.fill();
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    // Glossy top highlight
+    ctx.beginPath();
+    ctx.arc(x, y - rad * 0.25, rad * 0.55, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 7.5px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, x, y);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2.2;
+    ctx.strokeText(label, x, y + 0.5);
+    ctx.fillText(label, x, y + 0.5);
+    ctx.restore();
   }
 
   drawBoard(ctx, engine, vp, uiState) {
@@ -281,34 +377,43 @@ export class GameRenderer {
     const cw = bw / COLS;
     const ch = bh / ROWS;
 
-    ctx.fillStyle = "rgba(13, 18, 32, 0.92)";
-    ctx.strokeStyle = uiState ? "rgba(245, 185, 66, 0.35)" : "rgba(148, 163, 184, 0.25)";
-    ctx.lineWidth = 1.4;
-    this.roundRect(ctx, bx - 4, by - 4, bw + 8, bh + 8, 10);
+    // v0.6.0: Chunky cartoon garden-frame + lush alternating emerald/mint meadow lawn tiles
+    ctx.save();
+    ctx.fillStyle = "rgba(6, 78, 59, 0.38)";
+    this.roundRect(ctx, bx - 6, by - 3, bw + 12, bh + 12, 14);
+    ctx.fill();
+    ctx.fillStyle = "#065f46";
+    ctx.strokeStyle = uiState ? "#facc15" : "#1e293b";
+    ctx.lineWidth = uiState ? 2.8 : 2.2;
+    this.roundRect(ctx, bx - 5, by - 5, bw + 10, bh + 10, 13);
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
 
     const activeDrag = uiState ? (uiState.dragFromIdx >= 0 ? uiState.dragFromIdx : uiState.selectedIdx) : -1;
 
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const idx = r * COLS + c;
-        const pad = 2.5;
+        const pad = 2.8;
         const tx = bx + c * cw + pad;
         const ty = by + r * ch + pad;
         const tw = cw - pad * 2;
         const th = ch - pad * 2;
 
-        let fill = "#161e33";
-        let stroke = "rgba(255,255,255,0.09)";
-        let lw = 1.1;
+        const isAlt = (r + c) % 2 === 0;
+        let fill = isAlt ? "#4ade80" : "#22c55e";
+        let stroke = isAlt ? "#16a34a" : "#15803d";
+        let lw = 1.6;
 
         if (engine.boardId === "apex-furnace" && r === 1 && c >= 1 && c <= 3) {
-          fill = "rgba(251, 146, 60, 0.16)";
-          stroke = "rgba(251, 146, 60, 0.55)";
+          fill = "#fdba74";
+          stroke = "#ea580c";
+          lw = 2.0;
         } else if (engine.boardId === "overclock-grid" && (r === 0 || r === 2) && (c === 0 || c === 4)) {
-          fill = "rgba(56, 189, 248, 0.15)";
-          stroke = "rgba(56, 189, 248, 0.55)";
+          fill = "#7dd3fc";
+          stroke = "#0284c7";
+          lw = 2.0;
         }
 
         let dragAction = null;
@@ -515,131 +620,116 @@ export class GameRenderer {
     const spriteTop = feetY - spriteSize * (238 / 256);
     const facCol = (def && def.color) || "#f5b942";
 
-    // Plants on Fire-style lively chibi animation + damped spring-bounce & jiggle physics
+    // v0.6.0: Crisp Plants on Fire-style cartoon squash-and-stretch (all-ages mascot bounce)
     const idlePhase = u.idlePhase || (tileIdx >= 0 ? tileIdx * 0.9 : 0);
-    const breathWave = tileIdx >= 0 ? Math.sin(engine.time * 4.4 + idlePhase) : 0;
-    const idleBob = breathWave * 1.8;
-    // Rhythmic volume-preserving idle breathing squash-and-stretch
-    const idleScaleY = 1 + breathWave * 0.032;
+    const breathWave = tileIdx >= 0 ? Math.sin(engine.time * 4.2 + idlePhase) : 0;
+    // Bouncy cheerful idle bob + volume-preserving breathing squash-and-stretch
+    const idleBob = -Math.max(0, breathWave) * 2.6;
+    const idleScaleY = 1 + breathWave * 0.044;
     const idleScaleX = 1 / idleScaleY;
 
     const anim = tileIdx >= 0 ? Math.max(0, Math.min(1, u.attackAnim || 0)) : 0;
-    const jiggle = tileIdx >= 0 ? Math.max(0, Math.min(1, u.jiggleTimer || 0)) : 0;
+    const bounceTimer = tileIdx >= 0 ? Math.max(0, Math.min(1, u.jiggleTimer || 0)) : 0;
     const spawn = tileIdx >= 0 ? Math.max(0, Math.min(1, u.spawnAnim || 0)) : 0;
     const ang = u.attackAngle !== undefined ? u.attackAngle : -Math.PI / 2;
 
-    // Directional lunge toward target on attack
-    const snap = anim > 0 ? Math.sin(Math.pow(anim, 0.65) * Math.PI) : 0;
-    const lungeDist = 6.5 * snap;
+    // Snappy cartoon wind-up crouch -> launch stretch pop on every attack shot!
+    const snap = anim > 0 ? Math.sin(Math.pow(anim, 0.6) * Math.PI) : 0;
+    const lungeDist = 7.2 * snap;
     const lungeX = Math.cos(ang) * lungeDist;
-    const lungeY = Math.sin(ang) * lungeDist;
+    const lungeY = Math.sin(ang) * lungeDist - 3.2 * snap;
 
-    // Elastic damped harmonic spring recoil jiggle (inverse scaleX/scaleY + subtle elastic shear)
-    let jiggleScaleX = 1;
-    let jiggleScaleY = 1;
+    let recoilScaleX = 1;
+    let recoilScaleY = 1;
     let skewX = 0;
-    if (jiggle > 0) {
-      const jp = 1 - jiggle; // 0 -> 1 over 0.42s
-      const spring = 0.16 * Math.sin(jp * 18) * Math.exp(-jp * 5);
-      jiggleScaleX = 1 + spring;
-      jiggleScaleY = 1 / jiggleScaleX;
+    if (bounceTimer > 0) {
+      const bp = 1 - bounceTimer; // 0 -> 1 over 0.42s
+      // Brief anticipation crouch -> snappy vertical launch stretch -> crisp jelly settle
+      const pop = 0.17 * Math.sin(bp * 16 - 0.35) * Math.exp(-bp * 5.2);
+      recoilScaleY = 1 + pop;
+      recoilScaleX = 1 / Math.max(0.76, Math.min(1.30, recoilScaleY));
       const aimDir = Math.cos(ang) >= 0 ? 1 : -1;
-      skewX = aimDir * 0.11 * Math.sin(jp * 18 + 0.5) * Math.exp(-jp * 5.2);
+      skewX = aimDir * 0.08 * Math.sin(bp * 15) * Math.exp(-bp * 5.4);
     }
 
-    // Juicy summon / merge landing pop (elastic drop + bounce-jiggle settle)
+    // Joyful cartoon landing pancake-squash & springy pop on summon / merge!
     let spawnScaleX = 1;
     let spawnScaleY = 1;
     let spawnY = 0;
     if (spawn > 0) {
       const sp = 1 - spawn; // 0 -> 1 over 0.48s
-      const pop = 0.24 * Math.sin(sp * 18) * Math.exp(-sp * 5);
-      const drop = Math.max(0, 1 - sp * 4.2);
-      spawnY = -12 * drop * drop;
-      spawnScaleY = 1 - pop;
-      spawnScaleX = 1 / Math.max(0.72, spawnScaleY);
-      skewX += 0.07 * Math.sin(sp * 18) * Math.exp(-sp * 5.5);
+      const drop = Math.max(0, 1 - sp * 4.5);
+      spawnY = -16 * drop * drop;
+      const squish = 0.28 * Math.sin(sp * 17) * Math.exp(-sp * 5.2);
+      spawnScaleY = 1 - squish;
+      spawnScaleX = 1 / Math.max(0.70, Math.min(1.38, spawnScaleY));
+      skewX += 0.05 * Math.sin(sp * 16) * Math.exp(-sp * 5.5);
     }
 
-    // v0.5.16: punchy, mobile-visible per-tile upper-body / bust-band jiggle spring
-    // Triggers on EVERY attack/cast, summon/merge landing, AND live phone tilt/shake!
+    // Gentle per-tile cartoon sway spring on phone tilt / swipe (feet stay planted!)
     let springScaleX = 1;
     let springScaleY = 1;
     let springSkewX = 0;
     let springRot = 0;
-    let chibiUpperX = 0;
-    let chibiUpperY = 0;
     if (tileIdx >= 0) {
       const springKey = (engine.isAI ? "ai:" : "pl:") + tileIdx;
       let sp = this.chibiSprings.get(springKey);
       if (!sp || sp.uid !== u.id + ":" + u.star) {
         sp = {
           uid: u.id + ":" + u.star,
-          jx: 0, jy: 0, vjx: 0, vjy: 0,
+          sx: 0, sy: 0, vsx: 0, vsy: 0,
           lastAnim: anim,
           lastSpawn: spawn,
           phase: ((tileIdx * 1.37) % (Math.PI * 2)),
-          freq: 0.90 + ((tileIdx * 29) % 17) / 60, // organic per-tile stagger
+          freq: 0.92 + ((tileIdx * 29) % 17) / 65,
         };
         this.chibiSprings.set(springKey, sp);
       }
-      // Rising-edge attack / throw / shot impulse
+      // Subtle celebratory stretch kick on attack & landing
       if (anim > sp.lastAnim + 0.14) {
-        const dirX = Math.cos(ang);
-        const dirY = Math.sin(ang);
-        // v0.5.16: strong recoil kick on EVERY attack so the bounce reads on a phone
-        sp.vjx = Math.max(-34, Math.min(34, sp.vjx + (dirX * 11.0 + (Math.random() - 0.5) * 3.0)));
-        sp.vjy = Math.max(-40, Math.min(40, sp.vjy + (19.0 + Math.abs(dirY) * 5.0)));
+        sp.vsx = Math.max(-18, Math.min(18, sp.vsx + Math.cos(ang) * 4.5));
+        sp.vsy = Math.max(-22, Math.min(22, sp.vsy + 9.5));
       }
-      // Rising-edge summon / merge landing impulse
       if (spawn > sp.lastSpawn + 0.14) {
-        sp.vjx = Math.max(-34, Math.min(34, sp.vjx + (Math.sin(sp.phase) * 7.0)));
-        sp.vjy = Math.max(-40, Math.min(40, sp.vjy + 22.0));
+        sp.vsy = Math.max(-22, Math.min(22, sp.vsy - 12.0));
       }
       sp.lastAnim = anim;
       sp.lastSpawn = spawn;
 
-      // Live phone movement / tilt / shake impulse (with per-tile organic phase)
+      // Playful gentle sway on phone tilt or touch swipe
       const fm = this._frameMotion;
       if (Math.abs(fm.ix) > 0.02 || Math.abs(fm.iy) > 0.02) {
-        const sens = 0.85 + 0.30 * Math.sin(sp.phase + 0.7);
-        // v0.5.16: phone tilt / shake / touch-sway now visibly jiggles the Chibis
-        sp.vjx = Math.max(-34, Math.min(34, sp.vjx + fm.ix * 2.6 * sens));
-        sp.vjy = Math.max(-40, Math.min(40, sp.vjy + (fm.iy * 2.8 + Math.abs(fm.ix) * 0.9) * sens));
+        const sens = 0.85 + 0.25 * Math.sin(sp.phase + 0.7);
+        sp.vsx = Math.max(-18, Math.min(18, sp.vsx + fm.ix * 1.35 * sens));
+        sp.vsy = Math.max(-20, Math.min(20, sp.vsy + fm.iy * 1.1 * sens));
       }
-      // Continuous subtle gravity-lean target when phone is tilted
-      const targetX = fm.gyroFresh ? Math.max(-1.1, Math.min(1.1, fm.tiltY * 0.10)) : 0;
-      const targetY = fm.gyroFresh ? Math.max(-0.9, Math.min(0.9, fm.tiltX * 0.08)) : 0;
+      const targetX = fm.gyroFresh ? Math.max(-0.9, Math.min(0.9, fm.tiltY * 0.45)) : 0;
+      const targetY = fm.gyroFresh ? Math.max(-0.6, Math.min(0.6, fm.tiltX * 0.25)) : 0;
 
-      // Sub-stepped damped harmonic spring (60fps rock-solid)
       const dt = this._frameDt || (1 / 60);
-      // Slightly springier (lower damping) so each kick rings for ~0.5s of visible bounce
-      const k = 70 * sp.freq * sp.freq;
-      const c = 4.4 * sp.freq;
+      const k = 95 * sp.freq * sp.freq;
+      const c = 8.2 * sp.freq;
       const sub = 2;
       const h = dt / sub;
       for (let i = 0; i < sub; i++) {
-        sp.vjx += (-k * (sp.jx - targetX) - c * sp.vjx) * h;
-        sp.vjy += (-k * (sp.jy - targetY) - c * sp.vjy) * h;
-        sp.jx  += sp.vjx * h;
-        sp.jy  += sp.vjy * h;
+        sp.vsx += (-k * (sp.sx - targetX) - c * sp.vsx) * h;
+        sp.vsy += (-k * (sp.sy - targetY) - c * sp.vsy) * h;
+        sp.sx  += sp.vsx * h;
+        sp.sy  += sp.vsy * h;
       }
-      sp.jx = Math.max(-3.0, Math.min(3.0, sp.jx));
-      sp.jy = Math.max(-3.2, Math.min(3.2, sp.jy));
+      sp.sx = Math.max(-1.6, Math.min(1.6, sp.sx));
+      sp.sy = Math.max(-1.6, Math.min(1.6, sp.sy));
 
-      // Volume-preserving upper-body bounce + elastic shear (feet stay anchored at feetY!)
-      springScaleY = 1 - sp.jy * 0.075;
-      springScaleX = 1 / Math.max(0.72, Math.min(1.35, springScaleY));
-      springSkewX = sp.jx * 0.05;
-      springRot = sp.jx * 0.035;
-      chibiUpperX = sp.jx;
-      chibiUpperY = sp.jy;
+      springScaleY = 1 + sp.sy * 0.065;
+      springScaleX = 1 / Math.max(0.80, Math.min(1.25, springScaleY));
+      springSkewX = sp.sx * 0.055;
+      springRot = sp.sx * 0.075;
     }
 
-    const scaleX = idleScaleX * jiggleScaleX * spawnScaleX * springScaleX;
-    const scaleY = idleScaleY * jiggleScaleY * spawnScaleY * springScaleY;
+    const scaleX = idleScaleX * recoilScaleX * spawnScaleX * springScaleX;
+    const scaleY = idleScaleY * recoilScaleY * spawnScaleY * springScaleY;
     const totalSkewX = skewX + springSkewX;
-    const tilt = Math.cos(ang) * 0.12 * snap + springRot;
+    const tilt = Math.cos(ang) * 0.13 * snap + springRot;
 
     const acx = cx + lungeX;
     const acy = cy + idleBob + lungeY + spawnY;
@@ -698,8 +788,8 @@ export class GameRenderer {
     }
 
     ctx.save();
-    // Pivot around feetY so her boots stay planted on the glowing pedestal while
-    // her upper body, bust, and hair bounce & sway elastically!
+    // Pivot around feetY so feet stay planted cleanly on the sunny glowing pedestal
+    // while the cartoon mascot squashes, stretches, and sways!
     ctx.translate(acx, acy + feetY);
     if (tilt !== 0) ctx.rotate(tilt);
     if (totalSkewX !== 0) ctx.transform(1, 0, totalSkewX, 1, 0, 0);
@@ -731,41 +821,8 @@ export class GameRenderer {
     const spriteStage = isBaseKaelis && uStats && uStats.kaelisVisualStage ? uStats.kaelisVisualStage : u.star;
     const chibiImg = getImage(getChampionBattleSprite(u.id));
     const img = chibiImg || getImage(getChampionSprite(u.id, spriteStage));
-    if (img && chibiImg && tileIdx >= 0 && (Math.abs(chibiUpperX) > 0.01 || Math.abs(chibiUpperY) > 0.01)) {
-      // v0.5.16: band-deformed Chibi — three clipped horizontal bands drawn from the full
-      // sprite (no strip seams): legs/boots stay planted, the torso/bust band gets the
-      // strongest bounce & sway, head/hair follow slightly less. Offsets ease to 0 at the feet.
-      const feetSrc = 238 / 256;
-      const feetLocalY = spriteTop + feetSrc * spriteSize;
-      const ampX = spriteSize * 0.085;
-      const ampY = spriteSize * 0.070;
-      const wOf = (ly) => {
-        let hgt = Math.max(0, Math.min(1, (feetLocalY - ly) / (feetSrc * spriteSize)));
-        hgt = hgt * hgt * (3 - 2 * hgt);
-        const bustBand = Math.exp(-Math.pow((hgt - 0.52) / 0.26, 2));
-        return hgt * (0.78 + 0.42 * bustBand);
-      };
-      const bands = [
-        { a: 0.70, b: 1.0, k: 0.0 },   // legs + boots: planted
-        { a: 0.36, b: 0.705, k: 1.0 }, // torso / bust band: full jiggle
-        { a: 0.0, b: 0.365, k: 0.82 }, // head / hair: follow-through
-      ];
-      const seam = 0.6;
-      for (const bd of bands) {
-        const yA = spriteTop + bd.a * spriteSize;
-        const yB = spriteTop + bd.b * spriteSize;
-        const wgt = bd.k * wOf((yA + yB) / 2);
-        const dx = chibiUpperX * ampX * wgt;
-        const dy = chibiUpperY * ampY * wgt;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(-spriteSize * 1.2, yA - seam, spriteSize * 2.4, (yB - yA) + seam * 2);
-        ctx.clip();
-        ctx.drawImage(img, -spriteSize / 2 + dx, spriteTop + dy, spriteSize, spriteSize);
-        ctx.restore();
-      }
-    } else if (img) {
-      // Full transparent PNG drawn as-is: head/weapon pop past the tile top for 2.5D depth.
+    if (img) {
+      // Full transparent cartoon mascot PNG drawn crisply with whole-body squash-and-stretch!
       ctx.drawImage(img, -spriteSize / 2, spriteTop, spriteSize, spriteSize);
     } else {
       ctx.fillStyle = def.color;
@@ -933,8 +990,8 @@ export class GameRenderer {
         fg.addColorStop(0.55, "#fef08a");
         fg.addColorStop(1, "rgba(254, 240, 138, 0)");
         ctx.fillStyle = fg;
-        if (getMobSpriteTop(e, r) !== null) ctx.globalAlpha = hf * 0.3; // v0.5.19: keep the cutout's own crisp flash readable
-        // v0.5.19: center the hit burst on the cutout sprite body.
+        if (getMobSpriteTop(e, r) !== null) ctx.globalAlpha = hf * 0.3; // v0.6.0: keep the cutout's own crisp flash readable
+        // v0.6.0: center the hit burst on the cutout sprite body.
         const st = getMobSpriteTop(e, r);
         const fy = st !== null ? p.y + st + getMobSpriteSize(e, r) * 0.45 : p.y;
         const fr = st !== null ? Math.max(r * 1.35, getMobSpriteSize(e, r) * 0.42) : r * 1.35;
@@ -956,7 +1013,7 @@ export class GameRenderer {
         ctx.restore();
       }
 
-      // v0.5.19: float HP bars just above the new cutout sprites' heads.
+      // v0.6.0: float HP bars just above the new cutout sprites' heads.
       const spriteTop = getMobSpriteTop(e, r);
       const top = spriteTop !== null ? p.y + spriteTop - (e.isBoss ? 9 : 6) : p.y - r * (e.isBoss ? 2.6 : e.isMini ? 2.1 : 1.9);
       const bw = Math.max(20, r * (e.isBoss ? 2.6 : 2.3));
@@ -1119,17 +1176,38 @@ export class GameRenderer {
         ctx.stroke();
       } else if (fx.type === "ring") {
         const p = this.vpToPx(fx.x, fx.y, vp);
+        const prog = fx.t / fx.dur;
+        const rad = fx.maxR * scale * prog;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, fx.maxR * scale * (fx.t / fx.dur), 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
         ctx.strokeStyle = fx.color;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 3.0;
         ctx.stroke();
+        // Comic-style sparkle pops radiating around the hit ring
+        if (prog < 0.72) {
+          const spR = rad * 0.95 + 4;
+          ctx.fillStyle = "#fef08a";
+          for (let k = 0; k < 4; k++) {
+            const a = (Math.PI / 2) * k + prog * 1.4;
+            ctx.beginPath();
+            ctx.arc(p.x + Math.cos(a) * spR, p.y + Math.sin(a) * spR, Math.max(1.5, 3.2 * (1 - prog)), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       } else if (fx.type === "text") {
-        const p = this.vpToPx(fx.x, fx.y - 0.04 * (fx.t / fx.dur), vp);
-        ctx.font = "800 10px sans-serif";
+        const prog = fx.t / fx.dur;
+        const p = this.vpToPx(fx.x, fx.y - 0.048 * prog, vp);
+        const popScale = prog < 0.18 ? 0.85 + (prog / 0.18) * 0.3 : 1.0;
+        ctx.translate(p.x, p.y);
+        ctx.scale(popScale, popScale);
+        ctx.font = "900 11px sans-serif";
         ctx.textAlign = "center";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3.2;
+        ctx.lineJoin = "round";
+        ctx.strokeText(fx.text, 0, 0);
         ctx.fillStyle = fx.color;
-        ctx.fillText(fx.text, p.x, p.y);
+        ctx.fillText(fx.text, 0, 0);
       }
       ctx.restore();
     }
