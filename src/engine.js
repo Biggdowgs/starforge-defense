@@ -1,0 +1,1139 @@
+import { CHAMPION_MAP, ARENA_BOARDS, COMMANDERS, MODES, SP_UPGRADE_COSTS, BOSS_TYPES } from "./data.js";
+
+export const ROWS = 3;
+export const COLS = 5;
+
+export const TRACK_POINTS = [
+  { x: 0.07, y: 0.08 },
+  { x: 0.07, y: 0.90 },
+  { x: 0.93, y: 0.90 },
+  { x: 0.93, y: 0.08 },
+];
+
+const SEG_LENGTHS = [
+  Math.hypot(TRACK_POINTS[1].x - TRACK_POINTS[0].x, TRACK_POINTS[1].y - TRACK_POINTS[0].y),
+  Math.hypot(TRACK_POINTS[2].x - TRACK_POINTS[1].x, TRACK_POINTS[2].y - TRACK_POINTS[1].y),
+  Math.hypot(TRACK_POINTS[3].x - TRACK_POINTS[2].x, TRACK_POINTS[3].y - TRACK_POINTS[2].y),
+];
+const TOTAL_TRACK_LEN = SEG_LENGTHS[0] + SEG_LENGTHS[1] + SEG_LENGTHS[2];
+
+export function getTrackPosition(t) {
+  const clamped = Math.max(0, Math.min(1, t));
+  let dist = clamped * TOTAL_TRACK_LEN;
+  for (let i = 0; i < SEG_LENGTHS.length; i++) {
+    if (dist <= SEG_LENGTHS[i] || i === SEG_LENGTHS.length - 1) {
+      const ratio = SEG_LENGTHS[i] > 0 ? dist / SEG_LENGTHS[i] : 0;
+      const a = TRACK_POINTS[i];
+      const b = TRACK_POINTS[i + 1];
+      return { x: a.x + (b.x - a.x) * ratio, y: a.y + (b.y - a.y) * ratio };
+    }
+    dist -= SEG_LENGTHS[i];
+  }
+  return { ...TRACK_POINTS[3] };
+}
+
+export function getBoardBounds() {
+  return { left: 0.15, top: 0.13, width: 0.70, height: 0.66 };
+}
+
+export function getTileCenter(idx) {
+  const r = Math.floor(idx / COLS);
+  const c = idx % COLS;
+  const b = getBoardBounds();
+  const cw = b.width / COLS;
+  const ch = b.height / ROWS;
+  return {
+    x: b.left + (c + 0.5) * cw,
+    y: b.top + (r + 0.5) * ch,
+  };
+}
+
+let nextEntityId = 1;
+
+export class GameEngine {
+  constructor({ deck, boardId, commanderId, modeId }) {
+    this.deck = [...deck];
+    this.boardId = boardId;
+    this.commanderId = commanderId;
+    this.modeId = modeId;
+
+    this.boardDef = ARENA_BOARDS.find((b) => b.id === boardId) || ARENA_BOARDS[0];
+    this.commanderDef = COMMANDERS.find((c) => c.id === commanderId) || COMMANDERS[0];
+    this.modeDef = MODES.find((m) => m.id === modeId) || MODES[0];
+
+    this.grid = new Array(ROWS * COLS).fill(null);
+    this.levels = Object.fromEntries(this.deck.map((id) => [id, 1]));
+    this.damageByChamp = Object.fromEntries(this.deck.map((id) => [id, 0]));
+
+    this.sp = 100;
+    this.summonCount = 0;
+    this.brokerDiscountCharges = 0;
+    this.lives = 3;
+    this.wave = 1;
+    this.waveSpawned = 0;
+    this.waveTotal = 0;
+    this.spawnInterval = 1.0;
+    this.spawnAcc = 0;
+    this.waveBreakTimer = 1.2;
+    this.inWave = false;
+
+    this.enemies = [];
+    this.projectiles = [];
+    this.effects = [];
+
+    this.cassiaCombo = 0;
+    this.ravelleBonusDmg = 0;
+    this.peakStar = 1;
+    this.transcendentCount = 0;
+    this.kills = 0;
+
+    this.commanderCd = 0;
+    this.boardSkillCd = 0;
+    this.alchemistBuffTimer = 0;
+    this.overchargerBuffTimer = 0;
+    this.mintaraHasteTimer = 0;
+
+    this.synergy = {
+      solenneActive: false,
+      solenneCount: 0,
+      lunessaActive: false,
+      lunessaCount: 0,
+      kaelisLinks: [],
+      auraLinks: [],
+      unitStats: new Array(ROWS * COLS).fill(null),
+    };
+
+    this.status = "playing";
+    this.bannerText = "";
+    this.bannerTimer = 0;
+    this.time = 0;
+    this.recomputeSynergies();
+  }
+
+  getSummonCost() {
+    const base = 10 + this.summonCount * 10;
+    return this.brokerDiscountCharges > 0 ? Math.max(5, Math.floor(base / 2)) : base;
+  }
+
+  getUpgradeCost(champId) {
+    const lv = this.levels[champId] || 1;
+    if (lv >= 5) return null;
+    return SP_UPGRADE_COSTS[lv - 1];
+  }
+
+  rollRandomDeckChampion(excludeId = null) {
+    const pool = this.deck.filter((id) => id !== excludeId);
+    if (pool.length === 0) return this.deck[0];
+    if (this.boardId === "weighted-deck" && pool.includes(this.deck[0])) {
+      const weights = pool.map((id) => (id === this.deck[0] ? 1.75 : 1.0));
+      const sum = weights.reduce((a, b) => a + b, 0);
+      let r = Math.random() * sum;
+      for (let i = 0; i < pool.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return pool[i];
+      }
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  createUnit(id, star = 1) {
+    const unit = {
+      uid: nextEntityId++,
+      id,
+      star: Math.max(1, Math.min(7, star)),
+      cd: 0.25 + Math.random() * 0.25,
+      timer: 0,
+      shots: 0,
+      heatTarget: null,
+      heatStacks: 0,
+      speedBuffTimer: 0,
+      orbitAngle: Math.random() * Math.PI * 2,
+      orbitPulseCd: 0.4,
+    };
+    if (unit.star > this.peakStar) this.peakStar = unit.star;
+    const def = CHAMPION_MAP[id];
+    if (unit.star === 7 && def && def.transcendent) {
+      this.transcendentCount++;
+      this.showBanner("✨ TRANSCENDENT AWAKENED: " + def.name + "!", 3.2);
+    }
+    return unit;
+  }
+
+  summon() {
+    if (this.status !== "playing") return false;
+    const emptyIndices = [];
+    for (let i = 0; i < this.grid.length; i++) {
+      if (!this.grid[i]) emptyIndices.push(i);
+    }
+    if (emptyIndices.length === 0) return false;
+    const cost = this.getSummonCost();
+    if (this.sp < cost) return false;
+
+    this.sp -= cost;
+    this.summonCount++;
+    if (this.brokerDiscountCharges > 0) this.brokerDiscountCharges--;
+
+    const idx = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+    const champId = this.rollRandomDeckChampion();
+    this.grid[idx] = this.createUnit(champId, 1);
+
+    const pos = getTileCenter(idx);
+    this.addRing(pos.x, pos.y, 0.055, CHAMPION_MAP[champId].color, 0.35);
+    this.recomputeSynergies();
+    return true;
+  }
+
+  canMerge(fromIdx, toIdx) {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return false;
+    const a = this.grid[fromIdx];
+    const b = this.grid[toIdx];
+    if (!a || !b) return false;
+    if (a.star !== b.star) return false;
+    if (a.id === "mimelle-jinx" && b.id !== "mimelle-jinx") return true;
+    if (a.star >= 7) return false;
+    return a.id === b.id;
+  }
+
+  merge(fromIdx, toIdx) {
+    if (!this.canMerge(fromIdx, toIdx)) return false;
+    const a = this.grid[fromIdx];
+    const b = this.grid[toIdx];
+    const pos = getTileCenter(toIdx);
+
+    if (a.id === "mimelle-jinx" && b.id !== "mimelle-jinx") {
+      const lv = this.levels["mimelle-jinx"] || 1;
+      const copy = this.createUnit(b.id, a.star);
+      if (a.star >= 5 || lv >= 2) {
+        copy.speedBuffTimer = lv >= 4 || a.star >= 5 ? 6.0 : 4.0;
+      }
+      this.grid[fromIdx] = copy;
+      if (lv >= 3) {
+        const refund = lv >= 5 ? 45 : 20;
+        this.sp += refund;
+        this.addText(pos.x, pos.y - 0.03, "+" + refund + " SP", "#f5b942");
+      }
+      this.addRing(pos.x, pos.y, 0.075, "#f472b6", 0.45);
+      this.addText(pos.x, pos.y, "COPIED!", "#f472b6");
+      this.recomputeSynergies();
+      return true;
+    }
+
+    const newStar = Math.min(7, a.star + 1);
+    const mergedId = a.id;
+
+    if (mergedId === "cassia-combo") {
+      this.cassiaCombo++;
+      this.addText(pos.x, pos.y - 0.03, "COMBO x" + this.cassiaCombo, "#fb7185");
+    }
+
+    if (mergedId === "nyxara-blade") {
+      this.triggerNyxaraMerge(a.star, toIdx);
+    }
+
+    if (this.boardId === "tactical-forge") {
+      const refund = Math.max(5, Math.floor(this.getSummonCost() * 0.25));
+      this.sp += refund;
+      this.addText(pos.x, pos.y + 0.03, "+" + refund + " SP", "#f5b942");
+    }
+
+    const nextChampId = this.rollRandomDeckChampion();
+    this.grid[fromIdx] = null;
+    this.grid[toIdx] = this.createUnit(nextChampId, newStar);
+
+    if (nextChampId === "aurelia-verdant" && newStar === 7) {
+      this.sp += 180;
+      this.addText(pos.x, pos.y - 0.04, "+180 SP", "#34d399");
+    }
+
+    this.addRing(pos.x, pos.y, 0.08, "#fde047", 0.45);
+    this.recomputeSynergies();
+    return true;
+  }
+
+  triggerNyxaraMerge(mergeStar, excludeIdx) {
+    const lv = this.levels["nyxara-blade"] || 1;
+    const pct = lv >= 2 ? 0.20 : 0.15;
+    for (const e of this.enemies) {
+      const dmg = Math.max(10, e.hp * (e.isBoss ? pct * 0.45 : pct));
+      this.damageEnemy(e, dmg, "nyxara-blade");
+      if (lv >= 2) e.slowTimer = Math.max(e.slowTimer, 2.5);
+    }
+    const boostCount = mergeStar >= 5 || (lv >= 4 && Math.random() < 0.35) ? 2 : 1;
+    const candidates = [];
+    for (let i = 0; i < this.grid.length; i++) {
+      if (i !== excludeIdx && this.grid[i] && this.grid[i].star < 7) candidates.push(i);
+    }
+    for (let k = 0; k < boostCount && candidates.length > 0; k++) {
+      const pickPos = Math.floor(Math.random() * candidates.length);
+      const idx = candidates.splice(pickPos, 1)[0];
+      const u = this.grid[idx];
+      u.star = Math.min(7, u.star + 1);
+      if (u.star > this.peakStar) this.peakStar = u.star;
+      const p = getTileCenter(idx);
+      this.addRing(p.x, p.y, 0.07, "#a855f7", 0.5);
+      this.addText(p.x, p.y - 0.02, "+1★", "#e879f9");
+    }
+    if (lv >= 5) this.sp += 60;
+  }
+
+  upgradeChampion(champId) {
+    if (this.status !== "playing") return false;
+    const cost = this.getUpgradeCost(champId);
+    if (!cost || this.sp < cost) return false;
+    this.sp -= cost;
+    this.levels[champId] = (this.levels[champId] || 1) + 1;
+    this.recomputeSynergies();
+    this.showBanner("⬆ " + CHAMPION_MAP[champId].name + " upgraded to Lv." + this.levels[champId] + "!", 1.8);
+    return true;
+  }
+
+  useCommander(targetIdx = null) {
+    if (this.status !== "playing" || this.commanderCd > 0) return false;
+    const cmd = this.commanderDef;
+
+    if (cmd.id === "downgrader") {
+      if (targetIdx === null || !this.grid[targetIdx] || this.grid[targetIdx].star <= 1) return false;
+      this.grid[targetIdx].star--;
+      this.sp += 150;
+      const p = getTileCenter(targetIdx);
+      this.addRing(p.x, p.y, 0.07, "#38bdf8", 0.5);
+      this.addText(p.x, p.y, "-1★ +150 SP", "#38bdf8");
+    } else if (cmd.id === "shatter") {
+      if (targetIdx === null || !this.grid[targetIdx]) return false;
+      const old = this.grid[targetIdx];
+      const newId = this.rollRandomDeckChampion(old.id);
+      this.grid[targetIdx] = this.createUnit(newId, old.star);
+      const p = getTileCenter(targetIdx);
+      this.addRing(p.x, p.y, 0.07, "#f472b6", 0.5);
+      this.addText(p.x, p.y, "REROLLED!", "#f472b6");
+    } else if (cmd.id === "alchemist") {
+      this.sp += 200;
+      this.alchemistBuffTimer = 10.0;
+      this.showBanner("🧪 Alchemist: +200 SP & 2× Kill SP for 10s!", 2.5);
+    } else if (cmd.id === "tidebreaker") {
+      for (const e of this.enemies) {
+        e.freezeTimer = Math.max(e.freezeTimer, 4.0);
+        const dmg = e.maxHp * (e.isBoss ? 0.08 : 0.15);
+        this.damageEnemy(e, dmg, this.deck[0]);
+      }
+      this.showBanner("❄️ Tidebreaker: All enemies frozen for 4s!", 2.2);
+    } else if (cmd.id === "broker") {
+      this.brokerDiscountCharges += 3;
+      this.showBanner("💎 Broker: Next 3 summons cost 50% SP!", 2.2);
+    } else if (cmd.id === "overcharger") {
+      this.overchargerBuffTimer = 8.0;
+      this.showBanner("🚀 Overcharger: +60% Board Attack Speed for 8s!", 2.2);
+    }
+
+    this.commanderCd = cmd.cooldown;
+    this.recomputeSynergies();
+    return true;
+  }
+
+  swapTiles(idxA, idxB) {
+    if (this.boardId !== "quantum-core" || this.boardSkillCd > 0) return false;
+    if (idxA === idxB || idxA < 0 || idxB < 0) return false;
+    const tmp = this.grid[idxA];
+    this.grid[idxA] = this.grid[idxB];
+    this.grid[idxB] = tmp;
+    this.boardSkillCd = 20;
+    const pA = getTileCenter(idxA);
+    const pB = getTileCenter(idxB);
+    this.addRing(pA.x, pA.y, 0.06, "#22d3ee", 0.45);
+    this.addRing(pB.x, pB.y, 0.06, "#22d3ee", 0.45);
+    this.recomputeSynergies();
+    return true;
+  }
+
+  recomputeSynergies() {
+    let solenneCount = 0;
+    let lunessaCount = 0;
+    for (const u of this.grid) {
+      if (!u) continue;
+      if (u.id === "solenne-pyra") solenneCount++;
+      if (u.id === "lunessa-moon") lunessaCount++;
+    }
+    const solenneActive = solenneCount === 1 || solenneCount === 4 || solenneCount === 9;
+    const lunessaActive = lunessaCount === 3 || lunessaCount === 5 || lunessaCount === 7;
+
+    const kaelisCompSize = new Array(ROWS * COLS).fill(0);
+    const kaelisHasTranscendent = new Array(ROWS * COLS).fill(false);
+    const kaelisLinks = [];
+    const visited = new Set();
+
+    for (let i = 0; i < ROWS * COLS; i++) {
+      if (visited.has(i) || !this.grid[i] || this.grid[i].id !== "kaelis-gearhart") continue;
+      const queue = [i];
+      const comp = [];
+      visited.add(i);
+      let hasT = false;
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        comp.push(cur);
+        if (this.grid[cur].star >= 7) hasT = true;
+        const r = Math.floor(cur / COLS);
+        const c = cur % COLS;
+        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nr = r + dr, nc = c + dc;
+          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+          const ni = nr * COLS + nc;
+          if (this.grid[ni] && this.grid[ni].id === "kaelis-gearhart") {
+            if (cur < ni) kaelisLinks.push([cur, ni]);
+            if (!visited.has(ni)) {
+              visited.add(ni);
+              queue.push(ni);
+            }
+          }
+        }
+      }
+      for (const idx of comp) {
+        kaelisCompSize[idx] = comp.length;
+        kaelisHasTranscendent[idx] = hasT;
+      }
+    }
+
+    const fullYinRows = new Array(ROWS).fill(false);
+    const fullYinCols = new Array(COLS).fill(false);
+    for (let r = 0; r < ROWS; r++) {
+      let ok = true;
+      for (let c = 0; c < COLS; c++) {
+        const cell = this.grid[r * COLS + c];
+        if (!cell || cell.id !== "yinelle-harmony") { ok = false; break; }
+      }
+      fullYinRows[r] = ok;
+    }
+    for (let c = 0; c < COLS; c++) {
+      let ok = true;
+      for (let r = 0; r < ROWS; r++) {
+        const cell = this.grid[r * COLS + c];
+        if (!cell || cell.id !== "yinelle-harmony") { ok = false; break; }
+      }
+      fullYinCols[c] = ok;
+    }
+
+    const auraLinks = [];
+    const unitStats = new Array(ROWS * COLS).fill(null);
+
+    for (let i = 0; i < ROWS * COLS; i++) {
+      const u = this.grid[i];
+      if (!u) continue;
+      const r = Math.floor(i / COLS);
+      const c = i % COLS;
+      let speedMult = 1.0;
+      let dmgMult = 1.0;
+      let critChance = 0.08;
+      let emptyNeighbors = 0;
+
+      if (this.boardId === "apex-furnace" && r === 1 && c >= 1 && c <= 3) dmgMult += 0.35;
+      if (this.boardId === "overclock-grid" && (r === 0 || r === 2) && (c === 0 || c === 4)) speedMult += 0.20;
+
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const isOrth = Math.abs(dr) + Math.abs(dc) === 1;
+          const nr = r + dr, nc = c + dc;
+          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+          const ni = nr * COLS + nc;
+          const nb = this.grid[ni];
+          if (!nb) {
+            if (isOrth) emptyNeighbors++;
+            continue;
+          }
+          if (nb.id === "petalia-lume" && (isOrth || nb.star >= 7)) {
+            const pLv = this.levels["petalia-lume"] || 1;
+            speedMult += 0.14 + nb.star * 0.05 + (pLv >= 2 ? 0.06 : 0) + (pLv >= 4 ? 0.10 : 0);
+            if (pLv >= 3) dmgMult += 0.10;
+            if (nb.star >= 5 || pLv >= 5) critChance += 0.12;
+            auraLinks.push({ from: ni, to: i, color: "#a3e635" });
+          }
+          if (nb.id === "lunessa-moon" && isOrth) {
+            const lLv = this.levels["lunessa-moon"] || 1;
+            let spd = 0.16 + nb.star * 0.08 + (lLv >= 2 ? 0.08 : 0) + (lLv >= 4 ? 0.15 : 0);
+            let cr = 0.08 + nb.star * 0.03 + (lLv >= 2 ? 0.05 : 0) + (lLv >= 4 ? 0.10 : 0);
+            if (lunessaActive) {
+              spd += 0.45 + nb.star * 0.06;
+              cr += 0.20;
+              if (lLv >= 3) dmgMult += 0.20;
+            }
+            speedMult += spd;
+            critChance += cr;
+            auraLinks.push({ from: ni, to: i, color: lunessaActive ? "#c084fc" : "#818cf8" });
+          }
+        }
+      }
+
+      const lv = this.levels[u.id] || 1;
+      if (u.id === "kaelis-gearhart") {
+        const linked = Math.max(0, kaelisCompSize[i] - 1);
+        const perLink = lv >= 4 ? 0.46 : lv >= 2 ? 0.36 : 0.28;
+        dmgMult += linked * perLink;
+        if (kaelisCompSize[i] >= 3 && lv >= 3) speedMult += 0.12;
+        if (kaelisHasTranscendent[i]) speedMult += 0.35;
+        if (lv >= 5 && linked > 0) critChance += 0.20;
+      } else if (u.id === "solenne-pyra" && solenneActive) {
+        speedMult *= 2.1;
+      } else if (u.id === "yinelle-harmony") {
+        const hasRow = fullYinRows[r];
+        const hasCol = fullYinCols[c];
+        const lvBoost = lv >= 4 ? 1.45 : lv >= 2 ? 1.2 : 1.0;
+        if (hasRow) dmgMult += 1.8 * lvBoost;
+        if (hasCol) speedMult += 1.5 * lvBoost;
+        if (hasRow && hasCol) {
+          dmgMult *= 1.65;
+          speedMult *= 1.4;
+          if (lv >= 3) critChance += 0.15;
+        }
+      } else if (u.id === "isolde-solace") {
+        const perEmpty = (lv >= 4 ? 0.70 : lv >= 2 ? 0.55 : 0.42) * (1 + 0.12 * (u.star - 1));
+        dmgMult += emptyNeighbors * perEmpty;
+        critChance += emptyNeighbors * (lv >= 4 ? 0.12 : 0.08);
+        if (lv >= 3) speedMult += 0.15;
+      }
+
+      unitStats[i] = {
+        speedMult,
+        dmgMult,
+        critChance: Math.min(0.85, critChance),
+        emptyNeighbors,
+        kaelisLinked: kaelisCompSize[i],
+        yinelleHarmony: u.id === "yinelle-harmony" && fullYinRows[r] && fullYinCols[c],
+      };
+    }
+
+    this.synergy = {
+      solenneActive,
+      solenneCount,
+      lunessaActive,
+      lunessaCount,
+      kaelisLinks,
+      auraLinks,
+      unitStats,
+    };
+  }
+
+  startWave() {
+    this.inWave = true;
+    this.waveSpawned = 0;
+    this.spawnAcc = 0;
+    const isBossWave = this.wave % 5 === 0;
+    this.waveTotal = isBossWave ? 10 + Math.min(18, this.wave) : 12 + Math.min(24, this.wave * 2);
+    this.spawnInterval = Math.max(0.32, 0.92 - this.wave * 0.025);
+
+    if (isBossWave) {
+      const bossType = BOSS_TYPES[Math.floor((this.wave / 5 - 1) % BOSS_TYPES.length)];
+      this.showBanner("⚠️ BOSS WAVE " + this.wave + ": " + bossType.name + " — " + bossType.abilityDesc, 4.0);
+    } else {
+      this.showBanner("⚔️ Wave " + this.wave + " incoming!", 1.8);
+    }
+  }
+
+  spawnEnemy(forceBoss = false) {
+    const w = this.wave;
+    const hpScale = Math.pow(1.29, w - 1);
+    const isBoss = forceBoss;
+    const isMini = !isBoss && this.waveSpawned > 0 && this.waveSpawned % 6 === 0;
+    const isRunner = !isBoss && !isMini && Math.random() < 0.25;
+    const isTank = !isBoss && !isMini && !isRunner && Math.random() < 0.22;
+
+    let maxHp = Math.round(90 * hpScale);
+    let speed = 0.068 + Math.min(0.032, w * 0.0014);
+    let radius = 0.019;
+    let spReward = Math.round(9 + w * 1.4);
+    let color = "#ef4444";
+    let bossDef = null;
+
+    if (isRunner) {
+      maxHp = Math.round(maxHp * 0.65);
+      speed *= 1.42;
+      radius = 0.015;
+      color = "#fb923c";
+    } else if (isTank) {
+      maxHp = Math.round(maxHp * 1.85);
+      speed *= 0.72;
+      radius = 0.023;
+      spReward = Math.round(spReward * 1.4);
+      color = "#64748b";
+    } else if (isMini) {
+      maxHp = Math.round(maxHp * 3.1);
+      speed *= 0.78;
+      radius = 0.026;
+      spReward = Math.round(spReward * 2.5);
+      color = "#eab308";
+    } else if (isBoss) {
+      bossDef = BOSS_TYPES[Math.floor((w / 5 - 1) % BOSS_TYPES.length)];
+      maxHp = Math.round(maxHp * (11.5 + w * 0.6));
+      speed *= 0.52;
+      radius = 0.036;
+      spReward = Math.round(90 + w * 10);
+      color = bossDef.color;
+    }
+
+    this.enemies.push({
+      uid: nextEntityId++,
+      t: 0,
+      hp: maxHp,
+      maxHp,
+      shield: 0,
+      speed,
+      radius,
+      spReward,
+      color,
+      isBoss,
+      isMini,
+      bossDef,
+      bossTimer: bossDef ? bossDef.abilityInterval * 0.75 : 0,
+      slowTimer: 0,
+      slowFactor: 0,
+      freezeTimer: 0,
+      burnTimer: 0,
+      burnDps: 0,
+      venomStacks: 0,
+      venomTimer: 0,
+      venomDps: 0,
+      venomTranscendent: false,
+      crackTimer: 0,
+      crackMult: 0,
+      bleedTimer: 0,
+      bleedDps: 0,
+      dead: false,
+    });
+  }
+
+  update(dt) {
+    if (this.status !== "playing") return;
+    this.time += dt;
+
+    if (this.commanderCd > 0) this.commanderCd = Math.max(0, this.commanderCd - dt);
+    if (this.boardSkillCd > 0) this.boardSkillCd = Math.max(0, this.boardSkillCd - dt);
+    if (this.alchemistBuffTimer > 0) this.alchemistBuffTimer = Math.max(0, this.alchemistBuffTimer - dt);
+    if (this.overchargerBuffTimer > 0) this.overchargerBuffTimer = Math.max(0, this.overchargerBuffTimer - dt);
+    if (this.mintaraHasteTimer > 0) this.mintaraHasteTimer = Math.max(0, this.mintaraHasteTimer - dt);
+    if (this.bannerTimer > 0) {
+      this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+      if (this.bannerTimer === 0) this.bannerText = "";
+    }
+
+    if (!this.inWave) {
+      this.waveBreakTimer -= dt;
+      if (this.waveBreakTimer <= 0) this.startWave();
+    } else {
+      if (this.waveSpawned < this.waveTotal) {
+        this.spawnAcc += dt;
+        if (this.spawnAcc >= this.spawnInterval) {
+          this.spawnAcc -= this.spawnInterval;
+          this.waveSpawned++;
+          const isBossSpawn = this.wave % 5 === 0 && this.waveSpawned === this.waveTotal;
+          this.spawnEnemy(isBossSpawn);
+        }
+      } else if (this.enemies.length === 0) {
+        this.inWave = false;
+        this.sp += 35 + this.wave * 5;
+        if (this.wave >= this.modeDef.maxWaves) {
+          this.status = "victory";
+          return;
+        }
+        this.wave++;
+        this.waveBreakTimer = 2.4;
+      }
+    }
+
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      if (e.burnTimer > 0) {
+        e.burnTimer -= dt;
+        this.damageEnemy(e, e.burnDps * dt, "ember-scout", true);
+      }
+      if (e.venomTimer > 0 && e.venomStacks > 0) {
+        e.venomTimer -= dt;
+        this.damageEnemy(e, e.venomDps * e.venomStacks * dt, "sylvara-thorn", true);
+        if (e.venomTimer <= 0) e.venomStacks = 0;
+      }
+      if (e.bleedTimer > 0) {
+        e.bleedTimer -= dt;
+        this.damageEnemy(e, e.bleedDps * dt, "nyxara-blade", true);
+      }
+      if (e.dead) continue;
+
+      if (e.crackTimer > 0) e.crackTimer -= dt;
+      if (e.slowTimer > 0) e.slowTimer -= dt;
+
+      if (e.freezeTimer > 0) {
+        e.freezeTimer -= dt;
+      } else {
+        const slow = e.slowTimer > 0 ? e.slowFactor : 0;
+        e.t += e.speed * (1 - slow) * dt;
+      }
+
+      if (e.isBoss && e.bossDef && e.freezeTimer <= 0) {
+        e.bossTimer -= dt;
+        if (e.bossTimer <= 0) {
+          e.bossTimer = e.bossDef.abilityInterval;
+          this.triggerBossAbility(e);
+        }
+      }
+
+      if (e.t >= 1) {
+        e.dead = true;
+        this.lives -= e.isBoss ? 2 : 1;
+        this.showBanner("💥 Enemy breached! " + Math.max(0, this.lives) + " hearts left", 2.0);
+        if (this.lives <= 0) {
+          this.lives = 0;
+          this.status = "gameover";
+          return;
+        }
+      }
+    }
+
+    const globalHaste = (this.overchargerBuffTimer > 0 ? 1.6 : 1.0) * (this.mintaraHasteTimer > 0 ? 1.15 : 1.0);
+
+    for (let i = 0; i < this.grid.length; i++) {
+      const u = this.grid[i];
+      if (!u) continue;
+      const def = CHAMPION_MAP[u.id];
+      const lv = this.levels[u.id] || 1;
+      const stats = this.synergy.unitStats[i] || { speedMult: 1, dmgMult: 1, critChance: 0.08 };
+
+      if (u.speedBuffTimer > 0) u.speedBuffTimer = Math.max(0, u.speedBuffTimer - dt);
+
+      if (u.id === "coin-sprite") {
+        const interval = (7.5 - (u.star >= 7 ? 1.5 : u.star >= 5 ? 1.0 : u.star >= 3 ? 0.5 : 0)) * (lv >= 3 ? 0.9 : 1);
+        u.timer += dt;
+        if (u.timer >= interval) {
+          u.timer -= interval;
+          const lvMult = 1 + (lv >= 2 ? 0.3 : 0) + (lv >= 4 ? 0.55 : 0);
+          let gain = Math.round(12 * u.star * lvMult);
+          if (lv >= 5 && Math.random() < 0.2) gain *= 2;
+          this.sp += gain;
+          const p = getTileCenter(i);
+          this.addText(p.x, p.y - 0.02, "+" + gain + " SP", "#f5b942");
+        }
+      } else if (u.id === "mintara-coil") {
+        const interval = 9.0 * (lv >= 3 ? 0.88 : 1);
+        u.timer += dt;
+        if (u.timer >= interval) {
+          u.timer -= interval;
+          const lvMult = 1 + (lv >= 2 ? 0.3 : 0);
+          const gain = Math.round(22 * u.star * lvMult);
+          this.sp += gain;
+          const p = getTileCenter(i);
+          this.addText(p.x, p.y - 0.02, "+" + gain + " SP", "#2dd4bf");
+          this.addRing(p.x, p.y, 0.06, "#2dd4bf", 0.35);
+          if (lv >= 5) this.mintaraHasteTimer = Math.max(this.mintaraHasteTimer, 2.0);
+          if (u.star >= 5 && this.enemies.length > 0) {
+            const targets = this.getLeadEnemies(lv >= 4 ? 3 : 1);
+            const zapDmg = (70 + u.star * 35) * (lv >= 4 ? 2 : 1);
+            for (const t of targets) {
+              const ep = getTrackPosition(t.t);
+              this.addBeam(p.x, p.y, ep.x, ep.y, "#2dd4bf", 0.22);
+              this.damageEnemy(t, zapDmg, "mintara-coil");
+            }
+          }
+        }
+      } else if (u.id === "aurelia-verdant" && u.star < 7) {
+        const interval = Math.max(6.5, 15.0 - 0.7 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.2 : 0));
+        u.timer += dt;
+        if (u.timer >= interval) {
+          const p = getTileCenter(i);
+          const doubleJump = (lv >= 5 || u.star <= 3) && Math.random() < (lv >= 5 ? 0.30 : 0.14);
+          const nextStar = Math.min(7, u.star + (doubleJump ? 2 : 1));
+          const nextId = this.rollRandomDeckChampion();
+          this.grid[i] = this.createUnit(nextId, nextStar);
+          if (lv >= 4) {
+            this.sp += 25;
+            this.addText(p.x, p.y + 0.02, "+25 SP", "#34d399");
+          }
+          if (nextId === "aurelia-verdant" && nextStar === 7) {
+            this.sp += 180;
+            this.addText(p.x, p.y - 0.04, "+180 SP", "#34d399");
+          }
+          this.addRing(p.x, p.y, 0.08, "#34d399", 0.45);
+          this.addText(p.x, p.y - 0.02, doubleJump ? "+2★!" : "+1★", "#34d399");
+          this.recomputeSynergies();
+          continue;
+        }
+      }
+
+      if (u.id === "orbitra-vale") {
+        u.orbitAngle += dt * (2.2 + u.star * 0.25 + (lv >= 2 ? 0.5 : 0));
+        u.orbitPulseCd -= dt;
+        if (u.orbitPulseCd <= 0 && this.enemies.length > 0) {
+          u.orbitPulseCd = Math.max(0.28, 0.75 - u.star * 0.06);
+          const p = getTileCenter(i);
+          const reach = lv >= 3 ? 0.38 : 0.30;
+          const pct = lv >= 4 ? 0.045 : lv >= 2 ? 0.034 : 0.025;
+          let hits = 0;
+          for (const e of this.enemies) {
+            if (e.dead) continue;
+            const ep = getTrackPosition(e.t);
+            if (Math.hypot(ep.x - p.x, ep.y - p.y) <= reach) {
+              const dmg = Math.max(12, e.hp * (e.isBoss ? Math.min(0.015, pct * 0.4) : pct));
+              this.damageEnemy(e, dmg, "orbitra-vale");
+              if (lv >= 5) {
+                e.slowTimer = Math.max(e.slowTimer, 1.0);
+                e.slowFactor = Math.max(e.slowFactor, 0.25);
+              }
+              hits++;
+              if (hits >= u.star) break;
+            }
+          }
+        }
+      }
+
+      const unitHaste = globalHaste * stats.speedMult * (u.speedBuffTimer > 0 ? 1.45 : 1.0);
+      const starRateBoost = 1 + (u.star - 1) * 0.48;
+      u.cd -= dt * def.fireRate * starRateBoost * unitHaste;
+      if (u.cd <= 0 && this.enemies.length > 0) {
+        u.cd = 1.0;
+        this.fireUnit(i, u, stats);
+      }
+    }
+
+    for (const proj of this.projectiles) {
+      if (proj.done) continue;
+      if (!proj.target || proj.target.dead) {
+        proj.done = true;
+        continue;
+      }
+      const tp = getTrackPosition(proj.target.t);
+      const dx = tp.x - proj.x;
+      const dy = tp.y - proj.y;
+      const dist = Math.hypot(dx, dy);
+      const step = proj.speed * dt;
+      if (dist <= step + 0.015) {
+        proj.done = true;
+        proj.onHit(proj.target, tp);
+      } else {
+        proj.x += (dx / dist) * step;
+        proj.y += (dy / dist) * step;
+      }
+    }
+    this.projectiles = this.projectiles.filter((p) => !p.done);
+    this.enemies = this.enemies.filter((e) => !e.dead);
+    for (const fx of this.effects) fx.t += dt;
+    this.effects = this.effects.filter((fx) => fx.t < fx.dur);
+  }
+
+  getLeadEnemies(count = 1) {
+    const alive = this.enemies.filter((e) => !e.dead);
+    alive.sort((a, b) => b.t - a.t);
+    return alive.slice(0, count);
+  }
+
+  fireUnit(tileIdx, u, stats) {
+    const def = CHAMPION_MAP[u.id];
+    const lv = this.levels[u.id] || 1;
+    const p = getTileCenter(tileIdx);
+    const target = this.getLeadEnemies(1)[0];
+    if (!target) return;
+
+    u.shots++;
+    let dmg = def.baseDamage * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22) * stats.dmgMult;
+
+    if (u.id === "ravelle-nocturne") {
+      dmg += this.ravelleBonusDmg;
+    } else if (u.id === "cassia-combo") {
+      const comboScale = (lv >= 4 ? 0.27 : lv >= 2 ? 0.22 : 0.18) * (1 + (u.star - 1) * 0.25);
+      dmg *= 1 + this.cassiaCombo * comboScale;
+    } else if (u.id === "solenne-pyra") {
+      if (u.heatTarget === target.uid) {
+        const cap = u.star >= 7 ? 14 : 10;
+        u.heatStacks = Math.min(cap, u.heatStacks + (lv >= 2 ? 1.35 : 1));
+      } else {
+        u.heatTarget = target.uid;
+        u.heatStacks = 1;
+      }
+      const maxHeatBonus = lv >= 4 ? 2.4 : 1.7;
+      dmg *= 1 + (u.heatStacks / 10) * maxHeatBonus;
+    }
+
+    let critChance = stats.critChance;
+    if (u.id === "spark-link" && (u.star >= 5 || lv >= 5)) critChance += 0.22;
+    if (u.id === "ravelle-nocturne" && lv >= 4) critChance += 0.15;
+    if (u.id === "cassia-combo" && lv >= 5 && this.cassiaCombo >= 15) critChance += 0.15;
+
+    const isCrit = Math.random() < critChance;
+    let critMult = 1.85;
+    if (u.id === "isolde-solace" && lv >= 5 && stats.emptyNeighbors === 4) critMult = 2.5;
+    if (u.id === "ravelle-nocturne" && u.star >= 7) critMult = 2.3;
+    if (isCrit) dmg *= critMult;
+
+    if (u.id === "spark-link") {
+      const bounces = u.star + 1 + (lv >= 4 ? 1 : 0);
+      const targets = this.getLeadEnemies(bounces);
+      let prev = p;
+      let curDmg = dmg;
+      for (const e of targets) {
+        const ep = getTrackPosition(e.t);
+        this.addBeam(prev.x, prev.y, ep.x, ep.y, "#ffd166", 0.18);
+        this.damageEnemy(e, curDmg, u.id, false, isCrit);
+        curDmg *= lv >= 2 ? 0.88 : 0.78;
+        prev = ep;
+      }
+      return;
+    }
+
+    if (u.id === "kaelis-gearhart" && u.star >= 7) {
+      const targets = this.getLeadEnemies(4);
+      for (const e of targets) {
+        const ep = getTrackPosition(e.t);
+        this.addBeam(p.x, p.y, ep.x, ep.y, "#38bdf8", 0.22);
+        this.damageEnemy(e, dmg * 1.15, u.id, false, isCrit);
+      }
+      return;
+    }
+
+    if (u.id === "yinelle-harmony" && stats.yinelleHarmony) {
+      const ep = getTrackPosition(target.t);
+      this.addBeam(p.x, p.y, ep.x, ep.y, "#f8fafc", 0.18);
+      this.damageEnemy(target, dmg, u.id, false, isCrit);
+      if (lv >= 3) {
+        for (const s of this.getEnemiesNear(ep, 0.08, target.uid)) this.damageEnemy(s, dmg * 0.5, u.id);
+      }
+      return;
+    }
+
+    this.projectiles.push({
+      x: p.x,
+      y: p.y,
+      speed: 1.65,
+      color: def.color,
+      size: u.star >= 5 ? 5.5 : 4,
+      target,
+      done: false,
+      onHit: (e, ep) => {
+        if (e.dead) return;
+        let finalDmg = dmg;
+
+        if (u.id === "iron-striker") {
+          const bossMult = (lv >= 3 ? 2.5 : 2.0) + (u.star - 1) * 0.25;
+          if (e.isBoss || e.isMini) finalDmg *= bossMult;
+          if (u.star >= 5) {
+            e.crackTimer = 4.0;
+            e.crackMult = lv >= 5 ? 0.35 : 0.25;
+          }
+          if (lv >= 4) {
+            for (const near of this.getEnemiesNear(ep, 0.085, e.uid)) this.damageEnemy(near, finalDmg * 0.2, u.id);
+          }
+        }
+
+        if (u.id === "brinelle-frost") {
+          const shatterMult = lv >= 3 ? 1.55 : 1.35;
+          if (e.freezeTimer > 0) finalDmg *= shatterMult;
+          const freezeChance = 0.18 + u.star * 0.04 + (lv >= 2 ? 0.08 : 0);
+          if (Math.random() < freezeChance && !e.isBoss) {
+            e.freezeTimer = Math.max(e.freezeTimer, 1.1 + (lv >= 2 ? 0.3 : 0));
+            this.addRing(ep.x, ep.y, 0.04, "#7dd3fc", 0.3);
+          }
+          if (u.star >= 5) {
+            for (const near of this.getEnemiesNear(ep, 0.075, e.uid)) this.damageEnemy(near, finalDmg * 0.55, u.id);
+          }
+        }
+
+        if (u.id === "frostling") {
+          const slowStrength = Math.min(0.58, 0.22 + u.star * 0.04 + (lv >= 2 ? 0.06 : 0) + (lv >= 5 ? 0.1 : 0));
+          const slowDur = 2.2 + (lv >= 2 ? 0.8 : 0);
+          e.slowTimer = Math.max(e.slowTimer, slowDur);
+          e.slowFactor = Math.max(e.slowFactor, slowStrength);
+          if (u.star >= 5 || (lv >= 4 && u.star >= 3)) {
+            for (const near of this.getEnemiesNear(ep, 0.085, e.uid)) {
+              near.slowTimer = Math.max(near.slowTimer, slowDur * 0.8);
+              near.slowFactor = Math.max(near.slowFactor, slowStrength * 0.85);
+            }
+          }
+          if (u.star >= 7 && u.shots % 4 === 0 && !e.isBoss) e.freezeTimer = Math.max(e.freezeTimer, 1.2);
+        }
+
+        if (u.id === "ember-scout") {
+          const burnDps = (8 + u.star * 5) * (lv >= 2 ? 1.25 : 1);
+          const burnDur = lv >= 4 ? 4.0 : 2.5;
+          e.burnTimer = Math.max(e.burnTimer, burnDur);
+          e.burnDps = Math.max(e.burnDps, burnDps);
+          const isSolarFlare = lv >= 5 && u.shots % 5 === 0;
+          if (isSolarFlare) finalDmg *= 2.2;
+          if (u.star >= 3 || isSolarFlare) {
+            const rad = (u.star >= 7 ? 0.11 : 0.075) * (lv >= 3 ? 1.25 : 1);
+            this.addRing(ep.x, ep.y, rad, "#ff6b35", 0.25);
+            for (const near of this.getEnemiesNear(ep, rad, e.uid)) {
+              this.damageEnemy(near, finalDmg * 0.45, u.id);
+              if (u.star >= 5) {
+                near.burnTimer = Math.max(near.burnTimer, burnDur);
+                near.burnDps = Math.max(near.burnDps, burnDps);
+              }
+            }
+          }
+        }
+
+        if (u.id === "sylvara-thorn") {
+          const maxStacks = 4 + u.star + (lv >= 3 ? 3 : 0);
+          e.venomStacks = Math.min(maxStacks, e.venomStacks + (u.star >= 5 ? 2 : 1));
+          e.venomTimer = 4.5;
+          e.venomDps = (7 + u.star * 4) * (lv >= 2 ? 1.3 : 1);
+          if (u.star >= 7) e.venomTranscendent = true;
+          if (u.star >= 7 && e.venomStacks >= 5 && u.shots % 3 === 0) {
+            this.addRing(ep.x, ep.y, 0.09, "#4ade80", 0.35);
+            for (const near of this.getEnemiesNear(ep, 0.09)) this.damageEnemy(near, finalDmg * 0.65, u.id);
+          }
+          if (lv >= 5 && e.venomStacks >= 5) finalDmg += e.maxHp * (e.isBoss ? 0.008 : 0.025);
+        }
+
+        if (u.id === "solenne-pyra" && this.synergy.solenneActive) {
+          const rad = (0.09 + u.star * 0.008) * (lv >= 3 ? 1.3 : 1);
+          this.addRing(ep.x, ep.y, rad, u.star >= 7 ? "#fde047" : "#fb923c", 0.3);
+          for (const near of this.getEnemiesNear(ep, rad, e.uid)) this.damageEnemy(near, finalDmg * 0.6, u.id);
+        }
+
+        if (u.id === "cassia-combo" && lv >= 3 && this.cassiaCombo >= 10) {
+          this.addRing(ep.x, ep.y, 0.075, "#fb7185", 0.25);
+          for (const near of this.getEnemiesNear(ep, 0.075, e.uid)) this.damageEnemy(near, finalDmg * 0.4, u.id);
+        }
+
+        if (u.id === "isolde-solace" && u.star >= 5) {
+          for (const near of this.getEnemiesNear(ep, 0.09, e.uid)) this.damageEnemy(near, finalDmg * 0.5, u.id);
+        }
+
+        if (u.id === "nyxara-blade" && lv >= 3) {
+          e.bleedTimer = 3.0;
+          e.bleedDps = Math.max(e.bleedDps, 12 + u.star * 6);
+        }
+
+        if (u.id === "ravelle-nocturne" && u.star >= 7 && !e.isBoss && e.hp / e.maxHp < 0.15) {
+          finalDmg = e.hp + 999;
+        }
+
+        this.damageEnemy(e, finalDmg, u.id, false, isCrit);
+      },
+    });
+  }
+
+  getEnemiesNear(pos, radius, excludeUid = null) {
+    const out = [];
+    for (const e of this.enemies) {
+      if (e.dead || e.uid === excludeUid) continue;
+      const ep = getTrackPosition(e.t);
+      if (Math.hypot(ep.x - pos.x, ep.y - pos.y) <= radius) out.push(e);
+    }
+    return out;
+  }
+
+  damageEnemy(e, amount, sourceChampId, isDot = false, isCrit = false) {
+    if (e.dead || amount <= 0) return;
+    let mult = 1.0;
+    if (e.crackTimer > 0) mult += e.crackMult;
+    if (e.venomStacks > 0) {
+      const sLv = this.levels["sylvara-thorn"] || 1;
+      mult += e.venomStacks * (sLv >= 4 ? 0.06 : 0.04);
+    }
+    if (e.slowTimer > 0 && (this.levels["frostling"] || 1) >= 3) mult += 0.08;
+
+    let dmg = amount * mult;
+    if (e.shield > 0) {
+      const absorbed = Math.min(e.shield, dmg);
+      e.shield -= absorbed;
+      dmg -= absorbed;
+    }
+
+    e.hp -= dmg;
+    if (sourceChampId && this.damageByChamp[sourceChampId] !== undefined) {
+      this.damageByChamp[sourceChampId] += dmg;
+    }
+
+    if (!isDot && (isCrit || dmg >= 60)) {
+      const ep = getTrackPosition(e.t);
+      this.addText(
+        ep.x + (Math.random() - 0.5) * 0.03,
+        ep.y - 0.02,
+        isCrit ? Math.round(dmg) + "!" : String(Math.round(dmg)),
+        isCrit ? "#fde047" : "#f8fafc"
+      );
+    }
+
+    if (e.hp <= 0) {
+      e.dead = true;
+      this.kills++;
+      const ep = getTrackPosition(e.t);
+      const spGain = e.spReward * (this.alchemistBuffTimer > 0 ? 2 : 1);
+      this.sp += spGain;
+
+      if (sourceChampId === "ravelle-nocturne") {
+        const rLv = this.levels["ravelle-nocturne"] || 1;
+        const gain = rLv >= 4 ? 12 : rLv >= 2 ? 8 : 5;
+        this.ravelleBonusDmg += gain;
+        if (rLv >= 5) {
+          this.addRing(ep.x, ep.y, 0.08, "#c084fc", 0.3);
+          for (const near of this.getEnemiesNear(ep, 0.08, e.uid)) {
+            this.damageEnemy(near, 40 + this.ravelleBonusDmg * 0.5, "ravelle-nocturne");
+          }
+        }
+      }
+
+      if (e.venomTranscendent && e.venomStacks > 0) {
+        for (const near of this.getEnemiesNear(ep, 0.11, e.uid)) {
+          near.venomStacks = Math.min(12, near.venomStacks + Math.ceil(e.venomStacks / 2));
+          near.venomTimer = 4.0;
+          near.venomDps = Math.max(near.venomDps, e.venomDps);
+          near.venomTranscendent = true;
+        }
+      }
+
+      if (e.freezeTimer > 0 && (this.levels["brinelle-frost"] || 1) >= 4) {
+        this.addRing(ep.x, ep.y, 0.09, "#7dd3fc", 0.3);
+        for (const near of this.getEnemiesNear(ep, 0.09, e.uid)) {
+          this.damageEnemy(near, e.maxHp * 0.15, "brinelle-frost");
+        }
+      }
+    }
+  }
+
+  triggerBossAbility(boss) {
+    const id = boss.bossDef.id;
+    const ep = getTrackPosition(boss.t);
+    this.addRing(ep.x, ep.y, 0.12, boss.color, 0.6);
+
+    if (id === "chaos-knight") {
+      const occupied = [];
+      for (let i = 0; i < this.grid.length; i++) if (this.grid[i]) occupied.push(i);
+      for (let i = occupied.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const a = occupied[i], b = occupied[j];
+        const tmp = this.grid[a];
+        this.grid[a] = this.grid[b];
+        this.grid[b] = tmp;
+      }
+      this.recomputeSynergies();
+      this.showBanner("🌀 Chaos Knight shuffled your board!", 2.2);
+    } else if (id === "star-eater") {
+      const targets = [];
+      for (let i = 0; i < this.grid.length; i++) if (this.grid[i] && this.grid[i].star > 1) targets.push(i);
+      if (targets.length > 0) {
+        const idx = targets[Math.floor(Math.random() * targets.length)];
+        this.grid[idx].star--;
+        const p = getTileCenter(idx);
+        this.addRing(p.x, p.y, 0.08, "#a855f7", 0.5);
+        this.addText(p.x, p.y, "-1★!", "#f43f5e");
+        this.recomputeSynergies();
+        this.showBanner("👾 Star Eater drained 1★ from a Champion!", 2.2);
+      }
+    } else if (id === "solar-warden") {
+      boss.shield += Math.round(boss.maxHp * 0.18);
+      this.addText(ep.x, ep.y - 0.04, "SHIELD!", "#f59e0b");
+    }
+  }
+
+  showBanner(text, dur = 2.0) {
+    this.bannerText = text;
+    this.bannerTimer = dur;
+  }
+
+  addBeam(x1, y1, x2, y2, color, dur = 0.2) {
+    this.effects.push({ type: "beam", x1, y1, x2, y2, color, t: 0, dur });
+  }
+
+  addRing(x, y, maxR, color, dur = 0.35) {
+    this.effects.push({ type: "ring", x, y, maxR, color, t: 0, dur });
+  }
+
+  addText(x, y, text, color = "#fff", dur = 0.7) {
+    if (this.effects.length > 90) return;
+    this.effects.push({ type: "text", x, y, text, color, t: 0, dur });
+  }
+}

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0e17" />
+  <title>Starforge Defense — Random Dice × Plants on Fire</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ==================== DECK BUILDER / LOADOUT SCREEN ==================== -->
+    <section id="loadout-screen" class="screen active">
+      <header class="top-banner">
+        <div class="brand">
+          <div class="brand-emblem">✦</div>
+          <div>
+            <h1>STARFORGE DEFENSE</h1>
+            <p class="subtitle">Random Dice × Plants on Fire • Web Prototype</p>
+          </div>
+        </div>
+        <div class="high-score-pill" id="best-wave-pill">Best Endless: Wave 0</div>
+      </header>
+
+      <div class="loadout-scroll">
+        <!-- Active 5-Champion Deck Bar -->
+        <div class="panel deck-panel">
+          <div class="panel-header">
+            <h2>Active Deck (<span id="deck-count">5</span>/5)</h2>
+            <span class="hint">Slot 1 = Primary Carry (Weighted Deck target)</span>
+          </div>
+          <div id="active-deck-slots" class="deck-slots"></div>
+          <div class="preset-row" id="preset-buttons"></div>
+        </div>
+
+        <!-- Mode, Board & Commander Selectors -->
+        <div class="config-grid">
+          <div class="panel">
+            <div class="panel-header"><h2>Game Mode</h2></div>
+            <div id="mode-list" class="chip-grid two-col"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h2>Arena Board</h2></div>
+            <div id="board-list" class="chip-grid"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h2>Commander (Active Skill)</h2></div>
+            <div id="commander-list" class="chip-grid"></div>
+          </div>
+        </div>
+
+        <!-- All 20 Champions Roster -->
+        <div class="panel roster-panel">
+          <div class="panel-header">
+            <h2>Champion Roster (20 Unlocked)</h2>
+            <div class="filter-tabs" id="rarity-filters">
+              <button class="filter-btn active" data-rarity="all">All (20)</button>
+              <button class="filter-btn" data-rarity="common">Common (5)</button>
+              <button class="filter-btn" data-rarity="rare">Rare (5)</button>
+              <button class="filter-btn" data-rarity="legendary">Legendary (10)</button>
+            </div>
+          </div>
+          <div id="roster-grid" class="roster-grid"></div>
+        </div>
+      </div>
+
+      <footer class="loadout-footer">
+        <button id="btn-start-match" class="btn-primary btn-launch">
+          ⚔️ LAUNCH BATTLE
+        </button>
+      </footer>
+    </section>
+
+    <!-- ==================== BATTLE SCREEN ==================== -->
+    <section id="battle-screen" class="screen">
+      <!-- Top HUD -->
+      <header class="battle-hud">
+        <div class="hud-left">
+          <div class="hud-badge wave-badge">
+            <span class="label">WAVE</span>
+            <span id="hud-wave">1</span>
+          </div>
+          <div class="hud-badge hearts-badge" id="hud-hearts">❤️❤️❤️</div>
+          <div class="hud-badge sp-badge">
+            <span class="label">SP</span>
+            <span id="hud-sp">100</span>
+          </div>
+        </div>
+        <div class="hud-right">
+          <button id="btn-speed" class="hud-btn" title="Toggle Game Speed">1×</button>
+          <button id="btn-pause" class="hud-btn" title="Pause">⏸</button>
+          <button id="btn-to-deck" class="hud-btn" title="Back to Deck Builder">🃏</button>
+        </div>
+      </header>
+
+      <!-- Boss / Status Banner -->
+      <div id="status-banner" class="status-banner hidden"></div>
+
+      <!-- Canvas Battlefield -->
+      <main class="arena-wrap" id="arena-wrap">
+        <canvas id="game-canvas"></canvas>
+      </main>
+
+      <!-- Action Bar: Summon + Commander + Quantum Core -->
+      <div class="action-bar">
+        <button id="btn-summon" class="btn-summon">
+          <span class="summon-title">✦ SUMMON</span>
+          <span class="summon-cost"><span id="hud-summon-cost">10</span> SP</span>
+        </button>
+        <button id="btn-commander" class="btn-skill">
+          <span class="skill-icon" id="hud-cmd-icon">🧪</span>
+          <span class="skill-meta">
+            <span class="skill-name" id="hud-cmd-name">Alchemist</span>
+            <span class="skill-cd" id="hud-cmd-cd">READY</span>
+          </span>
+        </button>
+        <button id="btn-board-skill" class="btn-skill hidden">
+          <span class="skill-icon">🔄</span>
+          <span class="skill-meta">
+            <span class="skill-name">Swap Tiles</span>
+            <span class="skill-cd" id="hud-board-cd">READY</span>
+          </span>
+        </button>
+      </div>
+
+      <!-- Bottom Lv.1-Lv.5 SP Upgrade Bar -->
+      <div class="upgrade-bar" id="upgrade-bar"></div>
+    </section>
+
+    <!-- ==================== CHAMPION INFO MODAL ==================== -->
+    <div id="champ-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card champ-modal-card">
+        <button class="modal-close" id="champ-modal-close">✕</button>
+        <div id="champ-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- ==================== VICTORY / GAME OVER MODAL ==================== -->
+    <div id="result-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card result-modal-card">
+        <div id="result-badge" class="result-badge">VICTORY</div>
+        <h2 id="result-title">Waves Cleared!</h2>
+        <div class="result-stats" id="result-stats"></div>
+        <div class="result-dmg-list" id="result-dmg-list"></div>
+        <div class="result-actions">
+          <button id="btn-play-again" class="btn-primary">↻ Play Again</button>
+          <button id="btn-result-deck" class="btn-secondary">🃏 Edit Deck</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
