@@ -11,6 +11,7 @@ import {
   getActiveDeckSynergies,
   computeSkillBonuses,
   getKaelisVisualStage,
+  computeGlobalCritPct,
 } from "./data.js";
 import { AIController } from "./ai.js";
 
@@ -99,6 +100,8 @@ export class GameEngine {
     this.trackPoints = trackPoints;
     this.hooks = hooks;
     this.cardLevels = cardLevels || {};
+    this.globalCritPct = computeGlobalCritPct(this.cardLevels);
+    this.globalCritMult = this.globalCritPct / 100;
     this.skillRanks = skillRanks || {};
     this.skillBonuses = computeSkillBonuses(this.skillRanks);
     this.season = season || null;
@@ -174,6 +177,10 @@ export class GameEngine {
 
   enemyPos(e) {
     return getTrackPosition(e.t, e.trackPoints || this.trackPoints);
+  }
+
+  cardLv(id) {
+    return Math.max(1, Math.min(10, Number((this.cardLevels && this.cardLevels[id]) || 1)));
   }
 
   getSummonCost() {
@@ -300,7 +307,13 @@ export class GameEngine {
       b.star = tmpStar;
       if (b.star > this.peakStar) this.peakStar = b.star;
       if (a.star > this.peakStar) this.peakStar = a.star;
-      if (lv >= 2) b.speedBuffTimer = Math.max(b.speedBuffTimer, 3.0);
+      const isCardLv = this.cardLv("iron-striker");
+      if (lv >= 2 || isCardLv >= 3) {
+        const dur = isCardLv >= 3 ? 4.0 : 3.0;
+        b.speedBuffTimer = Math.max(b.speedBuffTimer, dur);
+        if (isCardLv >= 3) a.speedBuffTimer = Math.max(a.speedBuffTimer, dur);
+      }
+      if (isCardLv >= 6) this.sp += 25;
       this.addRing(pos.x, pos.y, 0.08, "#e07a5f", 0.45);
       this.addRing(fromPos.x, fromPos.y, 0.065, "#c084fc", 0.4);
       this.addText(pos.x, pos.y - 0.02, "⇄ STAR SWAP!", "#f472b6", 0.9);
@@ -328,7 +341,8 @@ export class GameEngine {
       const lv = this.levels["coin-sprite"] || 1;
       b.star = Math.min(7, b.star + 1);
       if (b.star > this.peakStar) this.peakStar = b.star;
-      let spGain = 30 + a.star * 10 + (lv >= 2 ? 20 : 0);
+      const csCardLv = this.cardLv("coin-sprite");
+      let spGain = 30 + a.star * 10 + (lv >= 2 ? 20 : 0) + (csCardLv >= 3 ? 25 : 0);
       if (lv >= 5 && Math.random() < 0.2) spGain *= 2;
       this.sp += spGain;
       if (lv >= 4) b.speedBuffTimer = Math.max(b.speedBuffTimer, 5.0);
@@ -343,12 +357,16 @@ export class GameEngine {
     if (action === "copy") {
       const lv = this.levels["mimelle-jinx"] || 1;
       const copy = this.createUnit(b.id, a.star);
-      if (a.star >= 5 || lv >= 2) copy.speedBuffTimer = lv >= 4 || a.star >= 5 ? 6.0 : 4.0;
+      const mjCardLv = this.cardLv("mimelle-jinx");
+      if (a.star >= 5 || lv >= 2) {
+        const baseDur = lv >= 4 || a.star >= 5 ? 6.0 : 4.0;
+        copy.speedBuffTimer = mjCardLv >= 6 ? baseDur * 1.25 : baseDur;
+      }
       this.grid[fromIdx] = copy;
-      if (lv >= 3) {
-        const refund = lv >= 5 ? 45 : 20;
-        this.sp += refund;
-        this.addText(pos.x, pos.y - 0.03, "+" + refund + " SP", "#f5b942");
+      const mjRefund = (lv >= 3 ? (lv >= 5 ? 45 : 20) : 0) + (mjCardLv >= 3 ? 20 : 0);
+      if (mjRefund > 0) {
+        this.sp += mjRefund;
+        this.addText(pos.x, pos.y - 0.03, "+" + mjRefund + " SP", "#f5b942");
       }
       this.addRing(pos.x, pos.y, 0.075, "#f472b6", 0.45);
       this.addText(pos.x, pos.y, "COPIED!", "#f472b6");
@@ -363,13 +381,15 @@ export class GameEngine {
 
     if (mergedId === "cassia-combo") {
       this.cassiaCombo++;
+      if (this.cardLv("cassia-combo") >= 6 && this.cassiaCombo % 5 === 0) this.sp += 25;
       this.addText(pos.x, pos.y - 0.03, "COMBO x" + this.cassiaCombo, "#fb7185");
     }
 
     if (mergedId === "mintara-coil") {
       const lv = this.levels["mintara-coil"] || 1;
       const engSpec = (this.skillBonuses.engineer && this.skillBonuses.engineer.specialty) || 0;
-      const spBurst = Math.round((40 + a.star * 15) * (lv >= 2 ? 1.3 : 1) * (1 + engSpec * 0.15));
+      const mcCardLv = this.cardLv("mintara-coil");
+      const spBurst = Math.round((40 + a.star * 15) * (lv >= 2 ? 1.3 : 1) * (1 + engSpec * 0.15)) + (mcCardLv >= 6 ? 35 : 0);
       this.sp += spBurst;
       if (lv >= 3) this.mintaraHasteTimer = Math.max(this.mintaraHasteTimer, 4.0);
       this.addText(pos.x, pos.y - 0.04, "+" + spBurst + " SP!", "#2dd4bf", 0.85);
@@ -429,14 +449,15 @@ export class GameEngine {
     // Ember Scout (RD2 Summon): merging spawns a FREE random 1★ Champion on an empty tile + refunds +35 SP!
     if (mergedId === "ember-scout") {
       const lv = this.levels["ember-scout"] || 1;
-      const spRefund = lv >= 2 ? 50 : 35;
+      const esCardLv = this.cardLv("ember-scout");
+      const spRefund = (lv >= 2 ? 50 : 35) + (esCardLv >= 3 ? 20 : 0);
       this.sp += spRefund;
       const empty = [];
       for (let i = 0; i < this.grid.length; i++) if (!this.grid[i]) empty.push(i);
       if (empty.length > 0) {
         const spawnIdx = empty[Math.floor(Math.random() * empty.length)];
         const spawnId = this.rollRandomDeckChampion();
-        const spawnStar = lv >= 4 && Math.random() < 0.25 ? 2 : 1;
+        const spawnStar = (lv >= 4 || esCardLv >= 6) && Math.random() < 0.25 ? 2 : 1;
         this.grid[spawnIdx] = this.createUnit(spawnId, spawnStar);
         const spPos = this.tileCenter(spawnIdx);
         this.addRing(spPos.x, spPos.y, 0.065, "#ff6b35", 0.45);
@@ -458,7 +479,11 @@ export class GameEngine {
   bankFrostlingAtk(star = 1, reason = "WAVE") {
     const lv = this.levels["frostling"] || 1;
     const natSpec = (this.skillBonuses.nature && this.skillBonuses.nature.specialty) || 0;
-    const baseGain = (8 + star * 4 + (lv - 1) * 3) * (lv >= 2 ? 1.4 : 1) + natSpec * 8;
+    const frCardLv = this.cardLv("frostling");
+    let frMilestoneMult = 1;
+    if (reason === "MERGE" && frCardLv >= 6) frMilestoneMult *= 1.40;
+    else if (frCardLv >= 3) frMilestoneMult *= 1.25;
+    const baseGain = ((8 + star * 4 + (lv - 1) * 3) * (lv >= 2 ? 1.4 : 1) + natSpec * 8) * frMilestoneMult;
     const gain = Math.round(baseGain);
     this.frostlingBankedAtk += gain;
     // Show callout on highest-★ ally
@@ -766,19 +791,24 @@ export class GameEngine {
           const auraAmp = hasAuraOverdrive ? 1.15 : 1.0;
           if (nb.id === "petalia-lume" && (isOrth || nb.star >= 7)) {
             const pLv = this.levels["petalia-lume"] || 1;
-            speedMult += (0.14 + nb.star * 0.05 + (pLv >= 2 ? 0.06 : 0) + (pLv >= 4 ? 0.10 : 0)) * auraAmp;
-            if (pLv >= 3) dmgMult += 0.10 * auraAmp;
+            const pCardLv = this.cardLv("petalia-lume");
+            const pMile = pCardLv >= 3 ? 1.12 : 1.0;
+            speedMult += ((0.14 + nb.star * 0.05 + (pLv >= 2 ? 0.06 : 0) + (pLv >= 4 ? 0.10 : 0)) * pMile + (pCardLv >= 6 ? 0.10 : 0)) * auraAmp;
+            if (pLv >= 3) dmgMult += 0.10 * pMile * auraAmp;
             if (nb.star >= 5 || pLv >= 5) critChance += 0.12 * auraAmp;
+            if (pCardLv >= 9) critChance += 0.12 * auraAmp;
             auraLinks.push({ from: ni, to: i, color: "#a3e635", overdrive: hasAuraOverdrive });
           }
           if (nb.id === "lunessa-moon" && isOrth) {
             const lLv = this.levels["lunessa-moon"] || 1;
+            const lCardLv = this.cardLv("lunessa-moon");
             let spd = 0.16 + nb.star * 0.08 + (lLv >= 2 ? 0.08 : 0) + (lLv >= 4 ? 0.15 : 0);
             let cr = 0.08 + nb.star * 0.03 + (lLv >= 2 ? 0.05 : 0) + (lLv >= 4 ? 0.10 : 0);
             if (lunessaActive) {
-              spd += 0.45 + nb.star * 0.06;
-              cr += 0.20;
+              spd += (0.45 + nb.star * 0.06) * (lCardLv >= 3 ? 1.12 : 1.0);
+              cr += 0.20 + (lCardLv >= 9 ? 0.12 : 0);
               if (lLv >= 3) dmgMult += 0.20 * auraAmp;
+              if (lCardLv >= 6) dmgMult += 0.15 * auraAmp;
             }
             const orderSpec = (this.skillBonuses.order && this.skillBonuses.order.specialty) || 0;
             const orderAmp = 1 + orderSpec * 0.12;
@@ -786,15 +816,29 @@ export class GameEngine {
             critChance += cr * auraAmp * orderAmp;
             auraLinks.push({ from: ni, to: i, color: lunessaActive ? "#c084fc" : "#818cf8", overdrive: hasAuraOverdrive });
           }
+          if (nb.id === "aurelia-verdant" && isOrth && nb.star >= 5 && this.cardLv("aurelia-verdant") >= 9) {
+            dmgMult += 0.15 * auraAmp;
+          }
+          if (nb.id === "t-aurelia-verdant" && isOrth && this.cardLv("t-aurelia-verdant") >= 9) {
+            critChance += 0.15 * auraAmp;
+          }
+          if (nb.id === "mintara-coil" && isOrth && this.cardLv("mintara-coil") >= 9) {
+            speedMult += 0.12 * auraAmp;
+          }
+          if (nb.id === "coin-sprite" && isOrth && this.cardLv("coin-sprite") >= 9) {
+            critChance += 0.10 * auraAmp;
+          }
         }
       }
 
       const lv = this.levels[u.id] || 1;
+      const cLv = this.cardLv(u.id);
       if (u.id === "kaelis-gearhart") {
         const linked = Math.max(0, kaelisCompSize[i] - 1);
         const engSpec = (this.skillBonuses.engineer && this.skillBonuses.engineer.specialty) || 0;
-        const perLink = (lv >= 4 ? 0.48 : lv >= 2 ? 0.38 : 0.30) * (1 + engSpec * 0.12);
+        const perLink = (lv >= 4 ? 0.48 : lv >= 2 ? 0.38 : 0.30) * (1 + engSpec * 0.12) + (cLv >= 3 ? 0.15 : 0);
         dmgMult += linked * perLink;
+        if (cLv >= 6 && linked > 0) speedMult += linked * 0.10;
         if (kaelisCompSize[i] >= 3 && lv >= 3) speedMult += 0.15;
         if (kaelisCompSize[i] >= 7) {
           speedMult += 0.35;
@@ -805,16 +849,16 @@ export class GameEngine {
         const linked = Math.max(0, kaelisCompSize[i] - 1);
         const engSpec = (this.skillBonuses.engineer && this.skillBonuses.engineer.specialty) || 0;
         const perLink = (lv >= 4 ? 0.64 : lv >= 2 ? 0.50 : 0.40) * (1 + engSpec * 0.12);
-        const coreAmp = lv >= 2 ? 1.15 : 1.0;
+        const coreAmp = (lv >= 2 ? 1.15 : 1.0) * (cLv >= 3 ? 1.20 : 1.0);
         dmgMult += linked * perLink + kaelisPowerCores[i] * 0.55 * coreAmp;
-        speedMult += kaelisSpeedCores[i] * 0.28 * coreAmp;
+        speedMult += kaelisSpeedCores[i] * 0.28 * coreAmp + (cLv >= 6 ? linked * 0.12 : 0);
         if (kaelisCompSize[i] >= 3 && lv >= 3) speedMult += 0.22;
         if (kaelisCompSize[i] >= 7) speedMult += 0.25;
         if (lv >= 5 && linked > 0) critChance += 0.25;
       } else if (u.id === "solenne-pyra" && solenneActive) {
-        speedMult *= 2.1;
+        speedMult *= cLv >= 6 ? 2.25 : 2.1;
       } else if (u.id === "t-solenne-pyra" && solenneActive) {
-        speedMult *= 2.3;
+        speedMult *= cLv >= 6 ? 2.45 : 2.3;
       } else if (u.id === "t-ravelle-nocturne" && u.tMode === "berserker") {
         const brkRate = lv >= 2 ? 0.04 : 0.03;
         speedMult += Math.min(1.8, this.berserkerKills * brkRate);
@@ -823,12 +867,14 @@ export class GameEngine {
         const hasRow = fullYinRows[r];
         const hasCol = fullYinCols[c];
         const lvBoost = lv >= 4 ? 1.45 : lv >= 2 ? 1.2 : 1.0;
-        if (hasRow) dmgMult += 1.8 * lvBoost;
+        const yCardLv = this.cardLv("yinelle-harmony");
+        if (hasRow) dmgMult += 1.8 * lvBoost * (yCardLv >= 3 ? 1.20 : 1.0);
         if (hasCol) speedMult += 1.5 * lvBoost;
         if (hasRow && hasCol) {
           dmgMult *= 1.65;
           speedMult *= 1.4;
           if (lv >= 3) critChance += 0.15;
+          if (yCardLv >= 9) critChance += 0.15;
         }
         if (hasAlignmentEngine && (hasRow || hasCol)) {
           dmgMult *= 1.20;
@@ -841,6 +887,7 @@ export class GameEngine {
           speedMult += 0.18;
           critChance += 0.10;
         }
+        if (cLv >= 6 && emptyNeighbors === 4) critChance += 0.15;
       }
 
       const kChain = kaelisCompSize[i] || (isKaelis(u) ? 1 : 0);
@@ -1310,8 +1357,12 @@ export class GameEngine {
     if (!target) return;
 
     u.shots++;
-    const progLv = this.cardLevels[u.id] || 1;
-    const progMult = 1 + Math.max(0, progLv - 1) * 0.03;
+    const progLv = this.cardLv(u.id);
+    let progMult = 1 + Math.max(0, progLv - 1) * 0.03;
+    if (progLv >= 10) progMult *= def.transcendentId ? 1.20 : 1.25;
+    if (u.id === "coin-sprite" && progLv >= 6) progMult *= 1.20;
+    if (u.id === "iron-striker" && progLv >= 9) progMult *= 1.25;
+    if (u.id === "nyxara-blade" && progLv >= 3) progMult *= 1.25;
     let maxBoardStar = 1;
     if (this.frostlingBankedAtk > 0) {
       for (const cell of this.grid) if (cell && cell.star > maxBoardStar) maxBoardStar = cell.star;
@@ -1323,7 +1374,7 @@ export class GameEngine {
       if (statExplode > 1) this.recordSynergy("stat-explosion");
     }
     if (u.id === "isolde-solace" && this.isoldeOvercharge > 0) {
-      const ocRate = (lv >= 2 ? 6.5 : 4.8) + (lv - 1) * 1.8;
+      const ocRate = ((lv >= 2 ? 6.5 : 4.8) + (lv - 1) * 1.8) * (progLv >= 3 ? 1.25 : 1.0);
       flatBonus += this.isoldeOvercharge * ocRate;
     }
     let dmg = (def.baseDamage * progMult * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22) + flatBonus) * stats.dmgMult;
@@ -1331,7 +1382,7 @@ export class GameEngine {
     if (u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") {
       dmg += this.ravelleBonusDmg;
     } else if (u.id === "cassia-combo") {
-      const comboScale = (lv >= 4 ? 0.27 : lv >= 2 ? 0.22 : 0.18) * (1 + (u.star - 1) * 0.25);
+      const comboScale = (lv >= 4 ? 0.27 : lv >= 2 ? 0.22 : 0.18) * (1 + (u.star - 1) * 0.25) * (progLv >= 3 ? 1.20 : 1.0);
       dmg *= 1 + this.cassiaCombo * comboScale;
     } else if (u.id === "solenne-pyra" || u.id === "t-solenne-pyra") {
       const isT = u.id === "t-solenne-pyra";
@@ -1348,35 +1399,50 @@ export class GameEngine {
     }
 
     let critChance = stats.critChance;
+    if (progLv >= 10 && !def.transcendentId) critChance += 0.10;
     if (u.id === "spark-link" && (u.star >= 5 || lv >= 5)) critChance += 0.22;
+    if (u.id === "spark-link" && progLv >= 9) critChance += 0.15;
+    if (u.id === "mimelle-jinx" && progLv >= 9) critChance += 0.15;
+    if (u.id === "iron-striker" && progLv >= 9) critChance += 0.15;
+    if (u.id === "nyxara-blade" && progLv >= 9) critChance += 0.15;
+    if (u.id === "ravelle-nocturne" && progLv >= 6) critChance += 0.15;
+    if (u.id === "t-ravelle-nocturne" && progLv >= 9) critChance += 0.15;
     if ((u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") && lv >= 4) critChance += (u.id === "t-ravelle-nocturne" ? 0.20 : 0.15);
     if (u.id === "cassia-combo" && lv >= 5 && this.cassiaCombo >= 15) critChance += 0.15;
+    if (u.id === "cassia-combo" && progLv >= 9) critChance += Math.min(0.20, this.cassiaCombo * 0.01);
 
-    const isCrit = Math.random() < critChance;
-    let critMult = 1.85 + (stats.critDmgBonus || 0);
-    if (u.id === "isolde-solace" && lv >= 5 && stats.emptyNeighbors === 4) critMult = 2.5;
-    if (u.id === "ravelle-nocturne" && u.star >= 7) critMult = 2.3;
-    if (u.id === "t-ravelle-nocturne" && (u.star >= 5 || lv >= 5)) critMult = 2.4;
+    const isCrit = Math.random() < Math.min(0.95, critChance);
+    // Global Crit Damage % (base 150% + 6% per Champion level across roster) + Skill Tree + Champion Crit bonuses
+    let critMult = this.globalCritMult + (stats.critDmgBonus || 0);
+    if (u.id === "isolde-solace" && lv >= 5 && stats.emptyNeighbors === 4) critMult += 0.65;
+    if (u.id === "isolde-solace" && progLv >= 9) critMult += 0.35;
+    if (u.id === "ravelle-nocturne" && u.star >= 7) critMult += 0.45;
+    if (u.id === "t-ravelle-nocturne" && (u.star >= 5 || lv >= 5)) critMult += 0.55;
     if (isCrit) dmg *= critMult;
 
+    if ((u.id === "orbitra-vale" && progLv >= 9 || u.id === "nyxara-blade" && progLv >= 6) && (target.isBoss || target.isMini)) {
+      dmg *= 1.25;
+    }
+
     if (u.id === "spark-link") {
-      const bounces = u.star + 1 + (lv >= 4 ? 1 : 0);
+      const bounces = u.star + 1 + (lv >= 4 ? 1 : 0) + (progLv >= 3 ? 1 : 0);
       const targets = this.getLeadEnemies(bounces, visibleEnemies);
       let prev = p;
       let curDmg = dmg;
+      const retain = Math.min(0.98, (lv >= 2 ? 0.88 : 0.78) + (progLv >= 6 ? 0.10 : 0));
       for (const e of targets) {
         const ep = this.enemyPos(e);
         this.addBeam(prev.x, prev.y, ep.x, ep.y, "#ffd166", 0.18);
         this.damageEnemy(e, curDmg, u.id, false, isCrit);
-        curDmg *= lv >= 2 ? 0.88 : 0.78;
+        curDmg *= retain;
         prev = ep;
       }
       return;
     }
 
-    if ((u.id === "kaelis-gearhart" && u.star >= 7) || (u.id === "t-kaelis-gearhart" && u.star >= 5)) {
+    if ((u.id === "kaelis-gearhart" && (u.star >= 7 || (progLv >= 9 && (stats.kaelisChainSize || 1) >= 5))) || (u.id === "t-kaelis-gearhart" && u.star >= 5)) {
       const isT = u.id === "t-kaelis-gearhart";
-      const beamCount = isT && lv >= 5 ? 5 : 4;
+      const beamCount = (isT && lv >= 5 ? 5 : 4) + (isT && progLv >= 9 ? 1 : 0);
       const beamColor = isT ? (u.tMode === "power" ? "#facc15" : "#22d3ee") : "#38bdf8";
       const targets = this.getLeadEnemies(beamCount, visibleEnemies);
       for (const e of targets) {
@@ -1598,7 +1664,10 @@ export class GameEngine {
     if (e.dead || amount <= 0) return;
     let mult = 1.0;
     if (e.crackTimer > 0) mult += e.crackMult;
-    if (e.corruptTimer > 0 && e.corruptAmp > 0) mult += e.corruptAmp;
+    if (e.corruptTimer > 0 && e.corruptAmp > 0) {
+      const sExtra = (this.cardLv("sylvara-thorn") >= 3 ? 0.10 : 0) + (this.cardLv("t-sylvara-thorn") >= 6 ? 0.12 : 0);
+      mult += e.corruptAmp + sExtra;
+    }
     if (e.venomStacks > 0) {
       const hasTSylv = this.deck.includes("t-sylvara-thorn");
       const sLv = this.levels[hasTSylv ? "t-sylvara-thorn" : "sylvara-thorn"] || 1;
@@ -1609,6 +1678,8 @@ export class GameEngine {
       mult += e.venomStacks * perStack;
     }
     if (e.slowTimer > 0 && (this.levels["frostling"] || 1) >= 3) mult += 0.08;
+    if (e.slowTimer > 0 && this.cardLv("frostling") >= 9) mult += 0.12;
+    if (e.freezeTimer > 0 && this.cardLv("brinelle-frost") >= 6) mult += 0.15;
     if (isCrit && e.neuroTimer > 0) mult *= 1.35;
 
     if (!isDot && sourceChampId) {
@@ -1693,10 +1764,14 @@ export class GameEngine {
         const isT = sourceChampId === "t-ravelle-nocturne";
         const rLv = this.levels[sourceChampId] || 1;
         const chaosSpec = (this.skillBonuses.chaos && this.skillBonuses.chaos.specialty) || 0;
-        let gain = Math.round((isT ? (rLv >= 4 ? 18 : rLv >= 2 ? 12 : 8) : (rLv >= 4 ? 12 : rLv >= 2 ? 8 : 5)) * (1 + chaosSpec * 0.30));
+        const rCardLv = this.cardLv(sourceChampId);
+        const rMile = rCardLv >= 3 ? (isT ? 1.40 : 1.35) : 1.0;
+        let gain = Math.round((isT ? (rLv >= 4 ? 18 : rLv >= 2 ? 12 : 8) : (rLv >= 4 ? 12 : rLv >= 2 ? 8 : 5)) * (1 + chaosSpec * 0.30) * rMile);
+        if (rCardLv >= 9 && (e.isBoss || e.isMini)) gain *= 5;
         if (isT && e.executedByReaper) {
           gain *= 2;
           if (rLv >= 3) this.sp += 15;
+          if (rCardLv >= 6) this.sp += 25;
         }
         this.ravelleBonusDmg += gain;
         if (isT) {
@@ -1721,6 +1796,13 @@ export class GameEngine {
           dps: 28 + this.wave * 6,
         });
         this.addRing(ep.x, ep.y, 0.09, "#a3e635", 0.45);
+      }
+
+      if (e.corruptTimer > 0 && this.cardLv("sylvara-thorn") >= 6) {
+        for (const near of this.getEnemiesNear(ep, 0.10, e.uid)) {
+          near.corruptTimer = Math.max(near.corruptTimer || 0, 4.0);
+          near.corruptAmp = Math.max(near.corruptAmp || 0, e.corruptAmp || 0.20);
+        }
       }
 
       if (e.venomTranscendent && e.venomStacks > 0) {

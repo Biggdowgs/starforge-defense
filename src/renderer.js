@@ -508,7 +508,22 @@ export class GameRenderer {
     // Kaelis Gearhart live board portrait is driven PURELY by connected Gear count (chainSize), NOT Star level!
     const spriteStage = isBaseKaelis && uStats && uStats.kaelisVisualStage ? uStats.kaelisVisualStage : u.star;
     const img = getImage(getChampionSprite(u.id, spriteStage));
-    if (img) ctx.drawImage(img, x, y, cardW, cardH);
+    if (img) {
+      const iw = img.naturalWidth || img.width || 240;
+      const ih = img.naturalHeight || img.height || 460;
+      const targetAspect = cardW / cardH;
+      const srcAspect = iw / ih;
+      let sx = 0, sy = 0, sw = iw, sh = ih;
+      if (srcAspect < targetAspect) {
+        // Tall 240x460 portrait on a squarer board tile: show upper-to-mid glamour cleanly (face + escalating outfit)
+        sh = Math.min(ih, iw / targetAspect);
+        sy = Math.min(ih - sh, ih * 0.04);
+      } else {
+        sw = Math.min(iw, ih * targetAspect);
+        sx = (iw - sw) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, cardW, cardH);
+    }
     else { ctx.fillStyle = def.color; ctx.fillRect(x, y, cardW, cardH); }
 
     const grad = ctx.createLinearGradient(x, y + cardH * 0.6, x, y + cardH);

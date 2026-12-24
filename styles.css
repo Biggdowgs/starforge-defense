@@ -187,6 +187,7 @@ html, body {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 12%;
   display: block;
 }
 
@@ -349,7 +350,7 @@ html, body {
 
 .champ-card .card-img-wrap {
   position: relative;
-  aspect-ratio: 6 / 7;
+  aspect-ratio: 3 / 4;
   overflow: hidden;
 }
 
@@ -357,6 +358,7 @@ html, body {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 12%;
   display: block;
 }
 
@@ -662,6 +664,7 @@ html, body {
   height: 38px;
   border-radius: 6px;
   object-fit: cover;
+  object-position: center 12%;
   margin-bottom: 2px;
 }
 
@@ -1614,4 +1617,256 @@ html, body {
   background: rgba(56, 189, 248, 0.16);
   border: 1px solid rgba(56, 189, 248, 0.48);
   color: #7dd3fc;
+}
+
+
+/* ==================== v0.5.3 FULL-BODY FRAMING, 2.5D AUTO-MOTION & MILESTONES ==================== */
+
+.crit-pill {
+  background: linear-gradient(135deg, rgba(251, 113, 133, 0.2), rgba(250, 204, 21, 0.18));
+  border: 1px solid rgba(251, 113, 133, 0.58);
+  color: #fda4af;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.home-stats-strip {
+  grid-template-columns: repeat(4, 1fr);
+}
+@media (max-width: 560px) {
+  .home-stats-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.home-stat-chip.crit-chip {
+  border-color: rgba(251, 113, 133, 0.4);
+  background: linear-gradient(180deg, rgba(251, 113, 133, 0.12), rgba(15, 23, 42, 0.88));
+}
+.home-stat-chip.crit-chip .val {
+  color: #fda4af;
+}
+
+/* Home Screen Hero Showcase: Full Head-to-Thighs Vertical + Continuous Auto-3D Motion */
+.hero-showcase-panel {
+  perspective: 900px;
+}
+.hero-stage-wrap {
+  aspect-ratio: 240 / 440;
+  max-height: 440px;
+  width: 100%;
+  max-width: 260px;
+  margin: 0 auto;
+  will-change: transform;
+  transform-style: preserve-3d;
+}
+.hero-stage-wrap:not(.is-dragging) {
+  animation: cardAutoSway 6.2s ease-in-out infinite;
+}
+.hero-portrait {
+  object-fit: cover;
+  object-position: center top;
+  transform-origin: center 75%;
+  animation: champBreathe 3.2s ease-in-out infinite;
+}
+.home-deck-mini img,
+.season-champ-chip img,
+.partner-chip img {
+  object-fit: cover;
+  object-position: center 12%;
+}
+
+/* Deck Builder 2.5D Modal Stage: Exact Absolute Stacking (fixes photo offset!) + Tall Vertical Portrait */
+.stage-25d-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 10px;
+  perspective: 900px;
+}
+
+.stage-25d-card {
+  position: relative;
+  width: 220px;
+  height: 390px;
+  aspect-ratio: 240 / 460;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid var(--stage-accent, #f5b942);
+  transform-style: preserve-3d;
+  will-change: transform;
+  touch-action: none;
+  user-select: none;
+  background: radial-gradient(circle at 50% 35%, rgba(30, 41, 59, 0.95), #070910 85%);
+  box-shadow: 0 20px 42px rgba(0, 0, 0, 0.72), 0 0 28px var(--stage-glow, rgba(245, 185, 66, 0.42));
+}
+.stage-25d-card:not(.is-dragging) {
+  animation: cardAutoSway 5.8s ease-in-out infinite;
+}
+.stage-25d-card.is-trans {
+  border-width: 2.5px;
+  border-color: #e879f9;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.76), 0 0 32px rgba(232, 121, 249, 0.55);
+}
+
+.stage-25d-img,
+.stage-portrait-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+  z-index: 2;
+  pointer-events: none;
+  transform-origin: center 75%;
+  animation: champBreathe 3.2s ease-in-out infinite;
+}
+
+.stage-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.stage-particles.back { z-index: 1; }
+.stage-particles.front { z-index: 3; }
+
+.stage-holo-sheen,
+.stage-sheen {
+  position: absolute;
+  inset: -35%;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0) 32%,
+    rgba(255, 255, 255, 0.28) 47%,
+    rgba(240, 171, 252, 0.22) 53%,
+    rgba(255, 255, 255, 0) 68%
+  );
+  mix-blend-mode: screen;
+  opacity: 0.85;
+  animation: sheenSweep 3.8s ease-in-out infinite;
+}
+
+.stage-badge-bottom {
+  z-index: 5;
+  white-space: nowrap;
+}
+
+.stage-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Continuous Figure-8 Auto-3D Sway (works on mobile & desktop with zero hover!) */
+@keyframes cardAutoSway {
+  0%   { transform: perspective(780px) rotateY(-7.5deg) rotateX(3.5deg) translateY(0px); }
+  25%  { transform: perspective(780px) rotateY(0deg) rotateX(-4.5deg) translateY(-5px); }
+  50%  { transform: perspective(780px) rotateY(7.5deg) rotateX(3.5deg) translateY(0px); }
+  75%  { transform: perspective(780px) rotateY(0deg) rotateX(4.8deg) translateY(-3px); }
+  100% { transform: perspective(780px) rotateY(-7.5deg) rotateX(3.5deg) translateY(0px); }
+}
+
+/* Noticeably livelier breathing & subtle sway */
+@keyframes champBreathe {
+  0%, 100% { transform: scale(1.03) scaleY(1.0) translateY(0px) rotate(-0.4deg); }
+  50%      { transform: scale(1.075) scaleY(1.035) translateY(-6px) rotate(0.4deg); }
+}
+
+@keyframes sheenSweep {
+  0%   { transform: translateX(-55%) translateY(-10%); opacity: 0.45; }
+  50%  { transform: translateX(55%) translateY(10%); opacity: 0.92; }
+  100% { transform: translateX(-55%) translateY(-10%); opacity: 0.45; }
+}
+
+/* Individual Champion Ability Milestones (Lv.3 / Lv.6 / Lv.9 / Lv.10) */
+.milestone-section {
+  margin-top: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+.milestone-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.milestone-header h3 {
+  font-size: 11.5px;
+  color: #fde047;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin: 0;
+}
+.milestone-crit-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fda4af;
+  background: rgba(251, 113, 133, 0.14);
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.milestone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.milestone-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(7, 9, 15, 0.55);
+  color: #94a3b8;
+}
+.milestone-row.unlocked {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: linear-gradient(90deg, rgba(74, 222, 128, 0.13), rgba(245, 185, 66, 0.08));
+  color: #f1f5f9;
+}
+.milestone-lv-tag {
+  font-weight: 900;
+  font-size: 10.5px;
+  min-width: 44px;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+.milestone-row.unlocked .milestone-lv-tag {
+  background: rgba(74, 222, 128, 0.24);
+  color: #86efac;
+}
+.milestone-status {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 900;
+}
+.prog-upgrade-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+}
+.prog-upgrade-btn.secondary {
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.4);
 }

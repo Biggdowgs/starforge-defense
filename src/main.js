@@ -18,6 +18,8 @@ import {
   getCounterpartId,
   getActiveDeckSynergies,
   getChampionSynergyPartners,
+  computeGlobalCritPct,
+  GLOBAL_CRIT_PER_LEVEL,
 } from "./data.js";
 import { MatchController } from "./engine.js";
 import { GameRenderer, preloadDeckSprites } from "./renderer.js";
@@ -136,11 +138,40 @@ const battleScreen = document.getElementById("battle-screen");
 
 const btnSeasonPill = document.getElementById("btn-season-pill");
 const btnProgMode = document.getElementById("btn-prog-mode");
+const globalCritPill = document.getElementById("global-crit-pill");
 const goldPill = document.getElementById("gold-pill");
 const spTreePill = document.getElementById("sp-tree-pill");
 
 // Home Screen elements
 const homeHeroStage = document.getElementById("home-hero-stage");
+if (homeHeroStage) {
+  let heroDragging = false;
+  const tiltHero = (ev) => {
+    const rect = homeHeroStage.getBoundingClientRect();
+    const nx = (ev.clientX - rect.left) / rect.width - 0.5;
+    const ny = (ev.clientY - rect.top) / rect.height - 0.5;
+    homeHeroStage.style.transform =
+      "perspective(780px) rotateY(" + (nx * 18).toFixed(1) + "deg) rotateX(" + (-ny * 14).toFixed(1) + "deg)";
+  };
+  homeHeroStage.addEventListener("pointerdown", (ev) => {
+    heroDragging = true;
+    homeHeroStage.classList.add("is-dragging");
+    tiltHero(ev);
+  });
+  homeHeroStage.addEventListener("pointermove", (ev) => {
+    if (!heroDragging && ev.pointerType !== "mouse") return;
+    if (ev.pointerType === "mouse") homeHeroStage.classList.add("is-dragging");
+    tiltHero(ev);
+  });
+  const resetHero = () => {
+    heroDragging = false;
+    homeHeroStage.classList.remove("is-dragging");
+    homeHeroStage.style.transform = "";
+  };
+  homeHeroStage.addEventListener("pointerup", resetHero);
+  homeHeroStage.addEventListener("pointercancel", resetHero);
+  homeHeroStage.addEventListener("pointerleave", resetHero);
+}
 const homeHeroImg = document.getElementById("home-hero-img");
 const homeHeroFaction = document.getElementById("home-hero-faction");
 const homeHeroRole = document.getElementById("home-hero-role");
@@ -157,6 +188,7 @@ const btnRotateSeason = document.getElementById("btn-rotate-season");
 const homeBestEndless = document.getElementById("home-best-endless");
 const homeBestCoop = document.getElementById("home-best-coop");
 const homeSkillSummary = document.getElementById("home-skill-summary");
+const homeGlobalCrit = document.getElementById("home-global-crit");
 
 const btnPlaySolo = document.getElementById("btn-play-solo");
 const btnPlayCoop = document.getElementById("btn-play-coop");
@@ -276,6 +308,10 @@ function syncHubHeader() {
     btnProgMode.textContent = progression.sandbox ? "🧪 Sandbox: ON" : "🏆 Progression";
     btnProgMode.classList.toggle("sandbox", progression.sandbox);
   }
+  if (globalCritPill) {
+    const critPct = computeGlobalCritPct(progression.levels);
+    globalCritPill.textContent = "💥 Crit " + critPct + "%";
+  }
   if (goldPill) {
     goldPill.textContent = "🪙 " + progression.gold.toLocaleString();
   }
@@ -360,6 +396,7 @@ function renderHome() {
   homeBestEndless.textContent = "Wave " + getBestWave(STORAGE_BEST_WAVE);
   homeBestCoop.textContent = "Wave " + getBestWave(STORAGE_BEST_COOP);
   homeSkillSummary.textContent = sum + " / " + max + " Ranks";
+  if (homeGlobalCrit) homeGlobalCrit.textContent = computeGlobalCritPct(progression.levels) + "%";
 }
 
 // 2.5D interactive tilt on Home Hero Showcase
@@ -709,8 +746,8 @@ function getParticleTheme(c, modeColor = null) {
 
 function startStageParticles(backCanvas, frontCanvas, theme) {
   stopModalParticles();
-  const w = 210;
-  const h = 256;
+  const w = 220;
+  const h = 390;
   backCanvas.width = w;
   backCanvas.height = h;
   frontCanvas.width = w;
@@ -725,13 +762,13 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
       vx: (Math.random() - 0.5) * 0.45,
       vy: theme.dirY * (0.5 + Math.random() * 0.9),
       r: sizeMin + Math.random() * (sizeMax - sizeMin),
-      alpha: 0.35 + Math.random() * 0.55,
+      alpha: 0.55 + Math.random() * 0.43,
       phase: Math.random() * Math.PI * 2,
       color: theme.colors[Math.floor(Math.random() * theme.colors.length)],
     }));
 
-  const backPool = makePool(18, 1.5, 3.6);
-  const frontPool = makePool(12, 1.8, 4.2);
+  const backPool = makePool(26, 1.8, 4.2);
+  const frontPool = makePool(18, 2.2, 4.8);
 
   function drawPool(ctx, pool, t) {
     ctx.clearRect(0, 0, w, h);
@@ -748,7 +785,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
       ctx.globalAlpha = p.alpha * twinkle;
       ctx.fillStyle = p.color;
       ctx.shadowColor = p.color;
-      ctx.shadowBlur = 7;
+      ctx.shadowBlur = 11;
 
       if (theme.shape === "star") {
         ctx.translate(p.x, p.y);
@@ -816,14 +853,45 @@ function openChampionModal(c, initialStar = null) {
       '<button class="prog-upgrade-btn" id="btn-unlock-card"' + (progression.gold < uCost ? " disabled" : "") + ">Unlock 🪙 " + uCost + "</button>" +
       "</div>";
   } else {
+    const globalCritNow = computeGlobalCritPct(progression.levels);
+    const critContrib = (cardLv - 1) * GLOBAL_CRIT_PER_LEVEL;
+    const actionBtns = progression.sandbox
+      ? '<div class="prog-upgrade-actions">' +
+        (cardLv < 10 ? '<button class="prog-upgrade-btn" id="btn-upgrade-card">⬆ Lv.' + (cardLv + 1) + ' (Free)</button>' : '<span style="color:#4ade80;font-weight:900;font-size:11px;">✦ MAX LV.10</span>') +
+        (cardLv < 10 ? '<button class="prog-upgrade-btn secondary" id="btn-max-card">MAX</button>' : "") +
+        (cardLv > 1 ? '<button class="prog-upgrade-btn secondary" id="btn-reset-card">Reset Lv.1</button>' : "") +
+        "</div>"
+      : (upgCost
+        ? '<button class="prog-upgrade-btn" id="btn-upgrade-card"' + (progression.gold < upgCost ? " disabled" : "") + ">⬆ Lv." + (cardLv + 1) + " • 🪙 " + upgCost + "</button>"
+        : '<span style="color:#4ade80;font-weight:900;font-size:11px;">✦ MAX LV.10</span>');
     progHtml =
       '<div class="prog-upgrade-box">' +
-      '<div><strong>Card Skill Level: Lv.' + cardLv + '/10</strong><br/><span style="color:#94a3b8;">+' + ((cardLv - 1) * 3) + "% Base DMG" + (progression.sandbox ? " (Sandbox: All Unlocked)" : " • 🪙 " + progression.gold.toLocaleString()) + "</span></div>" +
-      (upgCost
-        ? '<button class="prog-upgrade-btn" id="btn-upgrade-card"' + (progression.gold < upgCost ? " disabled" : "") + ">Upgrade 🪙 " + upgCost + "</button>"
-        : '<span style="color:#4ade80;font-weight:900;font-size:11px;">✦ MAX LV.10</span>') +
+      '<div><strong>Champion Level: Lv.' + cardLv + '/10</strong><br/><span style="color:#cbd5e1;">+' + ((cardLv - 1) * 3) + "% Base ATK • <span style=\"color:#fda4af;\">+" + critContrib + "% Global Crit</span> (Total " + globalCritNow + "%)</span></div>" +
+      actionBtns +
       "</div>";
   }
+
+  const mDef = c.milestones || {};
+  const milestoneRows = [
+    { lv: 3, text: mDef.lv3 },
+    { lv: 6, text: mDef.lv6 },
+    { lv: 9, text: mDef.lv9 },
+    { lv: 10, text: mDef.lv10 },
+  ].filter((m) => m.text);
+  const milestonesHtml = milestoneRows.length > 0
+    ? '<div class="milestone-section">' +
+      '<div class="milestone-header"><h3>✦ Individual Ability Milestones</h3><span class="milestone-crit-badge">💥 Global Crit: ' + computeGlobalCritPct(progression.levels) + "%</span></div>" +
+      '<div class="milestone-list">' +
+      milestoneRows.map((m) => {
+        const isOn = cardLv >= m.lv;
+        return '<div class="milestone-row' + (isOn ? " unlocked" : "") + '">' +
+          '<span class="milestone-lv-tag">Lv.' + m.lv + "</span>" +
+          "<span>" + m.text + "</span>" +
+          '<span class="milestone-status">' + (isOn ? "✓" : "🔒") + "</span>" +
+          "</div>";
+      }).join("") +
+      "</div></div>"
+    : "";
 
   let stageButtonsHtml = "";
   if (isTrans && tModes) {
@@ -907,6 +975,7 @@ function openChampionModal(c, initialStar = null) {
     "</div>" +
     dualModeHtml +
     progHtml +
+    milestonesHtml +
     '<p style="font-size:13px;color:#cbd5e1;margin-top:8px;">' + c.summary + "</p>" +
     '<p style="font-size:12px;color:#94a3b8;margin-top:4px;"><strong>Scaling:</strong> ' + c.starNotes + "</p>" +
     partnerHtml +
@@ -921,16 +990,32 @@ function openChampionModal(c, initialStar = null) {
 
   startStageParticles(backCanvas, frontCanvas, getParticleTheme(c, isTrans && tModes ? tModes[0].color : null));
 
-  stageCard.addEventListener("pointermove", (ev) => {
+  let isStageDragging = false;
+  const tiltStage = (ev) => {
     const rect = stageCard.getBoundingClientRect();
     const nx = (ev.clientX - rect.left) / rect.width - 0.5;
     const ny = (ev.clientY - rect.top) / rect.height - 0.5;
     stageCard.style.transform =
-      "perspective(650px) rotateY(" + (nx * 18).toFixed(1) + "deg) rotateX(" + (-ny * 15).toFixed(1) + "deg)";
+      "perspective(780px) rotateY(" + (nx * 20).toFixed(1) + "deg) rotateX(" + (-ny * 16).toFixed(1) + "deg)";
+  };
+  stageCard.addEventListener("pointerdown", (ev) => {
+    isStageDragging = true;
+    stageCard.classList.add("is-dragging");
+    tiltStage(ev);
   });
-  stageCard.addEventListener("pointerleave", () => {
+  stageCard.addEventListener("pointermove", (ev) => {
+    if (!isStageDragging && ev.pointerType !== "mouse") return;
+    if (ev.pointerType === "mouse") stageCard.classList.add("is-dragging");
+    tiltStage(ev);
+  });
+  const endStageDrag = () => {
+    isStageDragging = false;
+    stageCard.classList.remove("is-dragging");
     stageCard.style.transform = "";
-  });
+  };
+  stageCard.addEventListener("pointerup", endStageDrag);
+  stageCard.addEventListener("pointercancel", endStageDrag);
+  stageCard.addEventListener("pointerleave", endStageDrag);
 
   champModalBody.querySelectorAll(".stage-pill-btn[data-star]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -979,15 +1064,36 @@ function openChampionModal(c, initialStar = null) {
     });
   }
 
+  const refreshAfterLevelChange = () => {
+    saveProgression();
+    syncHubHeader();
+    if (loadoutState.activeScreen === "home") renderHome();
+    else renderLoadout();
+    openChampionModal(c, previewStar);
+  };
   const btnUpgradeCard = champModalBody.querySelector("#btn-upgrade-card");
-  if (btnUpgradeCard && upgCost) {
+  if (btnUpgradeCard && cardLv < 10) {
     btnUpgradeCard.addEventListener("click", () => {
-      if (progression.gold < upgCost) return;
-      progression.gold -= upgCost;
+      if (!progression.sandbox) {
+        if (!upgCost || progression.gold < upgCost) return;
+        progression.gold -= upgCost;
+      }
       progression.levels[c.id] = cardLv + 1;
-      saveProgression();
-      renderLoadout();
-      openChampionModal(c, previewStar);
+      refreshAfterLevelChange();
+    });
+  }
+  const btnMaxCard = champModalBody.querySelector("#btn-max-card");
+  if (btnMaxCard && progression.sandbox) {
+    btnMaxCard.addEventListener("click", () => {
+      progression.levels[c.id] = 10;
+      refreshAfterLevelChange();
+    });
+  }
+  const btnResetCard = champModalBody.querySelector("#btn-reset-card");
+  if (btnResetCard && progression.sandbox) {
+    btnResetCard.addEventListener("click", () => {
+      progression.levels[c.id] = 1;
+      refreshAfterLevelChange();
     });
   }
 

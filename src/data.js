@@ -1,4 +1,4 @@
-export const GAME_VERSION = "v0.5.2";
+export const GAME_VERSION = "v0.5.3";
 
 // Starforge Defense — RD2-First Game Data
 // 5 Factions (Magic, Nature, Engineer, Order, Chaos) × (4 Base + 1 Transcendent) = 25 Champions
@@ -653,6 +653,187 @@ export const CHAMPIONS = [
 ];
 
 export const CHAMPION_MAP = Object.fromEntries(CHAMPIONS.map((c) => [c.id, c]));
+
+export const BASE_GLOBAL_CRIT_PCT = 150;
+export const GLOBAL_CRIT_PER_LEVEL = 6;
+
+export function computeGlobalCritPct(cardLevels = {}) {
+  let extraLevels = 0;
+  for (const id of Object.keys(cardLevels || {})) {
+    const lv = Math.max(1, Math.min(10, Number(cardLevels[id] || 1)));
+    extraLevels += Math.max(0, lv - 1);
+  }
+  return BASE_GLOBAL_CRIT_PCT + extraLevels * GLOBAL_CRIT_PER_LEVEL;
+}
+
+export const CHAMPION_MILESTONES = {
+  // MAGIC
+  "solenne-pyra": {
+    lv3: "+20% wider solar splash & +15% faster Heat ramp",
+    lv6: "+15% Solar Overdrive Attack Speed",
+    lv9: "Overdrive shots ignite +35% stronger Solar Burn",
+    lv10: "Unlocks Transcendent Solenne + Max Stat Surge (+20% ATK)",
+  },
+  "mimelle-jinx": {
+    lv3: "+20 bonus SP when copying an ally",
+    lv6: "Copied ally gains +25% longer haste burst",
+    lv9: "Mimelle gains +15% Crit Chance & empowers copies",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "cassia-combo": {
+    lv3: "+20% stronger Combo stack scaling",
+    lv6: "Every 5th Combo grants +25 bonus SP",
+    lv9: "Combo stacks grant +1% Crit Chance each (up to +20%)",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "ember-scout": {
+    lv3: "+20 bonus SP on merge",
+    lv6: "25% chance spawned free unit starts at 2★",
+    lv9: "Ember fireballs deal +45% splash damage",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "t-solenne-pyra": {
+    lv3: "+20% Solar Lance Boss damage & wider Supernova",
+    lv6: "Heat stacks cap +4 higher & ramp 25% faster",
+    lv9: "Solar Crits deal +30% extra Boss & AoE damage",
+    lv10: "Transcendent Mastery (+25% Base ATK & +10% Crit)",
+  },
+
+  // NATURE
+  "sylvara-thorn": {
+    lv3: "+10% deeper Corruption damage amp",
+    lv6: "Corruption spreads to nearby enemies on death",
+    lv9: "Venom stacks deal +35% bonus shred per stack",
+    lv10: "Unlocks Transcendent Sylvara + Max Stat Surge (+20% ATK)",
+  },
+  "petalia-lume": {
+    lv3: "+12% stronger board-wide Resonance aura",
+    lv6: "Adjacent allies gain +10% extra Attack Speed",
+    lv9: "Adjacent allies gain +12% Crit Chance",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "brinelle-frost": {
+    lv3: "+0.4s longer lane freeze duration",
+    lv6: "Frozen enemies take +15% bonus shatter damage",
+    lv9: "Frost hits deal +25% bonus damage to chilled foes",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "frostling": {
+    lv3: "+25% more banked ATK per wave",
+    lv6: "+40% more banked ATK when merged",
+    lv9: "Slowed enemies take +12% extra damage from all allies",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "t-sylvara-thorn": {
+    lv3: "Acid pools last +1.5s longer & deal +30% DPS",
+    lv6: "Corruption amp +12% deeper & wider death spread",
+    lv9: "Venom stacks deal +40% bonus shred per stack",
+    lv10: "Transcendent Mastery (+25% Base ATK & +10% Crit)",
+  },
+
+  // ENGINEER
+  "kaelis-gearhart": {
+    lv3: "+15% extra ATK per linked Gear",
+    lv6: "+10% Attack Speed per linked Gear",
+    lv9: "5+ Chain fires piercing overdrive bolts",
+    lv10: "Unlocks Transcendent Kaelis + Max Stat Surge (+20% ATK)",
+  },
+  "spark-link": {
+    lv3: "+1 extra chain lightning bounce",
+    lv6: "Lightning retains +10% more damage per bounce",
+    lv9: "Chain lightning gains +15% Crit Chance",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "mintara-coil": {
+    lv3: "+20 bonus SP generated per pulse",
+    lv6: "Merge grants +35 extra SP windfall",
+    lv9: "Adjacent allies gain +12% Attack Speed",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "orbitra-vale": {
+    lv3: "+15% deeper Armor Crack shred",
+    lv6: "Orbital strikes deal +20% wider splash",
+    lv9: "+25% bonus Boss & Mini-Boss damage",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "t-kaelis-gearhart": {
+    lv3: "+20% stronger Speed & Power Core aura",
+    lv6: "+12% Attack Speed per linked Gear",
+    lv9: "Linked Overdrive fires +1 extra prismatic beam",
+    lv10: "Transcendent Mastery (+25% Base ATK & +10% Crit)",
+  },
+
+  // ORDER
+  "aurelia-verdant": {
+    lv3: "+15% faster Star Growth timer",
+    lv6: "Growing a Star grants +30 bonus SP",
+    lv9: "5★+ Aurelias grant +15% ATK to adjacent allies",
+    lv10: "Unlocks Transcendent Aurelia + Max Stat Surge (+20% ATK)",
+  },
+  "lunessa-moon": {
+    lv3: "+12% stronger Lunar Overdrive Speed aura",
+    lv6: "Overdrive grants +15% ATK to adjacent allies",
+    lv9: "Overdrive adds +12% Crit Chance to adjacent allies",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "yinelle-harmony": {
+    lv3: "+20% Row & Column Harmony ATK multiplier",
+    lv6: "Full Harmony beams splash +25% harder",
+    lv9: "Full Harmony grants +15% Crit Chance",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "coin-sprite": {
+    lv3: "+25 bonus SP on Safe Upgrade",
+    lv6: "Safe Upgrade grants +20% bonus ATK to Sprite",
+    lv9: "Adjacent allies gain +10% Crit Chance",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "t-aurelia-verdant": {
+    lv3: "+18% faster Celestial Star Growth",
+    lv6: "Star climbs grant +45 bonus SP",
+    lv9: "Radiates +15% Crit Chance to adjacent allies",
+    lv10: "Transcendent Mastery (+25% Base ATK & +10% Crit)",
+  },
+
+  // CHAOS
+  "ravelle-nocturne": {
+    lv3: "+35% more Devour ATK gained per kill",
+    lv6: "Devour attacks gain +15% Crit Chance",
+    lv9: "Boss kills grant +5× Devour stacks",
+    lv10: "Unlocks Transcendent Ravelle + Max Stat Surge (+20% ATK)",
+  },
+  "iron-striker": {
+    lv3: "Swapped allies gain +20% Speed for 4s",
+    lv6: "Star Swap grants +25 bonus SP",
+    lv9: "Iron Striker gains +15% Crit Chance & +25% ATK",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "isolde-solace": {
+    lv3: "+25% stronger SP Overcharge ATK scaling",
+    lv6: "Isolated Isolde gains +15% Crit Chance",
+    lv9: "Overcharge grants +35% bonus Crit Damage",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "nyxara-blade": {
+    lv3: "+25% bonus combat & disruptor damage",
+    lv6: "Boss & Mini-Boss hits deal +25% extra damage",
+    lv9: "Nyxara gains +15% Crit Chance",
+    lv10: "Mastery Surge (+25% Base ATK & +10% Crit)",
+  },
+  "t-ravelle-nocturne": {
+    lv3: "+40% more Devour & Berserker kill scaling",
+    lv6: "Reaper executes refund +25 SP",
+    lv9: "Boss kills grant +5× Devour & +15% Crit",
+    lv10: "Transcendent Mastery (+25% Base ATK & +10% Crit)",
+  },
+};
+
+for (const c of CHAMPIONS) {
+  if (!c.milestones && CHAMPION_MILESTONES[c.id]) {
+    c.milestones = CHAMPION_MILESTONES[c.id];
+  }
+}
+
 
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
