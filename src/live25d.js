@@ -6,7 +6,7 @@
 // left-bust, right-bust, hair, and hip damped springs while her face, eyes,
 // background, and frame remain 100% steady and distortion-free.
 
-import { getJiggleZone } from "./jiggleZones.js?v=0.5.13";
+import { getJiggleZone, resolveJiggleZoneKey } from "./jiggleZones.js?v=0.5.14";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -25,6 +25,9 @@ const motion = {
   tiltX: 0,
   tiltY: 0,
   lastEventAt: 0,
+  battleIx: 0,
+  battleIy: 0,
+  impulseSeq: 0,
   listeners: new Set(),
 };
 
@@ -67,6 +70,9 @@ function onOrientation(ev) {
   const ix = clamp(dGamma * 0.52, -7.5, 7.5);
   const iy = clamp(dBeta * 0.48, -7.5, 7.5);
   if (Math.abs(ix) > 0.02 || Math.abs(iy) > 0.02) {
+    motion.battleIx = clamp(motion.battleIx + ix, -12, 12);
+    motion.battleIy = clamp(motion.battleIy + iy, -12, 12);
+    motion.impulseSeq++;
     for (const s of motion.listeners) s.impulse(ix, iy);
   }
 }
@@ -97,6 +103,10 @@ function onMotion(ev) {
   if (mag < 0.32) return;
   const ix = clamp(ax * 0.95, -8.5, 8.5);
   const iy = clamp(-ay * 0.95 + az * 0.38, -8.5, 8.5);
+  motion.battleIx = clamp(motion.battleIx + ix, -12, 12);
+  motion.battleIy = clamp(motion.battleIy + iy, -12, 12);
+  motion.impulseSeq++;
+  motion.lastEventAt = performance.now();
   for (const s of motion.listeners) s.impulse(ix, iy);
 }
 
@@ -140,7 +150,9 @@ function updateMotionPills() {
 
 export function initMotionSensors() {
   if (typeof window === "undefined") return;
-  if (!needsIOSPermission()) attachMotionListeners();
+  // Attach listeners immediately (on iOS Safari they stay silent until requestPermission resolves,
+  // while Android Chrome / Chromium begin delivering orientation & motion immediately).
+  attachMotionListeners();
   updateMotionPills();
   document.querySelectorAll(".motion-pill").forEach((pill) => {
     if (pill.dataset.liveBound) return;
@@ -414,9 +426,11 @@ class MeshRenderer {
 
   resizeIfNeeded() {
     if (!this.ready || !this.gl) return false;
+    // Use un-transformed layout box (clientWidth/clientHeight) so 3D CSS perspective tilt
+    // never alters the cover aspect ratio or re-allocates the WebGL canvas every frame.
     const rect = this.card.getBoundingClientRect();
-    const cssW = Math.max(1, Math.round(rect.width));
-    const cssH = Math.max(1, Math.round(rect.height));
+    const cssW = Math.max(1, Math.round(this.card.clientWidth || rect.width));
+    const cssH = Math.max(1, Math.round(this.card.clientHeight || rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const pw = Math.max(1, Math.round(cssW * dpr));
     const ph = Math.max(1, Math.round(cssH * dpr));
@@ -473,7 +487,7 @@ class MeshRenderer {
 
     const bL = zone.bust.left;
     const bR = zone.bust.right;
-    const bw = zone.bust.weight || 1.15;
+    const bw = zone.bust.weight != null ? zone.bust.weight : 1.15;
     gl.uniform4f(u.u_bustL, bL.x, bL.y, bL.r, bw);
     gl.uniform4f(u.u_bustR, bR.x, bR.y, bR.r, bw);
 
@@ -531,7 +545,11 @@ class LiveStage {
     this.img = img;
     this.opts = opts;
     this.champId = opts.champId || null;
-    this.zone = getJiggleZone(this.champId || img.getAttribute("src") || img.src);
+    this.zoneKey = "default";
+    this.lastImgSrc = "";
+    this.zone = getJiggleZone(img.getAttribute("src") || img.src, this.champId);
+    this.zoneKey = resolveJiggleZoneKey(img.getAttribute("src") || img.src, this.champId);
+    this.lastImgSrc = img.getAttribute("src") || img.src || "";
 
     // Independent anatomical springs: left bust, right bust, hair, hips
     this.s = {
@@ -558,9 +576,16 @@ class LiveStage {
     motion.listeners.add(this);
   }
 
-  setChampion(champId) {
+  syncZone(spriteSrc = null) {
+    const src = spriteSrc || this.img.getAttribute("src") || this.img.currentSrc || this.img.src || "";
+    this.lastImgSrc = src;
+    this.zoneKey = resolveJiggleZoneKey(src, this.champId);
+    this.zone = getJiggleZone(src, this.champId);
+  }
+
+  setChampion(champId, spriteSrc = null) {
     this.champId = champId || null;
-    this.zone = getJiggleZone(this.champId || this.img.getAttribute("src") || this.img.src);
+    this.syncZone(spriteSrc);
     if (this.mesh && this.img.complete && this.img.naturalWidth > 0) {
       this.mesh.uploadImage();
     }
@@ -569,7 +594,7 @@ class LiveStage {
   /** General inertial impulse (phone tilt velocity, shake, switch pop). */
   impulse(ix = 0, iy = 0) {
     const st = this.s;
-    const w = (this.zone.bust && this.zone.bust.weight) || 1.15;
+    const w = this.zone.bust && this.zone.bust.weight != null ? this.zone.bust.weight : 1.15;
     // v0.5.12: each breast swings on its own pendulum arc. Lateral motion (ix) adds a subtle
     // outward/inward swing away from / toward the sternum plus a small downward dip, mirrored
     // per side, so the two breasts never shift as one rigid block.
@@ -643,18 +668,14 @@ class LiveStage {
     const img = this.img;
 
     this.onImgLoad = () => {
-      if (!this.champId) {
-        this.zone = getJiggleZone(img.getAttribute("src") || img.src);
-      }
+      this.syncZone();
       if (this.mesh) this.mesh.uploadImage();
     };
     img.addEventListener("load", this.onImgLoad);
 
-    // Watch src attribute swaps so zone & texture stay synced automatically
+    // Watch src attribute swaps so per-outfit zone & texture stay synced automatically
     this.srcObserver = new MutationObserver(() => {
-      if (!this.champId) {
-        this.zone = getJiggleZone(img.getAttribute("src") || img.src);
-      }
+      this.syncZone();
       if (img.complete && img.naturalWidth > 0 && this.mesh) {
         this.mesh.uploadImage();
       }
@@ -829,6 +850,12 @@ class LiveStage {
     // Gentle living breathing wave
     const breath = Math.sin(this.t * 1.85 + this.phase);
 
+    // Keep per-sprite zone synced if img.src changed programmatically
+    const curSrc = this.img.getAttribute("src") || this.img.src || "";
+    if (curSrc && curSrc !== this.lastImgSrc) {
+      this.syncZone(curSrc);
+    }
+
     // Render localized WebGL soft-body mesh
     if (this.mesh && this.mesh.ready) {
       if (!this.mesh.texReady && this.img.complete && this.img.naturalWidth > 0) {
@@ -873,9 +900,33 @@ export function attachLiveStage(card, img, opts = {}) {
   return s;
 }
 
-export function setStageChampion(card, champId) {
+export function setStageChampion(card, champId, spriteSrc = null) {
   const s = getLiveStage(card);
-  if (s) s.setChampion(champId);
+  if (s) s.setChampion(champId, spriteSrc);
+}
+
+export function getMotionState() {
+  return {
+    tiltX: motion.tiltX,
+    tiltY: motion.tiltY,
+    gyroFresh: performance.now() - motion.lastEventAt < 1500,
+    impulseSeq: motion.impulseSeq,
+  };
+}
+
+export function consumeBattleMotionImpulse() {
+  const ix = motion.battleIx;
+  const iy = motion.battleIy;
+  motion.battleIx = 0;
+  motion.battleIy = 0;
+  return {
+    ix,
+    iy,
+    tiltX: motion.tiltX,
+    tiltY: motion.tiltY,
+    gyroFresh: performance.now() - motion.lastEventAt < 1500,
+    impulseSeq: motion.impulseSeq,
+  };
 }
 
 export function getLiveStage(card) {
@@ -896,5 +947,5 @@ export function impulseLiveStage(card, ix, iy) {
 }
 
 if (typeof window !== "undefined") {
-  window.__live25d = { stages, motion, attachLiveStage, setStageChampion, popLiveStage, impulseLiveStage };
+  window.__live25d = { stages, motion, attachLiveStage, setStageChampion, popLiveStage, impulseLiveStage, getMotionState, consumeBattleMotionImpulse };
 }

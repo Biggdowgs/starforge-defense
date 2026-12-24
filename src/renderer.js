@@ -1,5 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.13";
-import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.13";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.14";
+import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.14";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.5.14";
 import {
   ROWS,
   COLS,
@@ -13,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.5.13";
+} from "./engine.js?v=0.5.14";
 
 const imageCache = new Map();
 
@@ -44,6 +45,12 @@ export class GameRenderer {
     this.width = 400;
     this.height = 500;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // v0.5.14: per-tile planted-feet upper-body/bust & hair jiggle springs for battle Chibis
+    this.chibiSprings = new Map();
+    this._lastSpringT = 0;
+    this._frameDt = 1 / 60;
+    this._frameMotion = { ix: 0, iy: 0, tiltX: 0, tiltY: 0, gyroFresh: false, impulseSeq: 0 };
+    if (typeof window !== "undefined") window.__battleRenderer = this;
   }
 
   resize() {
@@ -80,6 +87,11 @@ export class GameRenderer {
   }
 
   draw(match, uiState) {
+    const now = performance.now();
+    const dt = this._lastSpringT ? Math.max(1 / 120, Math.min(1 / 20, (now - this._lastSpringT) / 1000)) : 1 / 60;
+    this._lastSpringT = now;
+    this._frameDt = dt;
+    this._frameMotion = consumeBattleMotionImpulse();
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
@@ -549,9 +561,78 @@ export class GameRenderer {
       skewX += 0.07 * Math.sin(sp * 18) * Math.exp(-sp * 5.5);
     }
 
-    const scaleX = idleScaleX * jiggleScaleX * spawnScaleX;
-    const scaleY = idleScaleY * jiggleScaleY * spawnScaleY;
-    const tilt = Math.cos(ang) * 0.12 * snap;
+    // v0.5.14: Live per-tile elastic upper-body / bust & hair jiggle spring
+    // Triggers on EVERY attack/cast, summon/merge landing, AND live phone tilt/shake!
+    let springScaleX = 1;
+    let springScaleY = 1;
+    let springSkewX = 0;
+    let springRot = 0;
+    if (tileIdx >= 0) {
+      const springKey = (engine.isAI ? "ai:" : "pl:") + tileIdx;
+      let sp = this.chibiSprings.get(springKey);
+      if (!sp || sp.uid !== u.id + ":" + u.star) {
+        sp = {
+          uid: u.id + ":" + u.star,
+          jx: 0, jy: 0, vjx: 0, vjy: 0,
+          lastAnim: anim,
+          lastSpawn: spawn,
+          phase: ((tileIdx * 1.37) % (Math.PI * 2)),
+          freq: 0.90 + ((tileIdx * 29) % 17) / 60, // organic per-tile stagger
+        };
+        this.chibiSprings.set(springKey, sp);
+      }
+      // Rising-edge attack / throw / shot impulse
+      if (anim > sp.lastAnim + 0.14) {
+        const dirX = Math.cos(ang);
+        const dirY = Math.sin(ang);
+        sp.vjx = Math.max(-14, Math.min(14, sp.vjx + (dirX * 5.2 + (Math.random() - 0.5) * 1.8)));
+        sp.vjy = Math.max(-16, Math.min(16, sp.vjy + (6.8 + Math.abs(dirY) * 2.6)));
+      }
+      // Rising-edge summon / merge landing impulse
+      if (spawn > sp.lastSpawn + 0.14) {
+        sp.vjx = Math.max(-14, Math.min(14, sp.vjx + (Math.sin(sp.phase) * 3.4)));
+        sp.vjy = Math.max(-16, Math.min(16, sp.vjy + 9.2));
+      }
+      sp.lastAnim = anim;
+      sp.lastSpawn = spawn;
+
+      // Live phone movement / tilt / shake impulse (with per-tile organic phase)
+      const fm = this._frameMotion;
+      if (Math.abs(fm.ix) > 0.02 || Math.abs(fm.iy) > 0.02) {
+        const sens = 0.85 + 0.30 * Math.sin(sp.phase + 0.7);
+        sp.vjx = Math.max(-14, Math.min(14, sp.vjx + fm.ix * 0.95 * sens));
+        sp.vjy = Math.max(-16, Math.min(16, sp.vjy + (fm.iy * 1.05 + Math.abs(fm.ix) * 0.32) * sens));
+      }
+      // Continuous subtle gravity-lean target when phone is tilted
+      const targetX = fm.gyroFresh ? Math.max(-0.55, Math.min(0.55, fm.tiltY * 0.042)) : 0;
+      const targetY = fm.gyroFresh ? Math.max(-0.45, Math.min(0.45, fm.tiltX * 0.036)) : 0;
+
+      // Sub-stepped damped harmonic spring (60fps rock-solid)
+      const dt = this._frameDt || (1 / 60);
+      const k = 78 * sp.freq * sp.freq;
+      const c = 5.6 * sp.freq;
+      const sub = 2;
+      const h = dt / sub;
+      for (let i = 0; i < sub; i++) {
+        sp.vjx += (-k * (sp.jx - targetX) - c * sp.vjx) * h;
+        sp.vjy += (-k * (sp.jy - targetY) - c * sp.vjy) * h;
+        sp.jx  += sp.vjx * h;
+        sp.jy  += sp.vjy * h;
+      }
+      sp.jx = Math.max(-1.25, Math.min(1.25, sp.jx));
+      sp.jy = Math.max(-1.25, Math.min(1.25, sp.jy));
+
+      // Volume-preserving upper-body bounce + elastic shear (feet stay anchored at feetY!)
+      springScaleY = 1 - sp.jy * 0.11;
+      springScaleX = 1 / Math.max(0.78, Math.min(1.25, springScaleY));
+      springSkewX = sp.jx * 0.11;
+      springRot = sp.jx * 0.055;
+    }
+
+    const scaleX = idleScaleX * jiggleScaleX * spawnScaleX * springScaleX;
+    const scaleY = idleScaleY * jiggleScaleY * spawnScaleY * springScaleY;
+    const totalSkewX = skewX + springSkewX;
+    const tilt = Math.cos(ang) * 0.12 * snap + springRot;
 
     const acx = cx + lungeX;
     const acy = cy + idleBob + lungeY + spawnY;
@@ -610,10 +691,13 @@ export class GameRenderer {
     }
 
     ctx.save();
-    ctx.translate(acx, acy);
+    // Pivot around feetY so her boots stay planted on the glowing pedestal while
+    // her upper body, bust, and hair bounce & sway elastically!
+    ctx.translate(acx, acy + feetY);
     if (tilt !== 0) ctx.rotate(tilt);
-    if (skewX !== 0) ctx.transform(1, 0, skewX, 1, 0, 0);
+    if (totalSkewX !== 0) ctx.transform(1, 0, totalSkewX, 1, 0, 0);
     if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
+    ctx.translate(0, -feetY);
 
     if (kaelisOverdrive) {
       const hue = (engine.time * 160) % 360;

@@ -1,5 +1,5 @@
 // Starforge Defense — Smart AI Brain for PvP Opponent & Co-op Partner
-import { AI_DIFFICULTIES } from "./data.js?v=0.5.13";
+import { AI_DIFFICULTIES } from "./data.js?v=0.5.14";
 
 export class AIController {
   constructor(engine, { difficulty = "normal", role = "pvp", label = "AI" } = {}) {

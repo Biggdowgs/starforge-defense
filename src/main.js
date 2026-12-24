@@ -26,10 +26,10 @@ import {
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
   computeSkillBonuses,
-} from "./data.js?v=0.5.13";
-import { MatchController } from "./engine.js?v=0.5.13";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.13";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.13";
+} from "./data.js?v=0.5.14";
+import { MatchController } from "./engine.js?v=0.5.14";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.14";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.14";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -342,7 +342,7 @@ function renderHome() {
   const hero = CHAMPION_MAP[heroId] || CHAMPIONS[0];
   const fDef = FACTION_MAP[hero.factionId] || FACTIONS[0];
   const heroSrc = getChampionSprite(hero.id, hero.isTranscendentCard ? 7 : 7);
-  setStageChampion(homeHeroStage, hero.id);
+  setStageChampion(homeHeroStage, hero.id, heroSrc);
   if (homeHeroImg.getAttribute("src") !== heroSrc) {
     homeHeroImg.src = heroSrc;
     if (homeHeroStage) {
@@ -990,7 +990,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== v0.5.13: PLANTS ON FIRE-STYLE CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.5.13";
+const INFO_ASSET_V = "?v=0.5.14";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1268,7 +1268,9 @@ function openChampionModal(c, initialStar = null) {
   if (stageCard && stageImg) attachLiveStage(stageCard, stageImg, { champId: c.id });
 
   const refreshTier = () => {
-    stageImg.src = getInfoPortrait(c, tier);
+    const nextSrc = getInfoPortrait(c, tier);
+    stageImg.src = nextSrc;
+    setStageChampion(stageCard, c.id, nextSrc);
     stageBadge.textContent = tierBadgeText(c, tier);
     champModalBody.querySelector("#tier-readout").innerHTML = renderTierReadout(c, tier, cardLv);
     champModalBody.querySelector("#tier-progression").innerHTML = renderTierProgression(c, tier);
@@ -1300,7 +1302,9 @@ function openChampionModal(c, initialStar = null) {
         tier = found;
         refreshTier();
         // keep the Transcendent art on every star of the T card
-        stageImg.src = getInfoPortrait(c, { key: "T" });
+        const tSrc = getInfoPortrait(c, { key: "T" });
+        stageImg.src = tSrc;
+        setStageChampion(stageCard, c.id, tSrc);
         return;
       }
       tier = found;
