@@ -20,10 +20,10 @@ import {
   getChampionSynergyPartners,
   computeGlobalCritPct,
   GLOBAL_CRIT_PER_LEVEL,
-} from "./data.js?v=0.5.9";
-import { MatchController } from "./engine.js?v=0.5.9";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.9";
-import { attachLiveStage, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.9";
+} from "./data.js?v=0.5.10";
+import { MatchController } from "./engine.js?v=0.5.10";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.10";
+import { attachLiveStage, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.10";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";

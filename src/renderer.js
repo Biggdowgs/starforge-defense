@@ -1,5 +1,5 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.9";
-import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.9";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.10";
+import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.10";
 import {
   ROWS,
   COLS,
@@ -13,7 +13,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.5.9";
+} from "./engine.js?v=0.5.10";
 
 const imageCache = new Map();
 
@@ -464,13 +464,18 @@ export class GameRenderer {
     const cw = (b.width * vp.w) / COLS;
     const ch = (b.height * vp.h) / ROWS;
 
-    for (let i = 0; i < engine.grid.length; i++) {
-      const u = engine.grid[i];
-      if (!u) continue;
-      if (uiState && i === uiState.dragFromIdx) continue;
-      const c = engine.tileCenter(i);
-      const p = this.vpToPx(c.x, c.y, vp);
-      this.drawSingleUnit(ctx, engine, u, p.x, p.y, cw - 7, ch - 7, i);
+    // v0.5.10: draw row-by-row top-to-bottom (row 0 -> row 2) so front-row 2.5D chibis
+    // naturally overlap the tiles / units behind them.
+    for (let r = 0; r < ROWS; r++) {
+      for (let cIdx = 0; cIdx < COLS; cIdx++) {
+        const i = r * COLS + cIdx;
+        const u = engine.grid[i];
+        if (!u) continue;
+        if (uiState && i === uiState.dragFromIdx) continue;
+        const c = engine.tileCenter(i);
+        const p = this.vpToPx(c.x, c.y, vp);
+        this.drawSingleUnit(ctx, engine, u, p.x, p.y, cw, ch, i);
+      }
     }
   }
 
@@ -484,10 +489,19 @@ export class GameRenderer {
     const tModes = TRANSCENDENT_MODES[u.id];
     const tModeDef = tModes ? tModes.find((m) => m.id === u.tMode) : null;
 
-    // 1:1 square tile framing tailored for our custom spicy chibi battle sprites
-    const side = Math.min(maxW, maxH);
+    // v0.5.10: transparent chibi cutout standing on the tile (no square photo box).
+    // maxW/maxH are the full tile cell size.
+    const cellW = maxW;
+    const cellH = maxH;
+    const side = Math.min(cellW, cellH);
     const cardW = side;
     const cardH = side;
+    // Sprite canvas is 256x256 with the boots anchored at y ~= 238/256.
+    // ~1.18x cell width; on tall portrait tiles grow toward the tile height (capped) for a bold, readable figurine
+    const spriteSize = Math.max(cellW * 1.18, Math.min(cellH * 0.92, cellW * 1.5));
+    const feetY = cellH * 0.5 - Math.max(3, cellH * 0.07); // boots just above the tile's bottom edge
+    const spriteTop = feetY - spriteSize * (238 / 256);
+    const facCol = (def && def.color) || "#f5b942";
 
     // Plants on Fire-style lively chibi animation + damped spring-bounce & jiggle physics
     const idlePhase = u.idlePhase || (tileIdx >= 0 ? tileIdx * 0.9 : 0);
@@ -544,6 +558,57 @@ export class GameRenderer {
     const x = -cardW / 2;
     const y = -cardH / 2;
 
+    // --- Ground layer (stays planted on the tile while the chibi bounces/lunges) ---
+    if (tileIdx >= 0) {
+      const gy = cy + feetY;
+      const rx = cellW * 0.37;
+      const ry = rx * 0.34;
+      ctx.save();
+      const glow = ctx.createRadialGradient(cx, gy, rx * 0.15, cx, gy, rx * 1.15);
+      glow.addColorStop(0, this.hexA(facCol, 0.34));
+      glow.addColorStop(0.7, this.hexA(facCol, 0.12));
+      glow.addColorStop(1, this.hexA(facCol, 0));
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.ellipse(cx, gy, rx * 1.15, ry * 1.25, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 2.5D pedestal disc (front rim darker for depth)
+      ctx.beginPath();
+      ctx.ellipse(cx, gy + ry * 0.28, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(5, 8, 16, 0.55)";
+      ctx.fill();
+      const disc = ctx.createLinearGradient(cx, gy - ry, cx, gy + ry);
+      disc.addColorStop(0, this.hexA(facCol, 0.42));
+      disc.addColorStop(1, this.hexA(facCol, 0.16));
+      ctx.beginPath();
+      ctx.ellipse(cx, gy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = disc;
+      ctx.fill();
+      // glowing faction ring
+      ctx.beginPath();
+      ctx.ellipse(cx, gy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = isTrans ? "#f0abfc" : facCol;
+      ctx.lineWidth = isTrans ? 2.0 : 1.5;
+      ctx.shadowColor = isTrans ? "#e879f9" : facCol;
+      ctx.shadowBlur = 7 + (snap > 0 ? 5 * snap : 0);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.ellipse(cx, gy, rx * 0.78, ry * 0.74, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = this.hexA(isTrans ? "#fde047" : facCol, 0.45);
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      // soft dark ground contact shadow right under the boots
+      const sh = ctx.createRadialGradient(cx, gy, 0, cx, gy, rx * 0.6);
+      sh.addColorStop(0, "rgba(0, 0, 0, 0.62)");
+      sh.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = sh;
+      ctx.beginPath();
+      ctx.ellipse(cx, gy, rx * 0.6, ry * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.translate(acx, acy);
     if (tilt !== 0) ctx.rotate(tilt);
@@ -572,60 +637,25 @@ export class GameRenderer {
       ctx.shadowBlur = 10 * snap;
     }
 
-    this.roundRect(ctx, x, y, cardW, cardH, 7);
-    ctx.save();
-    ctx.clip();
     const spriteStage = isBaseKaelis && uStats && uStats.kaelisVisualStage ? uStats.kaelisVisualStage : u.star;
     const chibiImg = getImage(getChampionBattleSprite(u.id));
     const img = chibiImg || getImage(getChampionSprite(u.id, spriteStage));
     if (img) {
-      const iw = img.naturalWidth || img.width || 256;
-      const ih = img.naturalHeight || img.height || 256;
-      const targetAspect = cardW / cardH;
-      const srcAspect = iw / ih;
-      let sx = 0, sy = 0, sw = iw, sh = ih;
-      if (Math.abs(srcAspect - targetAspect) > 0.05) {
-        if (srcAspect < targetAspect) {
-          sh = Math.min(ih, iw / targetAspect);
-          sy = Math.min(ih - sh, ih * 0.04);
-        } else {
-          sw = Math.min(iw, ih * targetAspect);
-          sx = (iw - sw) / 2;
-        }
-      }
-      ctx.drawImage(img, sx, sy, sw, sh, x, y, cardW, cardH);
+      // Full transparent PNG drawn as-is: head/weapon pop past the tile top for 2.5D depth.
+      ctx.drawImage(img, -spriteSize / 2, spriteTop, spriteSize, spriteSize);
     } else {
       ctx.fillStyle = def.color;
-      ctx.fillRect(x, y, cardW, cardH);
+      ctx.beginPath();
+      ctx.ellipse(0, feetY - cellH * 0.3, cellW * 0.25, cellH * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
-
-    const grad = ctx.createLinearGradient(x, y + cardH * 0.68, x, y + cardH);
-    grad.addColorStop(0, "rgba(7,9,15,0)");
-    grad.addColorStop(1, "rgba(7,9,15,0.88)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(x, y + cardH * 0.68, cardW, cardH * 0.32);
-    ctx.restore();
-
-    this.roundRect(ctx, x, y, cardW, cardH, 7);
-    if (isTrans) {
-      const borderGrad = ctx.createLinearGradient(x, y, x + cardW, y + cardH);
-      borderGrad.addColorStop(0, "#e879f9");
-      borderGrad.addColorStop(0.5, "#fde047");
-      borderGrad.addColorStop(1, tModeDef ? tModeDef.color : "#38bdf8");
-      ctx.strokeStyle = borderGrad;
-      ctx.lineWidth = 2.4;
-    } else {
-      ctx.strokeStyle = def.rarity === "legendary" ? "#f5b942" : def.rarity === "rare" ? "#34d399" : "#7dd3fc";
-      ctx.lineWidth = 1.6;
-    }
-    ctx.stroke();
     ctx.shadowBlur = 0;
 
     // Dual-Mode badge dot in top-right corner for Transcendent units
     if (tModeDef) {
       const br = Math.max(5.5, cardW * 0.14);
-      const bx = x + cardW - br - 1.5;
-      const by = y + br + 1.5;
+      const bx = spriteSize * 0.36;
+      const by = spriteTop + br + cellH * 0.12;
       ctx.beginPath();
       ctx.arc(bx, by, br, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(7, 9, 15, 0.88)";
@@ -640,15 +670,7 @@ export class GameRenderer {
       ctx.fillText(tModeDef.icon, bx, by + 0.5);
     }
 
-    ctx.font = "900 " + Math.max(8, Math.floor(cardW * 0.24)) + "px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "bottom";
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = "rgba(7,9,15,0.9)";
-    const starTxt = isTrans ? "✦" + u.star + "★" : u.star + "★";
-    ctx.strokeText(starTxt, 0, y + cardH - 1.5);
-    ctx.fillStyle = isTrans ? "#f0abfc" : "#fde047";
-    ctx.fillText(starTxt, 0, y + cardH - 1.5);
+    const starTxt = isTrans ? "✦T" : u.star + "★";
 
     if ((u.id === "aurelia-verdant" && u.star < 7) || u.id === "t-aurelia-verdant") {
       const lv = engine.levels[u.id] || 1;
@@ -658,30 +680,30 @@ export class GameRenderer {
         : Math.max(6.5, 15.0 - 0.7 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.2 : 0));
       const pct = Math.min(1, u.timer / dur);
       ctx.fillStyle = "rgba(0,0,0,0.65)";
-      ctx.fillRect(x + 2, y + 2, cardW - 4, 3);
+      ctx.fillRect(-cardW * 0.42, spriteTop + cellH * 0.1, cardW * 0.84, 3);
       ctx.fillStyle = isT && u.tMode === "doubleJump" ? "#facc15" : "#34d399";
-      ctx.fillRect(x + 2, y + 2, (cardW - 4) * pct, 3);
+      ctx.fillRect(-cardW * 0.42, spriteTop + cellH * 0.1, cardW * 0.84 * pct, 3);
     } else if (u.id === "cassia-combo" && engine.cassiaCombo > 0) {
       ctx.fillStyle = "rgba(7,9,15,0.82)";
-      this.roundRect(ctx, x + 2, y + 2, 22, 12, 4);
+      this.roundRect(ctx, -cardW * 0.46, spriteTop + cellH * 0.1, 22, 12, 4);
       ctx.fill();
       ctx.fillStyle = "#fb7185";
       ctx.font = "800 8px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("×" + engine.cassiaCombo, x + 13, y + 8);
+      ctx.fillText("×" + engine.cassiaCombo, -cardW * 0.46 + 11, spriteTop + cellH * 0.1 + 6);
     }
 
     if ((isBaseKaelis || u.id === "t-kaelis-gearhart") && kaelisChain >= 2) {
       const badgeTxt = kaelisChain >= 7 ? "⚡×" + kaelisChain : "🔗×" + kaelisChain;
       ctx.fillStyle = kaelisChain >= 7 ? "rgba(192, 38, 211, 0.92)" : "rgba(7, 9, 15, 0.86)";
-      this.roundRect(ctx, x + 2, y + 2, Math.min(cardW - 4, 30), 12, 4);
+      this.roundRect(ctx, -cardW * 0.48, spriteTop + cellH * 0.1, Math.min(cardW - 4, 30), 12, 4);
       ctx.fill();
       ctx.fillStyle = kaelisChain >= 7 ? "#fef08a" : (kaelisChain >= 5 ? "#f472b6" : "#38bdf8");
       ctx.font = "900 8px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(badgeTxt, x + 2 + Math.min(cardW - 4, 30) / 2, y + 8);
+      ctx.fillText(badgeTxt, -cardW * 0.48 + Math.min(cardW - 4, 30) / 2, spriteTop + cellH * 0.1 + 6);
     }
 
     if (u.id === "orbitra-vale" && tileIdx >= 0) {
@@ -696,12 +718,35 @@ export class GameRenderer {
     }
     ctx.restore();
 
+    // Compact star pill badge at the front-bottom edge of the pedestal (never covers her body)
+    if (tileIdx >= 0) {
+      ctx.save();
+      ctx.font = "900 " + Math.max(7, Math.round(cellW * 0.17)) + "px sans-serif";
+      const tw = ctx.measureText(starTxt).width;
+      const pw = tw + Math.max(7, cellW * 0.14);
+      const ph = Math.max(9, cellH * 0.17);
+      const pcx = cx;
+      const pcy = cy + cellH * 0.5 + ph * 0.05; // sits on the front rim below her boots
+      ctx.fillStyle = "rgba(7, 9, 15, 0.9)";
+      ctx.strokeStyle = isTrans ? "#e879f9" : "#f5b942";
+      ctx.lineWidth = 1.1;
+      this.roundRect(ctx, pcx - pw / 2, pcy - ph / 2, pw, ph, ph / 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isTrans ? "#f0abfc" : "#fde047";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(starTxt, pcx, pcy + 0.5);
+      ctx.restore();
+    }
+
     // Crisp muzzle flash / cast burst ring & sparks at the launch edge toward attackAngle!
     if (anim > 0.35 && tileIdx >= 0) {
       const mProgress = (1 - anim) / 0.65;
       const mAlpha = Math.max(0, 1 - mProgress * 1.1);
-      const mx = acx + Math.cos(ang) * (cardW * 0.44);
-      const my = acy + Math.sin(ang) * (cardH * 0.44);
+      const bodyCY = feetY - spriteSize * (238 / 256) * 0.5;
+      const mx = acx + Math.cos(ang) * (spriteSize * 0.36);
+      const my = acy + bodyCY + Math.sin(ang) * (spriteSize * 0.30);
       const flashCol = isTrans ? "#f0abfc" : (def.color || "#fde047");
       ctx.save();
       ctx.globalAlpha = mAlpha;
@@ -991,6 +1036,14 @@ export class GameRenderer {
     ctx.globalAlpha = 0.88;
     this.drawSingleUnit(ctx, engine, u, uiState.dragX, uiState.dragY, cw, ch, -1);
     ctx.restore();
+  }
+
+  hexA(hex, a) {
+    if (!hex || hex[0] !== "#" || (hex.length !== 7 && hex.length !== 4)) return "rgba(245, 185, 66, " + a + ")";
+    let h = hex.slice(1);
+    if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+    const n = parseInt(h, 16);
+    return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + a + ")";
   }
 
   roundRect(ctx, x, y, w, h, r) {
