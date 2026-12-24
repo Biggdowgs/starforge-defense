@@ -1,4 +1,27 @@
-// Starforge Defense — Game Data (All 20 Champions, 5 Arena Boards, 6 Commanders, 4 Presets)
+// Starforge Defense — Game Data (20 Base Champions + 5 Separate Transcendent Cards, Deck Synergies, Boards, Commanders)
+
+export const TRANSCENDENT_MODES = {
+  "t-kaelis-gearhart": [
+    { id: "speed", name: "Speed Core", short: "SPD", icon: "⚡", color: "#22d3ee", desc: "Boosts attack speed of the entire linked Kaelis chain (+28% per Speed Core)." },
+    { id: "power", name: "Power Core", short: "PWR", icon: "💥", color: "#facc15", desc: "Multiplies damage of the entire linked Kaelis chain (+55% per Power Core)." },
+  ],
+  "t-solenne-pyra": [
+    { id: "flare", name: "Flare", short: "FLR", icon: "☀", color: "#fb923c", desc: "Massive AoE solar splash & burning solar rings when active (1/4/9 copies)." },
+    { id: "lance", name: "Lance", short: "LNC", icon: "⚡", color: "#fef08a", desc: "Extreme single-target boss shred beam (+85% Boss DMG & hyper Heat ramp)." },
+  ],
+  "t-sylvara-thorn": [
+    { id: "acid", name: "Acid Strain", short: "ACD", icon: "☣", color: "#a3e635", desc: "Spawns damaging toxic pools on enemy death that spread Venom." },
+    { id: "neuro", name: "Neurotoxin", short: "NRX", icon: "🧬", color: "#c084fc", desc: "Slows targets & amplifies crit damage taken by +35%. Combos with Acid for Blight Detonation!" },
+  ],
+  "t-aurelia-verdant": [
+    { id: "doubleJump", name: "Double-Jump", short: "+2★", icon: "⬆", color: "#facc15", desc: "55% chance to jump +2★ at once on auto-evolution!" },
+    { id: "siphon", name: "Siphon", short: "SP", icon: "💎", color: "#10b981", desc: "+1★ evolution plus an instant SP burst (+50 + 25×star SP)." },
+  ],
+  "t-ravelle-nocturne": [
+    { id: "reaper", name: "Reaper", short: "RPR", icon: "💀", color: "#f43f5e", desc: "Executes non-bosses under 18% HP for double permanent kill stacks!" },
+    { id: "berserker", name: "Berserker", short: "BRK", icon: "🔥", color: "#a855f7", desc: "Gains stacking attack speed & crit chance on every kill." },
+  ],
+};
 
 export const CHAMPIONS = [
   // ==================== COMMON (5 STARTERS) ====================
@@ -110,12 +133,13 @@ export const CHAMPIONS = [
     rarity: "rare",
     faction: "Tech",
     role: "Linked Carry",
-    transcendent: true,
+    transcendent: false,
+    transcendentId: "t-kaelis-gearhart",
     color: "#38bdf8",
     baseDamage: 26,
     fireRate: 1.2,
-    summary: "Gains huge bonus damage for every orthogonally linked Kaelis. Transcendent (7★) fires piercing rail beams.",
-    starNotes: "Bigger link bonus + faster fire per star • Transcendent (7★): shares +35% speed across chain & piercing rail beams!",
+    summary: "Gains huge bonus damage for every orthogonally linked Kaelis. Max to Lv.10 to unlock Transcendent Kaelis!",
+    starNotes: "Bigger link bonus + faster fire per star • 7★ fires piercing rail beams across 4 targets.",
     perks: [
       "Lv.1: +28% damage per orthogonally linked Kaelis",
       "Lv.2: Link bonus rises to +36% per linked unit",
@@ -130,12 +154,13 @@ export const CHAMPIONS = [
     rarity: "rare",
     faction: "Nature",
     role: "Venom Carry",
-    transcendent: true,
+    transcendent: false,
+    transcendentId: "t-sylvara-thorn",
     color: "#4ade80",
     baseDamage: 22,
     fireRate: 1.35,
-    summary: "Stacks armor-shredding Venom on hit. Transcendent (7★) spreads Venom on death & detonates acid pools.",
-    starNotes: "More Venom stacks & higher cap per star • Transcendent (7★): spreads on death + acid pool burst at 5 stacks!",
+    summary: "Stacks armor-shredding Venom on hit. Max to Lv.10 to unlock Transcendent Sylvara!",
+    starNotes: "More Venom stacks & higher cap per star • 7★ spreads Venom on death & bursts acid at 5 stacks.",
     perks: [
       "Lv.1: Applies Venom (-4% armor & poison DoT per stack)",
       "Lv.2: +30% Venom poison DPS",
@@ -212,12 +237,13 @@ export const CHAMPIONS = [
     rarity: "legendary",
     faction: "Arcane",
     role: "Solar Carry",
-    transcendent: true,
+    transcendent: false,
+    transcendentId: "t-solenne-pyra",
     color: "#fb923c",
     baseDamage: 30,
     fireRate: 1.25,
     summary: "Ramps Heat on the same target. Activates Solar Overdrive (splash + 2.1× speed) at EXACTLY 1, 4, or 9 copies!",
-    starNotes: "Faster Heat ramp & wider splash per star • Transcendent (7★): burning solar rings + hyper Heat cap!",
+    starNotes: "Faster Heat ramp & wider splash per star • Max to Lv.10 to unlock Transcendent Solenne!",
     perks: [
       "Lv.1: Active at 1, 4, or 9 copies: +110% speed & solar splash",
       "Lv.2: Heat ramp +35% faster on same target",
@@ -232,12 +258,13 @@ export const CHAMPIONS = [
     rarity: "legendary",
     faction: "Order",
     role: "Merge Engine",
-    transcendent: true,
+    transcendent: false,
+    transcendentId: "t-aurelia-verdant",
     color: "#34d399",
     baseDamage: 14,
     fireRate: 0.85,
-    summary: "Automatically upgrades +1★ into a random deck Champion every 15s! Transcendent (7★) refunds SP & double-jumps.",
-    starNotes: "Higher stars jump faster • Transcendent (7★): low stars can double-jump (+2★) & 7★ refunds 180 SP!",
+    summary: "Automatically upgrades +1★ into a random deck Champion every 15s! Max to Lv.10 to unlock Transcendent Aurelia!",
+    starNotes: "Higher stars jump faster • 7★ refunds 180 SP on merge!",
     perks: [
       "Lv.1: Auto-upgrades +1★ into a random deck unit every 15s",
       "Lv.2: Growth timer 1.2s faster",
@@ -252,12 +279,13 @@ export const CHAMPIONS = [
     rarity: "legendary",
     faction: "Chaos",
     role: "Infinite Carry",
-    transcendent: true,
+    transcendent: false,
+    transcendentId: "t-ravelle-nocturne",
     color: "#c084fc",
     baseDamage: 28,
     fireRate: 1.3,
-    summary: "Permanently gains damage on every kill! Transcendent (7★) stacks crit damage & executes foes below 15% HP.",
-    starNotes: "Faster fire & bigger kill gain per star • Transcendent (7★): executes non-bosses <15% HP & crit-scales!",
+    summary: "Permanently gains damage on every kill! Max to Lv.10 to unlock Transcendent Ravelle!",
+    starNotes: "Faster fire & bigger kill gain per star • 7★ executes non-bosses <15% HP!",
     perks: [
       "Lv.1: Permanently gains +5 base damage on every kill",
       "Lv.2: Kill damage gain rises to +8",
@@ -406,6 +434,118 @@ export const CHAMPIONS = [
       "Lv.5: Shadow Contract — merge also refunds 60 SP",
     ],
   },
+
+  // ==================== TRANSCENDENT (5 SEPARATE RD2-STYLE CARDS) ====================
+  {
+    id: "t-kaelis-gearhart",
+    name: "Transcendent Kaelis",
+    rarity: "transcendent",
+    faction: "Tech",
+    role: "Dual-Core Linked Carry",
+    transcendent: true,
+    isTranscendentCard: true,
+    baseId: "kaelis-gearhart",
+    color: "#38bdf8",
+    baseDamage: 38,
+    fireRate: 1.32,
+    summary: "Separate Transcendent card (requires Kaelis Lv.10). Every 1★–7★ summon/merge rolls Speed Core (chain haste) or Power Core (chain DMG)!",
+    starNotes: "Supercharged linked scaling across 1★–7★ • Speed Core (+28% chain speed) vs Power Core (+55% chain DMG) • 5★+ fires piercing rail beams!",
+    perks: [
+      "Lv.1: +38% DMG per linked Kaelis + random Speed/Power Core on every copy",
+      "Lv.2: Link bonus rises to +48% & Core bonuses +15% stronger",
+      "Lv.3: Linked chains of 3+ gain +20% attack speed",
+      "Lv.4: Link bonus rises to +62% per linked Kaelis",
+      "Lv.5: Hyper-Rail — 5★+ fires 5-target piercing rail beams with +25% crit",
+    ],
+  },
+  {
+    id: "t-solenne-pyra",
+    name: "Transcendent Solenne",
+    rarity: "transcendent",
+    faction: "Arcane",
+    role: "Dual-Mode Solar Carry",
+    transcendent: true,
+    isTranscendentCard: true,
+    baseId: "solenne-pyra",
+    color: "#fb923c",
+    baseDamage: 42,
+    fireRate: 1.35,
+    summary: "Separate Transcendent card (requires Solenne Lv.10). At 1/4/9 activation, each copy ignites as Flare (huge AoE splash) or Lance (boss shred)!",
+    starNotes: "Higher Heat DMG across 1★–7★ • Flare (massive solar splash) vs Lance (+85% Boss DMG hyper beam)!",
+    perks: [
+      "Lv.1: Active at 1/4/9 copies: 2.3× speed + random Flare or Lance ignition",
+      "Lv.2: Heat ramps +45% faster & cap rises to 16",
+      "Lv.3: Flare splash +35% wider • Lance boss shred +25% higher",
+      "Lv.4: Max Heat bonus damage rises to +310%",
+      "Lv.5: Eclipse Nova — Flare leaves solar rings & Lance crits pierce armor",
+    ],
+  },
+  {
+    id: "t-sylvara-thorn",
+    name: "Transcendent Sylvara",
+    rarity: "transcendent",
+    faction: "Nature",
+    role: "Dual-Strain Venom Carry",
+    transcendent: true,
+    isTranscendentCard: true,
+    baseId: "sylvara-thorn",
+    color: "#4ade80",
+    baseDamage: 32,
+    fireRate: 1.45,
+    summary: "Separate Transcendent card (requires Sylvara Lv.10). Rolls Acid Strain (death pools) or Neurotoxin (slow + crit amp). Both trigger Blight Detonation!",
+    starNotes: "Stronger Venom shred across 1★–7★ • Acid + Neurotoxin on the same enemy triggers a massive Blight Detonation burst!",
+    perks: [
+      "Lv.1: Applies -6% armor Venom + rolls Acid or Neurotoxin Strain",
+      "Lv.2: +35% Venom DPS & Blight Detonation +30% stronger",
+      "Lv.3: Max Venom stacks +4 & death pools last longer",
+      "Lv.4: Armor shred scales to -8% per stack",
+      "Lv.5: Sovereign Plague — Blight Detonations deal % max HP AoE burst",
+    ],
+  },
+  {
+    id: "t-aurelia-verdant",
+    name: "Transcendent Aurelia",
+    rarity: "transcendent",
+    faction: "Order",
+    role: "Dual-Mode Merge Engine",
+    transcendent: true,
+    isTranscendentCard: true,
+    baseId: "aurelia-verdant",
+    color: "#34d399",
+    baseDamage: 22,
+    fireRate: 1.0,
+    summary: "Separate Transcendent card (requires Aurelia Lv.10). Faster auto star-jump rolling Double-Jump (+2★) or Siphon (+SP). Even 7★ radiates SP!",
+    starNotes: "Faster star-jumps across 1★–7★ • Double-Jump (55% +2★) vs Siphon (instant SP burst) • 7★ radiates +45 SP every 6s!",
+    perks: [
+      "Lv.1: Auto-evolves every 11.5s, rolling Double-Jump or Siphon mode",
+      "Lv.2: Growth timer 1.2s faster & Siphon SP +25%",
+      "Lv.3: Growth timer 2.2s faster & 7★ passive SP +35%",
+      "Lv.4: Double-Jump chance rises to 70% at 1★–5★",
+      "Lv.5: Astral Overflow — every evolution boosts a random ally's speed!",
+    ],
+  },
+  {
+    id: "t-ravelle-nocturne",
+    name: "Transcendent Ravelle",
+    rarity: "transcendent",
+    faction: "Chaos",
+    role: "Dual-Mode Infinite Carry",
+    transcendent: true,
+    isTranscendentCard: true,
+    baseId: "ravelle-nocturne",
+    color: "#c084fc",
+    baseDamage: 38,
+    fireRate: 1.42,
+    summary: "Separate Transcendent card (requires Ravelle Lv.10). Rolls Reaper (executes <18% HP for 2× stacks) or Berserker (stacking speed + crit per kill)!",
+    starNotes: "Higher kill scaling across 1★–7★ • Reaper (18% execute + 2× stacks) vs Berserker (+speed & +crit per kill)!",
+    perks: [
+      "Lv.1: +8 permanent DMG/kill + rolls Reaper or Berserker mode",
+      "Lv.2: Kill DMG gain rises to +12 & Berserker stacks faster",
+      "Lv.3: +20% attack speed & Reaper execute grants +15 SP",
+      "Lv.4: Kill DMG gain rises to +18 & +20% crit chance",
+      "Lv.5: Abyssal Eclipse — kills trigger massive shadow novas (2.4× crit)",
+    ],
+  },
 ];
 
 export const CHAMPION_MAP = Object.fromEntries(CHAMPIONS.map((c) => [c.id, c]));
@@ -413,26 +553,150 @@ export const CHAMPION_MAP = Object.fromEntries(CHAMPIONS.map((c) => [c.id, c]));
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (star >= 7 && champ.transcendent) return `assets/champions/${id}_sT.jpg`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg`;
   if (star >= 6) return `assets/champions/${id}_s7.jpg`;
   if (star >= 4) return `assets/champions/${id}_s5.jpg`;
   if (star >= 2) return `assets/champions/${id}_s3.jpg`;
   return `assets/champions/${id}_s1.jpg`;
 }
 
+export function getCounterpartId(id) {
+  const c = CHAMPION_MAP[id];
+  if (!c) return null;
+  if (c.isTranscendentCard) return c.baseId;
+  if (c.transcendentId) return c.transcendentId;
+  return null;
+}
+
+// ==================== CROSS-CHAMPION DECK SYNERGIES ====================
+const FIRE_IDS = ["ember-scout", "solenne-pyra", "t-solenne-pyra"];
+const ICE_IDS = ["frostling", "brinelle-frost"];
+const VENOM_IDS = ["sylvara-thorn", "t-sylvara-thorn"];
+const KAELIS_ORBITRA_IDS = ["kaelis-gearhart", "t-kaelis-gearhart", "orbitra-vale"];
+const AURA_IDS = ["lunessa-moon", "petalia-lume"];
+const CARRY_IDS = [
+  "ember-scout", "kaelis-gearhart", "t-kaelis-gearhart", "sylvara-thorn", "t-sylvara-thorn",
+  "solenne-pyra", "t-solenne-pyra", "ravelle-nocturne", "t-ravelle-nocturne",
+  "cassia-combo", "yinelle-harmony", "isolde-solace", "orbitra-vale",
+];
+const GROWTH_IDS = ["aurelia-verdant", "t-aurelia-verdant"];
+const RAVELLE_IDS = ["ravelle-nocturne", "t-ravelle-nocturne"];
+
+export const DECK_SYNERGIES = [
+  {
+    id: "thermal-shock",
+    name: "Thermal Shock",
+    icon: "🔥❄️",
+    color: "#fb923c",
+    shortDesc: "Fire hits on chilled/frozen foes deal +35% burst!",
+    desc: "Fire (Ember Scout / Solenne) + Ice (Frostling / Brinelle): Fire hits on chilled or frozen enemies trigger a +35% Thermal Shock burst!",
+    groups: [FIRE_IDS, ICE_IDS],
+  },
+  {
+    id: "toxic-shatter",
+    name: "Toxic Shatter",
+    icon: "☣️❄️",
+    color: "#4ade80",
+    shortDesc: "Venom + Freeze = +40% shred & shatter burst!",
+    desc: "Venom (Sylvara / T-Sylvara) + Ice (Brinelle / Frostling): Venom stacks + Freeze amplify armor shred by +40% and deal bonus shatter damage!",
+    groups: [VENOM_IDS, ICE_IDS],
+  },
+  {
+    id: "boss-melt",
+    name: "Boss Melt",
+    icon: "🎯⚡",
+    color: "#f59e0b",
+    shortDesc: "Cracked Bosses take +30% Kaelis/Orbitra DMG!",
+    desc: "Iron Striker + Kaelis / T-Kaelis / Orbitra: Armor-cracked Bosses & Mini-Bosses take +30% bonus chain/orb damage!",
+    groups: [["iron-striker"], KAELIS_ORBITRA_IDS],
+  },
+  {
+    id: "aura-overdrive",
+    name: "Aura Overdrive",
+    icon: "✨🌙",
+    color: "#c084fc",
+    shortDesc: "Aura tethers +15% stronger & glow brighter!",
+    desc: "Aura Support (Lunessa / Petalia) + any Carry: Adjacent aura tethers gain +15% extra speed & crit amplification and pulse brighter on the board!",
+    groups: [AURA_IDS, CARRY_IDS],
+  },
+  {
+    id: "merge-cascade",
+    name: "Merge Cascade",
+    icon: "🔄💎",
+    color: "#34d399",
+    shortDesc: "Merges grant +20 SP & charge Cassia/Mintara!",
+    desc: "Aurelia / T-Aurelia + Mimelle + Cassia or Mintara: Every merge grants +20 bonus SP and accelerates Cassia Combo / Mintara Coil bursts!",
+    groups: [GROWTH_IDS, ["mimelle-jinx"], ["cassia-combo", "mintara-coil"]],
+  },
+  {
+    id: "alignment-engine",
+    name: "Alignment Engine",
+    icon: "☯️✨",
+    color: "#e2e8f0",
+    shortDesc: "Yinelle aligned rows/cols deal +20% DMG!",
+    desc: "Yinelle Harmony + Mimelle or Aurelia: +20% Harmony damage bonus whenever Yinelle's row or column aligns!",
+    groups: [["yinelle-harmony"], ["mimelle-jinx", ...GROWTH_IDS]],
+  },
+  {
+    id: "blight-execution",
+    name: "Blight Execution",
+    icon: "💀☣️",
+    color: "#f43f5e",
+    shortDesc: "3+ Venom stacks boost Ravelle execute +5%!",
+    desc: "Sylvara / T-Sylvara + Ravelle / T-Ravelle: Enemies with 3+ Venom stacks trigger Ravelle's execute threshold +5% earlier!",
+    groups: [VENOM_IDS, RAVELLE_IDS],
+  },
+];
+
+export function getActiveDeckSynergies(deckIds) {
+  const set = new Set(deckIds);
+  return DECK_SYNERGIES.filter((syn) =>
+    syn.groups.every((grp) => grp.some((id) => set.has(id)))
+  );
+}
+
+export function getChampionSynergyPartners(champId) {
+  const partners = new Map();
+  for (const syn of DECK_SYNERGIES) {
+    const myGroupIdx = syn.groups.findIndex((g) => g.includes(champId));
+    if (myGroupIdx < 0) continue;
+    for (let gi = 0; gi < syn.groups.length; gi++) {
+      if (gi === myGroupIdx) continue;
+      for (const pid of syn.groups[gi]) {
+        if (pid === champId) continue;
+        // Skip counterpart of self
+        if (getCounterpartId(champId) === pid) continue;
+        if (!partners.has(pid)) {
+          partners.set(pid, { id: pid, synergies: [] });
+        }
+        partners.get(pid).synergies.push(syn);
+      }
+    }
+  }
+  return Array.from(partners.values()).slice(0, 6);
+}
+
 export const PRESET_DECKS = [
   {
     id: "starter-5",
     name: "Starter 5 (All Common)",
-    desc: "Balanced Day-1 squad: Burn, Slow, Chain Lightning, SP Economy, and Boss Buster.",
+    desc: "Balanced Day-1 squad: Thermal Shock (Ember + Frost), Chain Lightning, SP Economy, and Boss Buster.",
     champions: ["ember-scout", "frostling", "spark-link", "coin-sprite", "iron-striker"],
     board: "apex-furnace",
     commander: "alchemist",
   },
   {
+    id: "transcendent-overdrive",
+    name: "✦ Transcendent Overdrive",
+    desc: "Test the RD2-style Transcendents immediately: Dual-Core T-Kaelis, Flare/Lance T-Solenne, T-Aurelia, Lunessa Aura Overdrive & Mimelle!",
+    champions: ["t-kaelis-gearhart", "t-solenne-pyra", "t-aurelia-verdant", "lunessa-moon", "mimelle-jinx"],
+    board: "weighted-deck",
+    commander: "overcharger",
+  },
+  {
     id: "solenne-cascade",
     name: "Solenne Merge Cascade",
-    desc: "Ramp stars with Aurelia & Mimelle to lock 4 or 9 Solennes while Cassia stacks infinite Combo.",
+    desc: "Triggers Merge Cascade (+20 SP/merge): Aurelia + Mimelle + Cassia + Mintara powering 4/9 Solennes.",
     champions: ["solenne-pyra", "aurelia-verdant", "mimelle-jinx", "cassia-combo", "mintara-coil"],
     board: "tactical-forge",
     commander: "downgrader",
@@ -440,16 +704,16 @@ export const PRESET_DECKS = [
   {
     id: "kaelis-aura",
     name: "Kaelis Linked Aura",
-    desc: "Chain Kaelis tiles & Yinelle alignments inside Lunessa + Petalia overdrive auras.",
+    desc: "Chain Kaelis tiles & Yinelle alignments inside Lunessa + Petalia Aura Overdrive.",
     champions: ["kaelis-gearhart", "lunessa-moon", "petalia-lume", "brinelle-frost", "yinelle-harmony"],
     board: "quantum-core",
     commander: "shatter",
   },
   {
     id: "chaos-shred",
-    name: "Chaos Boss Shred",
-    desc: "Infinite Ravelle kill scaling + Sylvara Venom + Orbitra %HP orbs + Nyxara star boosts.",
-    champions: ["ravelle-nocturne", "isolde-solace", "sylvara-thorn", "orbitra-vale", "nyxara-blade"],
+    name: "Chaos Blight Shred",
+    desc: "Blight Execution (T-Sylvara + T-Ravelle) + Toxic Shatter (Brinelle) + Orbitra %HP orbs + Nyxara!",
+    champions: ["t-ravelle-nocturne", "t-sylvara-thorn", "brinelle-frost", "orbitra-vale", "nyxara-blade"],
     board: "overclock-grid",
     commander: "overcharger",
   },
@@ -561,7 +825,7 @@ export const MODES = [
   {
     id: "coop",
     name: "Co-op w/ AI",
-    subtitle: "Shared Center Lane • Endless Co-op",
+    subtitle: "2 Boards + Shared Center Boss Lane",
     maxWaves: Infinity,
   },
 ];
@@ -569,28 +833,28 @@ export const MODES = [
 export const AI_DIFFICULTIES = [
   {
     id: "easy",
-    name: "Easy",
-    icon: "🟢",
-    desc: "Slower reactions & basic merges. Great for testing decks.",
-    interval: 1.55,
+    name: "Easy AI",
+    icon: "🌱",
+    desc: "Relaxed pace, slower merges, great for testing decks.",
+    thinkInterval: 2.3,
     usesCommander: false,
     smartCounts: false,
   },
   {
     id: "normal",
-    name: "Normal",
-    icon: "🟡",
-    desc: "Steady summons, smart merges & SP Lv.1–5 upgrades.",
-    interval: 0.85,
+    name: "Normal AI",
+    icon: "⚔️",
+    desc: "Balanced opponent that merges smartly & uses skills.",
+    thinkInterval: 1.25,
     usesCommander: true,
-    smartCounts: false,
+    smartCounts: true,
   },
   {
     id: "hard",
-    name: "Hard",
-    icon: "🔴",
-    desc: "Fast optimal merges, Mimelle copies, count locks & active Commander.",
-    interval: 0.44,
+    name: "Hard AI",
+    icon: "🔥",
+    desc: "Fast, aggressive opponent that protects Solenne/Lunessa counts.",
+    thinkInterval: 0.65,
     usesCommander: true,
     smartCounts: true,
   },
@@ -610,8 +874,8 @@ export const COOP_PARTNERS = [
     id: "carry",
     name: "Carry Partner",
     icon: "🔥",
-    desc: "Solenne + Lunessa + Aurelia + Mimelle + Mintara. Heavy DPS partner for deep Co-op waves!",
-    champions: ["solenne-pyra", "lunessa-moon", "aurelia-verdant", "mimelle-jinx", "mintara-coil"],
+    desc: "T-Solenne + Lunessa + T-Aurelia + Mimelle + Mintara. Heavy Transcendent DPS partner for deep Co-op waves!",
+    champions: ["t-solenne-pyra", "lunessa-moon", "t-aurelia-verdant", "mimelle-jinx", "mintara-coil"],
     board: "apex-furnace",
     commander: "overcharger",
   },

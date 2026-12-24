@@ -1,5 +1,6 @@
 import {
   CHAMPION_MAP,
+  TRANSCENDENT_MODES,
   ARENA_BOARDS,
   COMMANDERS,
   MODES,
@@ -7,6 +8,7 @@ import {
   BOSS_TYPES,
   COOP_PARTNERS,
   PVP_AI_DECKS,
+  getActiveDeckSynergies,
 } from "./data.js";
 import { AIController } from "./ai.js";
 
@@ -85,7 +87,7 @@ export function getTileCenter(idx, bounds = SOLO_BOARD_BOUNDS) {
 let nextEntityId = 1;
 
 export class GameEngine {
-  constructor({ deck, boardId, commanderId, modeId, side = 'solo', boardBounds = SOLO_BOARD_BOUNDS, trackPoints = TRACK_POINTS, hooks = {} }) {
+  constructor({ deck, boardId, commanderId, modeId, side = 'solo', boardBounds = SOLO_BOARD_BOUNDS, trackPoints = TRACK_POINTS, hooks = {}, cardLevels = {} }) {
     this.deck = [...deck];
     this.boardId = boardId;
     this.commanderId = commanderId;
@@ -94,6 +96,13 @@ export class GameEngine {
     this.boardBounds = boardBounds;
     this.trackPoints = trackPoints;
     this.hooks = hooks;
+    this.cardLevels = cardLevels || {};
+    this.activeDeckSynergyDefs = getActiveDeckSynergies(this.deck);
+    this.activeDeckSynergies = new Set(this.activeDeckSynergyDefs.map((s) => s.id));
+    this.synergyTriggers = {};
+    this.mergeCount = 0;
+    this.berserkerKills = 0;
+    this.acidPools = [];
 
     this.boardDef = ARENA_BOARDS.find((b) => b.id === boardId) || ARENA_BOARDS[0];
     this.commanderDef = COMMANDERS.find((c) => c.id === commanderId) || COMMANDERS[0];
@@ -138,6 +147,7 @@ export class GameEngine {
       lunessaActive: false,
       lunessaCount: 0,
       kaelisLinks: [],
+      kaelisLinkMeta: [],
       auraLinks: [],
       unitStats: new Array(ROWS * COLS).fill(null),
     };
@@ -183,11 +193,18 @@ export class GameEngine {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  recordSynergy(id) {
+    this.synergyTriggers[id] = (this.synergyTriggers[id] || 0) + 1;
+  }
+
   createUnit(id, star = 1) {
+    const modes = TRANSCENDENT_MODES[id];
+    const rolledMode = modes ? modes[Math.floor(Math.random() * modes.length)].id : null;
     const unit = {
       uid: nextEntityId++,
       id,
       star: Math.max(1, Math.min(7, star)),
+      tMode: rolledMode,
       cd: 0.25 + Math.random() * 0.25,
       timer: 0,
       shots: 0,
@@ -199,9 +216,12 @@ export class GameEngine {
     };
     if (unit.star > this.peakStar) this.peakStar = unit.star;
     const def = CHAMPION_MAP[id];
-    if (unit.star === 7 && def && def.transcendent) {
+    if (def && def.isTranscendentCard) {
       this.transcendentCount++;
-      this.showBanner("✨ TRANSCENDENT AWAKENED: " + def.name + "!", 3.2);
+      if (unit.star >= 5) {
+        const mInfo = modes.find((m) => m.id === rolledMode);
+        this.showBanner("✦ " + def.name + " (" + (mInfo ? mInfo.name : "") + ") " + unit.star + "★!", 2.4);
+      }
     }
     return unit;
   }
@@ -277,17 +297,31 @@ export class GameEngine {
       }
     }
 
+    this.mergeCount++;
     if (this.boardId === "tactical-forge") {
       const refund = Math.max(5, Math.floor(this.getSummonCost() * 0.25));
       this.sp += refund;
       this.addText(pos.x, pos.y + 0.03, "+" + refund + " SP", "#f5b942");
     }
 
+    if (this.activeDeckSynergies.has("merge-cascade")) {
+      this.sp += 20;
+      this.recordSynergy("merge-cascade");
+      this.addText(pos.x, pos.y - 0.055, "MERGE CASCADE +20 SP", "#34d399", 0.95);
+      for (const cell of this.grid) {
+        if (cell && cell.id === "mintara-coil") cell.timer += 1.8;
+      }
+      if (this.mergeCount % 3 === 0 && this.deck.includes("cassia-combo")) {
+        this.cassiaCombo++;
+        this.addText(pos.x, pos.y + 0.05, "CASCADE COMBO x" + this.cassiaCombo, "#fb7185", 0.85);
+      }
+    }
+
     const nextChampId = this.rollRandomDeckChampion();
     this.grid[fromIdx] = null;
     this.grid[toIdx] = this.createUnit(nextChampId, newStar);
 
-    if (nextChampId === "aurelia-verdant" && newStar === 7) {
+    if ((nextChampId === "aurelia-verdant" || nextChampId === "t-aurelia-verdant") && newStar === 7) {
       this.sp += 180;
       this.addText(pos.x, pos.y - 0.04, "+180 SP", "#34d399");
     }
@@ -435,35 +469,55 @@ export class GameEngine {
     let lunessaCount = 0;
     for (const u of this.grid) {
       if (!u) continue;
-      if (u.id === "solenne-pyra") solenneCount++;
+      if (u.id === "solenne-pyra" || u.id === "t-solenne-pyra") solenneCount++;
       if (u.id === "lunessa-moon") lunessaCount++;
     }
     const solenneActive = solenneCount === 1 || solenneCount === 4 || solenneCount === 9;
     const lunessaActive = lunessaCount === 3 || lunessaCount === 5 || lunessaCount === 7;
+    const hasAuraOverdrive = this.activeDeckSynergies.has("aura-overdrive");
+    const hasAlignmentEngine = this.activeDeckSynergies.has("alignment-engine");
 
+    const isKaelis = (u) => u && (u.id === "kaelis-gearhart" || u.id === "t-kaelis-gearhart");
     const kaelisCompSize = new Array(ROWS * COLS).fill(0);
     const kaelisHasTranscendent = new Array(ROWS * COLS).fill(false);
+    const kaelisSpeedCores = new Array(ROWS * COLS).fill(0);
+    const kaelisPowerCores = new Array(ROWS * COLS).fill(0);
     const kaelisLinks = [];
+    const kaelisLinkMeta = [];
     const visited = new Set();
 
     for (let i = 0; i < ROWS * COLS; i++) {
-      if (visited.has(i) || !this.grid[i] || this.grid[i].id !== "kaelis-gearhart") continue;
+      if (visited.has(i) || !isKaelis(this.grid[i])) continue;
       const queue = [i];
       const comp = [];
       visited.add(i);
       let hasT = false;
+      let spdCores = 0;
+      let pwrCores = 0;
       while (queue.length > 0) {
         const cur = queue.shift();
         comp.push(cur);
-        if (this.grid[cur].star >= 7) hasT = true;
+        const cu = this.grid[cur];
+        if (cu.star >= 7 || cu.id === "t-kaelis-gearhart") hasT = true;
+        if (cu.id === "t-kaelis-gearhart") {
+          if (cu.tMode === "speed") spdCores++;
+          else if (cu.tMode === "power") pwrCores++;
+        }
         const r = Math.floor(cur / COLS);
         const c = cur % COLS;
         for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nr = r + dr, nc = c + dc;
           if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
           const ni = nr * COLS + nc;
-          if (this.grid[ni] && this.grid[ni].id === "kaelis-gearhart") {
-            if (cur < ni) kaelisLinks.push([cur, ni]);
+          if (isKaelis(this.grid[ni])) {
+            if (cur < ni) {
+              kaelisLinks.push([cur, ni]);
+              const isTLink = cu.id === "t-kaelis-gearhart" || this.grid[ni].id === "t-kaelis-gearhart";
+              const linkColor = isTLink
+                ? (cu.tMode === "power" || this.grid[ni].tMode === "power" ? "#facc15" : "#22d3ee")
+                : "#38bdf8";
+              kaelisLinkMeta.push({ a: cur, b: ni, color: linkColor, isTrans: isTLink });
+            }
             if (!visited.has(ni)) {
               visited.add(ni);
               queue.push(ni);
@@ -474,6 +528,8 @@ export class GameEngine {
       for (const idx of comp) {
         kaelisCompSize[idx] = comp.length;
         kaelisHasTranscendent[idx] = hasT;
+        kaelisSpeedCores[idx] = spdCores;
+        kaelisPowerCores[idx] = pwrCores;
       }
     }
 
@@ -524,12 +580,13 @@ export class GameEngine {
             if (isOrth) emptyNeighbors++;
             continue;
           }
+          const auraAmp = hasAuraOverdrive ? 1.15 : 1.0;
           if (nb.id === "petalia-lume" && (isOrth || nb.star >= 7)) {
             const pLv = this.levels["petalia-lume"] || 1;
-            speedMult += 0.14 + nb.star * 0.05 + (pLv >= 2 ? 0.06 : 0) + (pLv >= 4 ? 0.10 : 0);
-            if (pLv >= 3) dmgMult += 0.10;
-            if (nb.star >= 5 || pLv >= 5) critChance += 0.12;
-            auraLinks.push({ from: ni, to: i, color: "#a3e635" });
+            speedMult += (0.14 + nb.star * 0.05 + (pLv >= 2 ? 0.06 : 0) + (pLv >= 4 ? 0.10 : 0)) * auraAmp;
+            if (pLv >= 3) dmgMult += 0.10 * auraAmp;
+            if (nb.star >= 5 || pLv >= 5) critChance += 0.12 * auraAmp;
+            auraLinks.push({ from: ni, to: i, color: "#a3e635", overdrive: hasAuraOverdrive });
           }
           if (nb.id === "lunessa-moon" && isOrth) {
             const lLv = this.levels["lunessa-moon"] || 1;
@@ -538,11 +595,11 @@ export class GameEngine {
             if (lunessaActive) {
               spd += 0.45 + nb.star * 0.06;
               cr += 0.20;
-              if (lLv >= 3) dmgMult += 0.20;
+              if (lLv >= 3) dmgMult += 0.20 * auraAmp;
             }
-            speedMult += spd;
-            critChance += cr;
-            auraLinks.push({ from: ni, to: i, color: lunessaActive ? "#c084fc" : "#818cf8" });
+            speedMult += spd * auraAmp;
+            critChance += cr * auraAmp;
+            auraLinks.push({ from: ni, to: i, color: lunessaActive ? "#c084fc" : "#818cf8", overdrive: hasAuraOverdrive });
           }
         }
       }
@@ -555,8 +612,22 @@ export class GameEngine {
         if (kaelisCompSize[i] >= 3 && lv >= 3) speedMult += 0.12;
         if (kaelisHasTranscendent[i]) speedMult += 0.35;
         if (lv >= 5 && linked > 0) critChance += 0.20;
+      } else if (u.id === "t-kaelis-gearhart") {
+        const linked = Math.max(0, kaelisCompSize[i] - 1);
+        const perLink = lv >= 4 ? 0.62 : lv >= 2 ? 0.48 : 0.38;
+        const coreAmp = lv >= 2 ? 1.15 : 1.0;
+        dmgMult += linked * perLink + kaelisPowerCores[i] * 0.55 * coreAmp;
+        speedMult += kaelisSpeedCores[i] * 0.28 * coreAmp;
+        if (kaelisCompSize[i] >= 3 && lv >= 3) speedMult += 0.20;
+        if (lv >= 5 && linked > 0) critChance += 0.25;
       } else if (u.id === "solenne-pyra" && solenneActive) {
         speedMult *= 2.1;
+      } else if (u.id === "t-solenne-pyra" && solenneActive) {
+        speedMult *= 2.3;
+      } else if (u.id === "t-ravelle-nocturne" && u.tMode === "berserker") {
+        const brkRate = lv >= 2 ? 0.04 : 0.03;
+        speedMult += Math.min(1.8, this.berserkerKills * brkRate);
+        critChance += Math.min(0.45, this.berserkerKills * 0.012);
       } else if (u.id === "yinelle-harmony") {
         const hasRow = fullYinRows[r];
         const hasCol = fullYinCols[c];
@@ -567,6 +638,9 @@ export class GameEngine {
           dmgMult *= 1.65;
           speedMult *= 1.4;
           if (lv >= 3) critChance += 0.15;
+        }
+        if (hasAlignmentEngine && (hasRow || hasCol)) {
+          dmgMult *= 1.20;
         }
       } else if (u.id === "isolde-solace") {
         const perEmpty = (lv >= 4 ? 0.70 : lv >= 2 ? 0.55 : 0.42) * (1 + 0.12 * (u.star - 1));
@@ -591,6 +665,7 @@ export class GameEngine {
       lunessaActive,
       lunessaCount,
       kaelisLinks,
+      kaelisLinkMeta,
       auraLinks,
       unitStats,
     };
@@ -687,6 +762,13 @@ export class GameEngine {
       crackMult: 0,
       bleedTimer: 0,
       bleedDps: 0,
+      acidTimer: 0,
+      neuroTimer: 0,
+      blightCd: 0,
+      thermalCd: 0,
+      shatterCd: 0,
+      bossMeltCd: 0,
+      executedByReaper: false,
       dead: false,
     });
   }
@@ -768,6 +850,12 @@ export class GameEngine {
       if (e.crackTimer > 0) e.crackTimer -= dt;
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.slowTimer > 0) e.slowTimer -= dt;
+      if (e.acidTimer > 0) e.acidTimer -= dt;
+      if (e.neuroTimer > 0) e.neuroTimer -= dt;
+      if (e.blightCd > 0) e.blightCd -= dt;
+      if (e.thermalCd > 0) e.thermalCd -= dt;
+      if (e.shatterCd > 0) e.shatterCd -= dt;
+      if (e.bossMeltCd > 0) e.bossMeltCd -= dt;
 
       if (e.freezeTimer > 0) {
         e.freezeTimer -= dt;
@@ -845,6 +933,44 @@ export class GameEngine {
               this.addBeam(p.x, p.y, ep.x, ep.y, "#2dd4bf", 0.22);
               this.damageEnemy(t, zapDmg, "mintara-coil");
             }
+          }
+        }
+      } else if (u.id === "t-aurelia-verdant") {
+        if (u.star < 7) {
+          const interval = Math.max(5.0, 11.5 - 0.65 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.0 : 0));
+          u.timer += dt;
+          if (u.timer >= interval) {
+            const p = this.tileCenter(i);
+            let jump = 1;
+            if (u.tMode === "doubleJump") {
+              const chance = lv >= 4 ? 0.70 : 0.55;
+              if (Math.random() < chance) jump = 2;
+            } else if (u.tMode === "siphon") {
+              const spBurst = Math.round((50 + 25 * u.star) * (lv >= 2 ? 1.25 : 1));
+              this.sp += spBurst;
+              this.addText(p.x, p.y - 0.045, "SIPHON +" + spBurst + " SP", "#10b981", 0.9);
+            }
+            const nextStar = Math.min(7, u.star + jump);
+            const nextId = this.rollRandomDeckChampion();
+            this.grid[i] = this.createUnit(nextId, nextStar);
+            if (lv >= 5) {
+              const allies = [];
+              for (let k = 0; k < this.grid.length; k++) if (k !== i && this.grid[k]) allies.push(this.grid[k]);
+              if (allies.length > 0) allies[Math.floor(Math.random() * allies.length)].speedBuffTimer = 4.0;
+            }
+            this.addRing(p.x, p.y, 0.08, jump === 2 ? "#facc15" : "#10b981", 0.45);
+            this.addText(p.x, p.y, jump === 2 ? "DOUBLE-JUMP +" + jump + "★!" : "EVOLVED ★" + nextStar, jump === 2 ? "#facc15" : "#34d399", 0.85);
+            this.recomputeSynergies();
+          }
+        } else {
+          u.timer += dt;
+          if (u.timer >= 6.0) {
+            u.timer -= 6.0;
+            const gain = Math.round(45 * (lv >= 3 ? 1.35 : 1));
+            this.sp += gain;
+            const p = this.tileCenter(i);
+            this.addRing(p.x, p.y, 0.06, "#10b981", 0.35);
+            this.addText(p.x, p.y - 0.02, "+" + gain + " SP ✦", "#34d399", 0.85);
           }
         }
       } else if (u.id === "aurelia-verdant" && u.star < 7) {
@@ -925,6 +1051,25 @@ export class GameEngine {
         proj.y += (dy / dist) * step;
       }
     }
+    if (this.acidPools.length > 0) {
+      for (const pool of this.acidPools) {
+        pool.dur -= dt;
+        for (const e of visibleEnemies) {
+          if (e.dead) continue;
+          const ep = this.enemyPos(e);
+          if (Math.hypot(ep.x - pool.x, ep.y - pool.y) <= pool.radius) {
+            this.damageEnemy(e, pool.dps * dt, "t-sylvara-thorn", true);
+            e.acidTimer = Math.max(e.acidTimer, 2.5);
+            if (e.venomStacks < 8) {
+              e.venomStacks = Math.min(8, e.venomStacks + dt * 1.2);
+              e.venomTimer = Math.max(e.venomTimer, 3.0);
+              e.venomDps = Math.max(e.venomDps, 12);
+            }
+          }
+        }
+      }
+      this.acidPools = this.acidPools.filter((p) => p.dur > 0);
+    }
     this.projectiles = this.projectiles.filter((p) => !p.done);
     this.enemies = this.enemies.filter((e) => !e.dead);
     for (const fx of this.effects) fx.t += dt;
@@ -946,34 +1091,39 @@ export class GameEngine {
     if (!target) return;
 
     u.shots++;
-    let dmg = def.baseDamage * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22) * stats.dmgMult;
+    const progLv = this.cardLevels[u.id] || 1;
+    const progMult = 1 + Math.max(0, progLv - 1) * 0.03;
+    let dmg = def.baseDamage * progMult * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22) * stats.dmgMult;
 
-    if (u.id === "ravelle-nocturne") {
+    if (u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") {
       dmg += this.ravelleBonusDmg;
     } else if (u.id === "cassia-combo") {
       const comboScale = (lv >= 4 ? 0.27 : lv >= 2 ? 0.22 : 0.18) * (1 + (u.star - 1) * 0.25);
       dmg *= 1 + this.cassiaCombo * comboScale;
-    } else if (u.id === "solenne-pyra") {
+    } else if (u.id === "solenne-pyra" || u.id === "t-solenne-pyra") {
+      const isT = u.id === "t-solenne-pyra";
       if (u.heatTarget === target.uid) {
-        const cap = u.star >= 7 ? 14 : 10;
-        u.heatStacks = Math.min(cap, u.heatStacks + (lv >= 2 ? 1.35 : 1));
+        const cap = isT ? (lv >= 2 ? 16 : 13) : (u.star >= 7 ? 14 : 10);
+        const step = isT ? (lv >= 2 ? 1.55 : 1.2) * (u.tMode === "lance" ? 1.35 : 1) : (lv >= 2 ? 1.35 : 1);
+        u.heatStacks = Math.min(cap, u.heatStacks + step);
       } else {
         u.heatTarget = target.uid;
         u.heatStacks = 1;
       }
-      const maxHeatBonus = lv >= 4 ? 2.4 : 1.7;
+      const maxHeatBonus = isT ? (lv >= 4 ? 3.1 : 2.2) : (lv >= 4 ? 2.4 : 1.7);
       dmg *= 1 + (u.heatStacks / 10) * maxHeatBonus;
     }
 
     let critChance = stats.critChance;
     if (u.id === "spark-link" && (u.star >= 5 || lv >= 5)) critChance += 0.22;
-    if (u.id === "ravelle-nocturne" && lv >= 4) critChance += 0.15;
+    if ((u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") && lv >= 4) critChance += (u.id === "t-ravelle-nocturne" ? 0.20 : 0.15);
     if (u.id === "cassia-combo" && lv >= 5 && this.cassiaCombo >= 15) critChance += 0.15;
 
     const isCrit = Math.random() < critChance;
     let critMult = 1.85;
     if (u.id === "isolde-solace" && lv >= 5 && stats.emptyNeighbors === 4) critMult = 2.5;
     if (u.id === "ravelle-nocturne" && u.star >= 7) critMult = 2.3;
+    if (u.id === "t-ravelle-nocturne" && (u.star >= 5 || lv >= 5)) critMult = 2.4;
     if (isCrit) dmg *= critMult;
 
     if (u.id === "spark-link") {
@@ -991,13 +1141,25 @@ export class GameEngine {
       return;
     }
 
-    if (u.id === "kaelis-gearhart" && u.star >= 7) {
-      const targets = this.getLeadEnemies(4, visibleEnemies);
+    if ((u.id === "kaelis-gearhart" && u.star >= 7) || (u.id === "t-kaelis-gearhart" && u.star >= 5)) {
+      const isT = u.id === "t-kaelis-gearhart";
+      const beamCount = isT && lv >= 5 ? 5 : 4;
+      const beamColor = isT ? (u.tMode === "power" ? "#facc15" : "#22d3ee") : "#38bdf8";
+      const targets = this.getLeadEnemies(beamCount, visibleEnemies);
       for (const e of targets) {
         const ep = this.enemyPos(e);
-        this.addBeam(p.x, p.y, ep.x, ep.y, "#38bdf8", 0.22);
-        this.damageEnemy(e, dmg * 1.15, u.id, false, isCrit);
+        this.addBeam(p.x, p.y, ep.x, ep.y, beamColor, 0.22);
+        this.damageEnemy(e, dmg * (isT ? 1.22 : 1.15), u.id, false, isCrit);
       }
+      return;
+    }
+
+    if (u.id === "t-solenne-pyra" && this.synergy.solenneActive && u.tMode === "lance") {
+      const bossTarget = visibleEnemies.find((e) => !e.dead && (e.isBoss || e.isMini)) || target;
+      const ep = this.enemyPos(bossTarget);
+      const bossBonus = (bossTarget.isBoss || bossTarget.isMini) ? (lv >= 3 ? 2.1 : 1.85) : 1.35;
+      this.addBeam(p.x, p.y, ep.x, ep.y, "#fef08a", 0.22);
+      this.damageEnemy(bossTarget, dmg * bossBonus, u.id, false, isCrit);
       return;
     }
 
@@ -1095,10 +1257,43 @@ export class GameEngine {
           if (lv >= 5 && e.venomStacks >= 5) finalDmg += e.maxHp * (e.isBoss ? 0.008 : 0.025);
         }
 
-        if (u.id === "solenne-pyra" && this.synergy.solenneActive) {
-          const rad = (0.09 + u.star * 0.008) * (lv >= 3 ? 1.3 : 1);
-          this.addRing(ep.x, ep.y, rad, u.star >= 7 ? "#fde047" : "#fb923c", 0.3);
-          for (const near of this.getEnemiesNear(ep, rad, e.uid)) this.damageEnemy(near, finalDmg * 0.6, u.id);
+        if (u.id === "t-sylvara-thorn") {
+          const maxStacks = 6 + u.star + (lv >= 3 ? 4 : 0);
+          e.venomStacks = Math.min(maxStacks, e.venomStacks + (u.star >= 4 ? 2 : 1));
+          e.venomTimer = 5.5;
+          e.venomDps = (11 + u.star * 5.5) * (lv >= 2 ? 1.35 : 1);
+          e.venomTranscendent = true;
+          if (u.tMode === "acid") {
+            e.acidTimer = 5.5;
+          } else {
+            e.neuroTimer = 5.5;
+            e.slowTimer = Math.max(e.slowTimer, 2.5);
+            e.slowFactor = Math.max(e.slowFactor, 0.25);
+          }
+          if (e.acidTimer > 0 && e.neuroTimer > 0 && e.blightCd <= 0) {
+            e.blightCd = 1.5;
+            const detDmg = (finalDmg * 1.6 + e.maxHp * (e.isBoss ? 0.018 : 0.07)) * (lv >= 2 ? 1.3 : 1);
+            this.addRing(ep.x, ep.y, 0.115, "#a3e635", 0.4);
+            this.addText(ep.x, ep.y - 0.04, "BLIGHT DETONATION!", "#a3e635", 0.95);
+            this.recordSynergy("blight-detonation");
+            this.damageEnemy(e, detDmg, u.id);
+            for (const near of this.getEnemiesNear(ep, 0.11, e.uid)) {
+              this.damageEnemy(near, detDmg * 0.6, u.id);
+            }
+          }
+        }
+
+        if ((u.id === "solenne-pyra" || u.id === "t-solenne-pyra") && this.synergy.solenneActive) {
+          const isT = u.id === "t-solenne-pyra";
+          const rad = (isT ? 0.12 + u.star * 0.01 : 0.09 + u.star * 0.008) * (lv >= 3 ? 1.35 : 1);
+          this.addRing(ep.x, ep.y, rad, isT ? "#fb923c" : (u.star >= 7 ? "#fde047" : "#fb923c"), 0.32);
+          for (const near of this.getEnemiesNear(ep, rad, e.uid)) {
+            this.damageEnemy(near, finalDmg * (isT ? 0.75 : 0.6), u.id);
+            if (isT && lv >= 5) {
+              near.burnTimer = Math.max(near.burnTimer, 3.0);
+              near.burnDps = Math.max(near.burnDps, 18 + u.star * 6);
+            }
+          }
         }
 
         if (u.id === "cassia-combo" && lv >= 3 && this.cassiaCombo >= 10) {
@@ -1115,8 +1310,26 @@ export class GameEngine {
           e.bleedDps = Math.max(e.bleedDps, 12 + u.star * 6);
         }
 
-        if (u.id === "ravelle-nocturne" && u.star >= 7 && !e.isBoss && e.hp / e.maxHp < 0.15) {
-          finalDmg = e.hp + 999;
+        if ((u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") && !e.isBoss) {
+          const hasBlightExec = this.activeDeckSynergies.has("blight-execution") && e.venomStacks >= 3;
+          let thresh = 0;
+          if (u.id === "t-ravelle-nocturne") {
+            if (u.tMode === "reaper") thresh = 0.18 + (hasBlightExec ? 0.05 : 0);
+            else if (hasBlightExec) thresh = 0.12;
+          } else {
+            if (u.star >= 7) thresh = 0.15 + (hasBlightExec ? 0.05 : 0);
+            else if (hasBlightExec) thresh = 0.10;
+          }
+          if (thresh > 0 && e.hp / e.maxHp < thresh) {
+            finalDmg = e.hp + 999;
+            e.executedByReaper = u.id === "t-ravelle-nocturne" && u.tMode === "reaper";
+            if (hasBlightExec) {
+              this.recordSynergy("blight-execution");
+              this.addText(ep.x, ep.y - 0.035, "BLIGHT EXECUTE!", "#f43f5e", 0.85);
+            } else if (e.executedByReaper) {
+              this.addText(ep.x, ep.y - 0.035, "REAPER EXECUTE!", "#f43f5e", 0.8);
+            }
+          }
         }
 
         this.damageEnemy(e, finalDmg, u.id, false, isCrit);
@@ -1139,10 +1352,62 @@ export class GameEngine {
     let mult = 1.0;
     if (e.crackTimer > 0) mult += e.crackMult;
     if (e.venomStacks > 0) {
-      const sLv = this.levels["sylvara-thorn"] || 1;
-      mult += e.venomStacks * (sLv >= 4 ? 0.06 : 0.04);
+      const hasTSylv = this.deck.includes("t-sylvara-thorn");
+      const sLv = this.levels[hasTSylv ? "t-sylvara-thorn" : "sylvara-thorn"] || 1;
+      let perStack = hasTSylv ? (sLv >= 4 ? 0.08 : 0.06) : (sLv >= 4 ? 0.06 : 0.04);
+      if (this.activeDeckSynergies.has("toxic-shatter") && (e.freezeTimer > 0 || e.slowTimer > 0)) {
+        perStack *= 1.4;
+      }
+      mult += e.venomStacks * perStack;
     }
     if (e.slowTimer > 0 && (this.levels["frostling"] || 1) >= 3) mult += 0.08;
+    if (isCrit && e.neuroTimer > 0) mult *= 1.35;
+
+    if (!isDot && sourceChampId) {
+      if (
+        this.activeDeckSynergies.has("thermal-shock") &&
+        (sourceChampId === "ember-scout" || sourceChampId === "solenne-pyra" || sourceChampId === "t-solenne-pyra") &&
+        (e.slowTimer > 0 || e.freezeTimer > 0)
+      ) {
+        mult *= 1.35;
+        if (e.thermalCd <= 0) {
+          e.thermalCd = 1.2;
+          const ep = this.enemyPos(e);
+          this.addRing(ep.x, ep.y, 0.06, "#fb923c", 0.28);
+          this.addText(ep.x, ep.y - 0.04, "THERMAL SHOCK!", "#fb923c", 0.85);
+          this.recordSynergy("thermal-shock");
+        }
+      }
+      if (
+        this.activeDeckSynergies.has("toxic-shatter") &&
+        e.venomStacks > 0 &&
+        e.freezeTimer > 0 &&
+        (sourceChampId === "brinelle-frost" || sourceChampId === "frostling" || sourceChampId === "sylvara-thorn" || sourceChampId === "t-sylvara-thorn")
+      ) {
+        mult *= 1.25;
+        if (e.shatterCd <= 0) {
+          e.shatterCd = 1.2;
+          const ep = this.enemyPos(e);
+          this.addRing(ep.x, ep.y, 0.065, "#4ade80", 0.28);
+          this.addText(ep.x, ep.y - 0.04, "TOXIC SHATTER!", "#4ade80", 0.85);
+          this.recordSynergy("toxic-shatter");
+        }
+      }
+      if (
+        this.activeDeckSynergies.has("boss-melt") &&
+        e.crackTimer > 0 &&
+        (e.isBoss || e.isMini) &&
+        (sourceChampId === "kaelis-gearhart" || sourceChampId === "t-kaelis-gearhart" || sourceChampId === "orbitra-vale")
+      ) {
+        mult *= 1.30;
+        if (e.bossMeltCd <= 0) {
+          e.bossMeltCd = 1.2;
+          const ep = this.enemyPos(e);
+          this.addText(ep.x, ep.y - 0.045, "BOSS MELT!", "#f59e0b", 0.85);
+          this.recordSynergy("boss-melt");
+        }
+      }
+    }
 
     let dmg = amount * mult;
     if (e.shield > 0) {
@@ -1176,16 +1441,37 @@ export class GameEngine {
 
       if (this.hooks.onKill) this.hooks.onKill(this, e);
 
-      if (sourceChampId === "ravelle-nocturne") {
-        const rLv = this.levels["ravelle-nocturne"] || 1;
-        const gain = rLv >= 4 ? 12 : rLv >= 2 ? 8 : 5;
+      if (sourceChampId === "ravelle-nocturne" || sourceChampId === "t-ravelle-nocturne") {
+        const isT = sourceChampId === "t-ravelle-nocturne";
+        const rLv = this.levels[sourceChampId] || 1;
+        let gain = isT ? (rLv >= 4 ? 18 : rLv >= 2 ? 12 : 8) : (rLv >= 4 ? 12 : rLv >= 2 ? 8 : 5);
+        if (isT && e.executedByReaper) {
+          gain *= 2;
+          if (rLv >= 3) this.sp += 15;
+        }
         this.ravelleBonusDmg += gain;
+        if (isT) {
+          this.berserkerKills++;
+          this.recomputeSynergies();
+        }
         if (rLv >= 5) {
-          this.addRing(ep.x, ep.y, 0.08, "#c084fc", 0.3);
-          for (const near of this.getEnemiesNear(ep, 0.08, e.uid)) {
-            this.damageEnemy(near, 40 + this.ravelleBonusDmg * 0.5, "ravelle-nocturne");
+          this.addRing(ep.x, ep.y, isT ? 0.095 : 0.08, "#c084fc", 0.3);
+          for (const near of this.getEnemiesNear(ep, isT ? 0.095 : 0.08, e.uid)) {
+            this.damageEnemy(near, (isT ? 65 : 40) + this.ravelleBonusDmg * 0.55, sourceChampId);
           }
         }
+      }
+
+      if (e.acidTimer > 0) {
+        const tLv = this.levels["t-sylvara-thorn"] || 1;
+        this.acidPools.push({
+          x: ep.x,
+          y: ep.y,
+          radius: 0.09,
+          dur: tLv >= 3 ? 4.5 : 3.2,
+          dps: 28 + this.wave * 6,
+        });
+        this.addRing(ep.x, ep.y, 0.09, "#a3e635", 0.45);
       }
 
       if (e.venomTranscendent && e.venomStacks > 0) {
@@ -1262,7 +1548,7 @@ export class GameEngine {
 
 // ==================== MATCH CONTROLLER (SOLO / PVP / CO-OP) ====================
 export class MatchController {
-  constructor({ deck, boardId, commanderId, modeId, aiDifficulty = "normal", coopPartnerId = "support" }) {
+  constructor({ deck, boardId, commanderId, modeId, aiDifficulty = "normal", coopPartnerId = "support", cardLevels = {} }) {
     this.modeId = modeId;
     this.aiDifficulty = aiDifficulty;
     this.coopPartnerId = coopPartnerId;
@@ -1286,6 +1572,7 @@ export class MatchController {
         commanderId,
         modeId,
         side: "pvp-player",
+        cardLevels,
         hooks: {
           onKill: (eng, e) => this.handlePvpKill(eng, e),
           onNyxaraMerge: (eng, star, idx) => this.handlePvpNyxara(eng, star, idx),
@@ -1314,6 +1601,7 @@ export class MatchController {
         commanderId,
         modeId,
         side: "coop-player",
+        cardLevels,
         boardBounds: COOP_BOT_BOARD,
         trackPoints: COOP_BOT_TRACK,
         hooks: {
@@ -1338,7 +1626,7 @@ export class MatchController {
       });
       this.aiBrain = new AIController(this.ai, { difficulty: 'hard', role: partnerDef.id, label: this.aiLabel });
     } else {
-      this.player = new GameEngine({ deck, boardId, commanderId, modeId, side: 'solo' });
+      this.player = new GameEngine({ deck, boardId, commanderId, modeId, side: 'solo', cardLevels });
       this.ai = null;
       this.aiBrain = null;
       this.aiLabel = "";

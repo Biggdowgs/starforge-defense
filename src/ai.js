@@ -110,8 +110,8 @@ export class AIController {
     // 7. Standard smart merge when board has >= 8 units or full
     if (occupied.length >= 8 || eng.sp < eng.getSummonCost()) {
       const pair = this.findMergePair(eng, occupied, (u) => {
-        if (u.id === 'aurelia-verdant' && occupied.length < 14) return false;
-        if (this.smartCounts && u.id === 'solenne-pyra' && eng.synergy.solenneActive && occupied.length < 14) return false;
+        if ((u.id === 'aurelia-verdant' || u.id === 't-aurelia-verdant') && occupied.length < 14) return false;
+        if (this.smartCounts && (u.id === 'solenne-pyra' || u.id === 't-solenne-pyra') && eng.synergy.solenneActive && occupied.length < 14) return false;
         if (this.smartCounts && u.id === 'lunessa-moon' && eng.synergy.lunessaActive && occupied.length < 14) return false;
         return true;
       });

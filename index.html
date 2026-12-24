@@ -19,7 +19,13 @@
             <p class="subtitle">Random Dice × Plants on Fire • Web Prototype</p>
           </div>
         </div>
-        <div class="high-score-pill" id="best-wave-pill">Best Endless: Wave 0</div>
+        <div class="header-right-pills">
+          <button id="btn-prog-mode" class="prog-toggle-pill sandbox" title="Switch between Sandbox (all unlocked) and Progression Mode (Lv.1–10 upgrades & Transcendent unlock gates)">
+            🧪 Sandbox: ON
+          </button>
+          <div class="gold-pill hidden" id="gold-pill">🪙 1,200</div>
+          <div class="high-score-pill" id="best-wave-pill">Best Endless: Wave 0</div>
+        </div>
       </header>
 
       <div class="loadout-scroll">
@@ -30,6 +36,8 @@
             <span class="hint">Slot 1 = Primary Carry (Weighted Deck target)</span>
           </div>
           <div id="active-deck-slots" class="deck-slots"></div>
+          <div id="deck-synergy-bar" class="deck-synergy-bar"></div>
+          <div id="deck-toast" class="deck-toast hidden"></div>
           <div class="preset-row" id="preset-buttons"></div>
         </div>
 
@@ -53,12 +61,13 @@
         <!-- All 20 Champions Roster -->
         <div class="panel roster-panel">
           <div class="panel-header">
-            <h2>Champion Roster (20 Unlocked)</h2>
+            <h2 id="roster-title">Champion Roster (25 Unlocked)</h2>
             <div class="filter-tabs" id="rarity-filters">
-              <button class="filter-btn active" data-rarity="all">All (20)</button>
+              <button class="filter-btn active" data-rarity="all">All (25)</button>
               <button class="filter-btn" data-rarity="common">Common (5)</button>
               <button class="filter-btn" data-rarity="rare">Rare (5)</button>
               <button class="filter-btn" data-rarity="legendary">Legendary (10)</button>
+              <button class="filter-btn trans-filter" data-rarity="transcendent">✦ Transcendent (5)</button>
             </div>
           </div>
           <div id="roster-grid" class="roster-grid"></div>

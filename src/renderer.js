@@ -1,4 +1,4 @@
-import { CHAMPION_MAP, getChampionSprite } from "./data.js";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite } from "./data.js";
 import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js";
 import {
   ROWS,
@@ -195,6 +195,7 @@ export class GameRenderer {
     this.drawBoard(ctx, engine, vp, interactive ? uiState : null);
     this.drawLinks(ctx, engine, vp);
     this.drawUnits(ctx, engine, vp, interactive ? uiState : null);
+    this.drawAcidPools(ctx, engine, vp);
     this.drawEnemies(ctx, engine, vp);
     this.drawProjectiles(ctx, engine, vp);
     this.drawEffects(ctx, engine, vp);
@@ -318,15 +319,36 @@ export class GameRenderer {
 
   drawLinks(ctx, engine, vp) {
     ctx.save();
-    for (const [a, b] of engine.synergy.kaelisLinks) {
-      const pa = this.vpToPx(engine.tileCenter(a).x, engine.tileCenter(a).y, vp);
-      const pb = this.vpToPx(engine.tileCenter(b).x, engine.tileCenter(b).y, vp);
-      ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.lineTo(pb.x, pb.y);
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
-      ctx.lineWidth = 3;
-      ctx.stroke();
+    const pulse = 0.55 + 0.45 * Math.sin(engine.time * 5.5);
+    const meta = engine.synergy.kaelisLinkMeta || [];
+    if (meta.length > 0) {
+      for (const link of meta) {
+        const pa = this.vpToPx(engine.tileCenter(link.a).x, engine.tileCenter(link.a).y, vp);
+        const pb = this.vpToPx(engine.tileCenter(link.b).x, engine.tileCenter(link.b).y, vp);
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.strokeStyle = link.color;
+        ctx.globalAlpha = link.isTrans ? 0.7 + pulse * 0.25 : 0.7;
+        ctx.lineWidth = link.isTrans ? 3.8 : 3;
+        if (link.isTrans) {
+          ctx.shadowColor = link.color;
+          ctx.shadowBlur = 8;
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+    } else {
+      for (const [a, b] of engine.synergy.kaelisLinks) {
+        const pa = this.vpToPx(engine.tileCenter(a).x, engine.tileCenter(a).y, vp);
+        const pb = this.vpToPx(engine.tileCenter(b).x, engine.tileCenter(b).y, vp);
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
     }
     for (const link of engine.synergy.auraLinks) {
       const pa = this.vpToPx(engine.tileCenter(link.from).x, engine.tileCenter(link.from).y, vp);
@@ -335,9 +357,33 @@ export class GameRenderer {
       ctx.moveTo(pa.x, pa.y);
       ctx.lineTo(pb.x, pb.y);
       ctx.strokeStyle = link.color;
-      ctx.globalAlpha = 0.25;
-      ctx.lineWidth = 1.8;
+      ctx.globalAlpha = link.overdrive ? 0.42 + pulse * 0.25 : 0.25;
+      ctx.lineWidth = link.overdrive ? 2.8 : 1.8;
+      if (link.overdrive) {
+        ctx.shadowColor = link.color;
+        ctx.shadowBlur = 8;
+      }
       ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
+
+  drawAcidPools(ctx, engine, vp) {
+    if (!engine.acidPools || engine.acidPools.length === 0) return;
+    const scale = Math.min(vp.w, vp.h);
+    ctx.save();
+    for (const pool of engine.acidPools) {
+      const p = this.vpToPx(pool.x, pool.y, vp);
+      const r = pool.radius * scale * 0.75;
+      const alpha = Math.min(0.45, pool.dur * 0.2);
+      const g = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, r);
+      g.addColorStop(0, "rgba(163, 230, 53, " + (alpha + 0.12) + ")");
+      g.addColorStop(1, "rgba(74, 222, 128, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -359,7 +405,9 @@ export class GameRenderer {
 
   drawSingleUnit(ctx, engine, u, cx, cy, maxW, maxH, tileIdx) {
     const def = CHAMPION_MAP[u.id];
-    const isTrans = u.star >= 7 && def.transcendent;
+    const isTrans = Boolean(def.isTranscendentCard || (u.star >= 7 && def.transcendent));
+    const tModes = TRANSCENDENT_MODES[u.id];
+    const tModeDef = tModes ? tModes.find((m) => m.id === u.tMode) : null;
     const cardW = Math.min(maxW, maxH * 0.86);
     const cardH = Math.min(maxH, cardW / 0.86);
     const x = cx - cardW / 2;
@@ -368,9 +416,9 @@ export class GameRenderer {
     ctx.save();
     if (isTrans) {
       const pulse = 0.55 + 0.45 * Math.sin(engine.time * 5);
-      ctx.shadowColor = '#e879f9';
-      ctx.shadowBlur = 12 + pulse * 8;
-    } else if (u.id === "solenne-pyra" && engine.synergy.solenneActive) {
+      ctx.shadowColor = tModeDef ? tModeDef.color : '#e879f9';
+      ctx.shadowBlur = 11 + pulse * 8;
+    } else if ((u.id === "solenne-pyra" || u.id === "t-solenne-pyra") && engine.synergy.solenneActive) {
       ctx.shadowColor = '#fb923c';
       ctx.shadowBlur = 12;
     } else if (u.id === "lunessa-moon" && engine.synergy.lunessaActive) {
@@ -393,24 +441,55 @@ export class GameRenderer {
     ctx.restore();
 
     this.roundRect(ctx, x, y, cardW, cardH, 6);
-    ctx.strokeStyle = isTrans ? '#e879f9' : def.rarity === 'legendary' ? '#f5b942' : def.rarity === 'rare' ? '#34d399' : '#7dd3fc';
-    ctx.lineWidth = isTrans ? 2.2 : 1.4;
+    if (isTrans) {
+      const borderGrad = ctx.createLinearGradient(x, y, x + cardW, y + cardH);
+      borderGrad.addColorStop(0, "#e879f9");
+      borderGrad.addColorStop(0.5, "#fde047");
+      borderGrad.addColorStop(1, tModeDef ? tModeDef.color : "#38bdf8");
+      ctx.strokeStyle = borderGrad;
+      ctx.lineWidth = 2.4;
+    } else {
+      ctx.strokeStyle = def.rarity === 'legendary' ? '#f5b942' : def.rarity === 'rare' ? '#34d399' : '#7dd3fc';
+      ctx.lineWidth = 1.4;
+    }
     ctx.stroke();
     ctx.shadowBlur = 0;
+
+    // Dual-Mode badge dot in top-right corner for Transcendent units
+    if (tModeDef) {
+      const br = Math.max(5.5, cardW * 0.14);
+      const bx = x + cardW - br - 1.5;
+      const by = y + br + 1.5;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(7, 9, 15, 0.88)";
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = tModeDef.color;
+      ctx.stroke();
+      ctx.fillStyle = tModeDef.color;
+      ctx.font = "900 " + Math.max(7, Math.floor(br * 1.15)) + "px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tModeDef.icon, bx, by + 0.5);
+    }
 
     ctx.font = "900 " + Math.max(8, Math.floor(cardW * 0.24)) + "px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
     ctx.fillStyle = isTrans ? "#f0abfc" : "#fde047";
-    ctx.fillText(isTrans ? "✦7★" : u.star + "★", cx, y + cardH - 1.5);
+    ctx.fillText(isTrans ? "✦" + u.star + "★" : u.star + "★", cx, y + cardH - 1.5);
 
-    if (u.id === "aurelia-verdant" && u.star < 7) {
+    if ((u.id === "aurelia-verdant" && u.star < 7) || u.id === "t-aurelia-verdant") {
       const lv = engine.levels[u.id] || 1;
-      const dur = Math.max(6.5, 15.0 - 0.7 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.2 : 0));
+      const isT = u.id === "t-aurelia-verdant";
+      const dur = isT
+        ? (u.star < 7 ? Math.max(5.0, 11.5 - 0.65 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.0 : 0)) : 6.0)
+        : Math.max(6.5, 15.0 - 0.7 * (u.star - 1) - (lv >= 2 ? 1.2 : 0) - (lv >= 3 ? 1.2 : 0));
       const pct = Math.min(1, u.timer / dur);
       ctx.fillStyle = "rgba(0,0,0,0.65)";
       ctx.fillRect(x + 2, y + 2, cardW - 4, 3);
-      ctx.fillStyle = "#34d399";
+      ctx.fillStyle = isT && u.tMode === "doubleJump" ? "#facc15" : "#34d399";
       ctx.fillRect(x + 2, y + 2, (cardW - 4) * pct, 3);
     } else if (u.id === "cassia-combo" && engine.cassiaCombo > 0) {
       ctx.fillStyle = "rgba(7,9,15,0.82)";
