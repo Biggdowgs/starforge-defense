@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0e17" />
   <link rel="icon" href="data:," />
   <title>Starforge Defense — Tactical Cartoon Tower Defense</title>
-  <link rel="stylesheet" href="styles.css?v=0.6.3" />
+  <link rel="stylesheet" href="styles.css?v=0.6.4" />
 </head>
 <body>
   <div id="app">
@@ -15,7 +15,7 @@
       <div class="brand">
         <div class="brand-emblem" id="hub-rank-badge" title="Player Rank">✦<span class="rank-lv" id="hub-rank-lv">Lv.1</span></div>
         <div>
-          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.6.3</span></div>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.6.4</span></div>
           <p class="subtitle">Tactical Synergy • 5 Factions • Transcendents</p>
         </div>
       </div>
@@ -47,16 +47,15 @@
         <div class="tab-hero market-hero">
           <div class="tab-hero-text">
             <span class="tab-kicker">🏪 STARFORGE MARKETPLACE</span>
-            <h2>Daily Deals &amp; Season Pass</h2>
-            <p id="market-sub">Fresh stock every day • Spend Gold or grab the free daily claim</p>
+            <h2>Season Pass &amp; Daily Shop</h2>
+            <p id="market-sub">Claim daily supplies, upgrade crates &amp; track rewards</p>
           </div>
-          <button id="btn-market-refresh" class="btn-secondary market-refresh-btn">🔄 Refresh Stock <span id="market-refresh-cost">🪙 50</span></button>
+          <button id="btn-market-refresh" class="btn-secondary market-refresh-btn">🔄 Refresh <span id="market-refresh-cost">🪙 50</span></button>
         </div>
         <div id="market-toast" class="market-toast hidden"></div>
-        <div class="market-section-head"><h3>✨ Daily Featured Deals</h3><span class="hint" id="market-stock-label">Stock #1</span></div>
-        <div id="market-deals" class="market-deals"></div>
 
-        <div class="panel season-pass-panel glass-card">
+        <!-- Bold Season Pass Banner & Scrollable Reward Track -->
+        <div class="panel season-pass-panel glass-card v064-pass-hero">
           <div class="season-pass-head">
             <div>
               <span class="tab-kicker">🎟️ SEASON PASS</span>
@@ -69,7 +68,37 @@
             <span class="pass-progress-txt" id="pass-progress-txt">0 / 100 XP</span>
           </div>
           <div class="pass-track" id="pass-track"></div>
-          <div class="pass-legend"><span class="free-dot"></span> Free Track <span class="prem-dot"></span> Premium Track <span class="hint">(Preview — Premium unlocks with online launch)</span></div>
+          <div class="pass-legend"><span class="free-dot"></span> Free Track <span class="prem-dot"></span> Premium Track <span class="hint">(Scroll →)</span></div>
+        </div>
+
+        <!-- 2-Column Daily Deals & Supply Chests -->
+        <div class="market-section-head"><h3>✨ Daily Deals &amp; Supply Chests</h3><span class="hint" id="market-stock-label">Stock #1</span></div>
+        <div id="market-deals" class="market-deals v064-deals-grid"></div>
+
+        <!-- Starforge Currency Vault -->
+        <div class="market-section-head"><h3>💎 Starforge Treasury</h3><span class="hint">Live Balances</span></div>
+        <div class="panel glass-card vault-strip" id="market-vault-strip">
+          <div class="vault-card">
+            <span class="vault-ico">🪙</span>
+            <div class="vault-meta">
+              <span class="vault-lbl">Gold Coins</span>
+              <strong class="vault-val" id="vault-gold">0</strong>
+            </div>
+          </div>
+          <div class="vault-card">
+            <span class="vault-ico">⚡</span>
+            <div class="vault-meta">
+              <span class="vault-lbl">Skill Points</span>
+              <strong class="vault-val" id="vault-sp">0</strong>
+            </div>
+          </div>
+          <div class="vault-card">
+            <span class="vault-ico">💥</span>
+            <div class="vault-meta">
+              <span class="vault-lbl">Global Crit</span>
+              <strong class="vault-val" id="vault-crit">150%</strong>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -86,42 +115,39 @@
       <div class="lobby-scroll modes-scroll">
         <div class="tab-hero modes-hero">
           <div class="tab-hero-text">
-            <span class="tab-kicker">✨ EXTRA MODES</span>
-            <h2>Co-op, Blessings &amp; Growth</h2>
+            <span class="tab-kicker">✨ BATTLE MODES</span>
+            <h2>Play Modes &amp; Blessings</h2>
+            <p>Jump into Solo runs, Co-op Boss Rush, or PvP Arena</p>
           </div>
         </div>
-        <div class="modes-grid">
-          <div class="mode-hub-section modes-coop-wrap">
-            <div class="mode-cards-grid single">
-          <!-- CO-OP CARD -->
-          <div class="mode-hub-card coop-card">
-            <div class="mode-art" aria-hidden="true">
-              <svg class="mode-emblem" viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                  <linearGradient id="coopEm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7f3d0"/><stop offset="0.5" stop-color="#34d399"/><stop offset="1" stop-color="#065f46"/></linearGradient>
-                  <linearGradient id="coopCore" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecfeff"/><stop offset="0.5" stop-color="#5eead4"/><stop offset="1" stop-color="#0d9488"/></linearGradient>
-                  <radialGradient id="coopGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#6ee7b7" stop-opacity="0.9"/><stop offset="1" stop-color="#10b981" stop-opacity="0"/></radialGradient>
-                </defs>
-                <circle cx="100" cy="56" r="50" fill="url(#coopGlow)"/>
-                <!-- linked chain -->
-                <path d="M70 56 Q100 40 130 56" fill="none" stroke="#a7f3d0" stroke-width="3" stroke-dasharray="5 4" opacity="0.8"/>
-                <!-- left shield -->
-                <path d="M40 24 L74 32 L74 62 Q74 84 57 94 Q40 84 40 62 Z" fill="url(#coopEm)" stroke="#d1fae5" stroke-width="2"/>
-                <path d="M57 40 L61 52 L73 52 L63 60 L67 72 L57 64 L47 72 L51 60 L41 52 L53 52 Z" fill="#ecfdf5" opacity="0.9"/>
-                <!-- right shield -->
-                <path d="M160 24 L126 32 L126 62 Q126 84 143 94 Q160 84 160 62 Z" fill="url(#coopEm)" stroke="#d1fae5" stroke-width="2"/>
-                <path d="M143 40 L147 52 L159 52 L149 60 L153 72 L143 64 L133 72 L137 60 L127 52 L139 52 Z" fill="#ecfdf5" opacity="0.9"/>
-                <!-- crystal core -->
-                <path d="M100 22 L118 50 L100 90 L82 50 Z" fill="url(#coopCore)" stroke="#ecfeff" stroke-width="2"/>
-                <path d="M100 22 L100 90 M82 50 L118 50" stroke="#ffffff" stroke-opacity="0.6" stroke-width="1.5"/>
-              </svg>
+
+        <div class="modes-grid v064-modes-stack">
+          <!-- Solo Quick Blitz & Long Run 2-column cards -->
+          <div class="v064-mode-pair">
+            <div class="mode-hub-card blitz-card v064-compact-mode">
+              <div class="mode-badge-top">⚡ 10 WAVES</div>
+              <div class="v064-mode-ico">🔥</div>
+              <h3>Quick Blitz</h3>
+              <p>Fast 3-min run • Gold &amp; XP burst</p>
+              <button id="btn-modes-blitz" class="btn-primary mode-launch-btn">▶ PLAY BLITZ</button>
             </div>
+            <div class="mode-hub-card long-card v064-compact-mode">
+              <div class="mode-badge-top">♾️ ENDLESS</div>
+              <div class="v064-mode-ico">👑</div>
+              <h3>Long Run</h3>
+              <p>High-wave bosses • Trophy climb</p>
+              <button id="btn-modes-long" class="btn-primary mode-launch-btn long-btn">▶ PLAY LONG</button>
+            </div>
+          </div>
+
+          <!-- CO-OP CARD -->
+          <div class="mode-hub-card coop-card v064-wide-mode">
             <div class="mode-card-top">
               <div>
-                <h3>CO-OP</h3>
-                <p>Fight beside an AI ally</p>
+                <h3>🤝 CO-OP BOSS RUSH</h3>
+                <p>Defend a shared lane beside an AI partner</p>
               </div>
-              <span class="mode-tag">🤝 2x Board • Boss Rush</span>
+              <span class="mode-tag">2× Board • Bonus Gold</span>
             </div>
             <div class="mode-subpicker" id="home-coop-picker">
               <button class="subpick-btn active" data-coop="support">
@@ -136,11 +162,43 @@
             <button id="btn-play-coop" class="btn-primary mode-launch-btn coop-btn">▶ PLAY CO-OP</button>
           </div>
 
+          <!-- PVP ARENA CARD -->
+          <div class="mode-hub-card pvp-card v064-wide-mode">
+            <div class="mode-card-top">
+              <div>
+                <h3>⚔️ PVP ARENA</h3>
+                <p>Outlast your rival &amp; send pressure mobs</p>
+              </div>
+              <span class="mode-tag">1v1 Split Board</span>
             </div>
+            <div class="mode-subpicker" id="modes-pvp-picker">
+              <button class="subpick-btn active" data-pvp-diff="normal">
+                <strong>⚔️ Normal Rival</strong>
+                <span>Balanced Duel</span>
+              </button>
+              <button class="subpick-btn" data-pvp-diff="hard">
+                <strong>💀 Hard Rival</strong>
+                <span>Relentless Pace</span>
+              </button>
+            </div>
+            <button id="btn-modes-pvp" class="btn-primary mode-launch-btn pvp-btn">▶ PLAY PVP</button>
           </div>
 
+          <!-- BOARD ABILITY SELECTOR STRIP -->
+          <div class="panel glass-card v064-board-panel">
+            <div class="v064-section-row">
+              <div>
+                <span class="tab-kicker">🗺️ ARENA BOARD ABILITY</span>
+                <h3>Active Battle Board</h3>
+              </div>
+              <span class="hint" id="modes-board-active-name">Sunlit Meadow</span>
+            </div>
+            <div id="modes-board-strip" class="v064-board-strip"></div>
+          </div>
+
+          <!-- SEASONAL BLESSINGS SHOWCASE -->
           <div class="panel season-banner-panel glass-card modes-season-panel">
-            <span class="tab-kicker">🌸 SEASONAL BLESSINGS &amp; ROTATING CHALLENGE</span>
+            <span class="tab-kicker">🌸 SEASONAL BLESSINGS</span>
             <div class="season-banner-row">
               <div class="season-banner-main">
                 <h2 id="season-title">🌸 Season of the Overclocked Forge</h2>
@@ -154,8 +212,9 @@
             <button id="btn-play-blessed" class="btn-primary mode-launch-btn blessed-btn">🌸 PLAY BLESSED BLITZ</button>
           </div>
 
+          <!-- RADIAL SKILL WEB SHORTCUT -->
           <div class="panel modes-skill-card glass-card">
-            <div class="modes-skill-art" aria-hidden="true">🌳</div>
+            <div class="modes-skill-art" aria-hidden="true">🕸️</div>
             <div class="modes-skill-body">
               <span class="tab-kicker">🕸️ RADIAL SKILL WEB</span>
               <h3>5-Spoke Spider-Web Skill Tree</h3>
@@ -164,7 +223,7 @@
                 <span class="modes-skill-count" id="home-skill-summary">0 / 95 Ranks</span>
               </div>
             </div>
-            <button id="btn-modes-skilltree" class="btn-secondary modes-skill-btn">🕸️ Open Skill Web</button>
+            <button id="btn-modes-skilltree" class="btn-secondary modes-skill-btn">🕸️ Open Web</button>
           </div>
         </div>
       </div>
@@ -211,7 +270,7 @@
             <div class="hero-energy-ring" aria-hidden="true"></div>
             <div class="hero-stage-wrap" id="home-hero-stage" title="Tap to bounce or tilt to sway • tap name for Champion details">
               <div class="hero-glow"></div>
-              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg?v=0.6.3" alt="Featured Champion" />
+              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg?v=0.6.4" alt="Featured Champion" />
               <div class="hero-sheen"></div>
               <div class="hero-badge-row">
                 <span class="hero-faction-pill" id="home-hero-faction">⚙️ Engineer</span>
@@ -404,15 +463,18 @@
     <!-- ==================== DECK BUILDER / LOADOUT SCREEN ==================== -->
     <section id="loadout-screen" class="screen">
       <div class="deck-seg" role="tablist" aria-label="Deck section">
-        <button class="deck-seg-btn active" data-deck-view="deck">📚 Collection &amp; Deck</button>
-        <button class="deck-seg-btn" data-deck-view="skills">🌳 Skill Tree &amp; Global Boosts</button>
+        <button class="deck-seg-btn active" data-deck-view="deck">🃏 Collection &amp; Deck</button>
+        <button class="deck-seg-btn" data-deck-view="skills">🕸️ Spider-Web Skill Tree</button>
       </div>
       <div class="loadout-scroll">
-        <!-- v0.5.13: Compact Active 5-Champion Deck Bar -->
-        <div class="panel deck-panel compact-deck-panel">
-          <div class="panel-header compact-head">
-            <h2>🃏 Active Deck (<span id="deck-count">5</span>/5)</h2>
-            <span class="hint">No rarity caps • Slot 1 = Primary Carry • Tap a slot to inspect</span>
+        <!-- Active 5-Champion Deck Tray -->
+        <div class="panel deck-panel compact-deck-panel v064-deck-tray">
+          <div class="v064-deck-top">
+            <div class="v064-deck-title-group">
+              <h2>🃏 Active Deck <span class="v064-count-pill"><span id="deck-count">5</span>/5</span></h2>
+              <span class="v064-crit-pill" id="deck-crit-pill">💥 150% Crit</span>
+            </div>
+            <button id="btn-deck-open-web" class="v064-web-jump-btn">🕸️ Skill Web</button>
           </div>
           <div id="active-deck-slots" class="deck-slots"></div>
           <div id="deck-swap-banner" class="deck-swap-banner hidden"></div>
@@ -424,12 +486,17 @@
           </details>
         </div>
 
-        <!-- v0.5.13: Champion Collection Grid -->
-        <div class="panel roster-panel collection-panel">
-          <div class="panel-header collection-head">
-            <h2 id="roster-title">Champion Collection (25 Unlocked)</h2>
-            <span class="hint">Tap a Champion to view star-by-star evolutions &amp; perks • Use + Add / ⇄ Swap to build your deck</span>
-            <div class="filter-tabs" id="faction-filters">
+        <!-- Collection Controls + Section 1 (Unlocked) + Section 2 (Locked) -->
+        <div class="panel roster-panel collection-panel v064-collection-panel">
+          <div class="v064-collection-header">
+            <div class="v064-collection-title-row">
+              <h2 id="roster-title">Champion Collection</h2>
+              <div class="v064-sort-toggle" id="collection-sort-toggle" role="group" aria-label="Sort Champions">
+                <button class="sort-pill-btn active" data-sort="faction">🧭 Faction</button>
+                <button class="sort-pill-btn" data-sort="rarity">⭐ Rarity</button>
+              </div>
+            </div>
+            <div class="filter-tabs v064-filter-strip" id="faction-filters">
               <button class="filter-btn active" data-faction="all">All</button>
               <button class="filter-btn" data-faction="engineer">⚙️ Engineer</button>
               <button class="filter-btn" data-faction="magic">✨ Magic</button>
@@ -438,10 +505,27 @@
               <button class="filter-btn" data-faction="chaos">🔥 Chaos</button>
             </div>
           </div>
-          <div id="roster-grid" class="roster-grid"></div>
+
+          <!-- Section 1: Unlocked Champions (grouped & sorted) -->
+          <div class="v064-coll-section" id="roster-unlocked-section">
+            <div class="v064-coll-section-head unlocked-head">
+              <span class="v064-sec-title">✨ Unlocked Champions</span>
+              <span class="v064-sec-badge" id="roster-unlocked-count">0</span>
+            </div>
+            <div id="roster-grid" class="v064-grouped-roster"></div>
+          </div>
+
+          <!-- Section 2: Locked Champions (separate grouped & sorted section) -->
+          <div class="v064-coll-section locked-section" id="roster-locked-section">
+            <div class="v064-coll-section-head locked-head">
+              <span class="v064-sec-title">🔒 Not Yet Unlocked</span>
+              <span class="v064-sec-badge locked" id="roster-locked-count">0</span>
+            </div>
+            <div id="roster-locked-grid" class="v064-grouped-roster"></div>
+          </div>
         </div>
 
-        <!-- Board & Commander Selectors (compact) -->
+        <!-- Board & Commander Selectors -->
         <div class="config-grid two-col-config compact-config">
           <div class="panel compact-panel">
             <div class="panel-header compact-head"><h2>🗺️ Arena Board</h2></div>
@@ -452,17 +536,13 @@
             <div id="commander-list" class="chip-grid compact-chips"></div>
           </div>
         </div>
+        <div class="loadout-footer">
+          <button id="btn-deck-home" class="btn-secondary">← Back to Home</button>
+          <button id="btn-start-match" class="btn-primary">⚔️ BATTLE NOW</button>
+        </div>
       </div>
-
-      <footer class="loadout-footer">
-        <button id="btn-deck-home" class="btn-secondary">🏠 Home</button>
-        <button id="btn-start-match" class="btn-primary btn-launch">
-          ⚔️ LAUNCH BATTLE
-        </button>
-      </footer>
     </section>
 
-    <!-- ==================== 5-BRANCH SKILL TREE SCREEN ==================== -->
     <section id="skill-tree-screen" class="screen">
       <div class="deck-seg" role="tablist" aria-label="Deck section">
         <button class="deck-seg-btn" data-deck-view="deck">📚 Collection &amp; Deck</button>
@@ -527,7 +607,7 @@
           </div>
           <div class="clan-banner-actions">
             <button id="btn-clan-join-vanguard" class="btn-primary clan-btn">⚔️ Join Vanguard</button>
-            <button id="btn-clan-customize" class="btn-secondary clan-btn">✏️ Create / Join Clan</button>
+            <button id="btn-clan-customize" class="btn-secondary clan-btn">✏️ Create / Join</button>
             <button id="btn-clan-leave" class="btn-secondary clan-btn hidden">🚪 Leave Clan</button>
           </div>
         </div>
@@ -550,25 +630,34 @@
           <button id="btn-clan-save" class="btn-primary clan-btn">✅ Join Clan</button>
         </div>
 
+        <!-- Weekly Clan Chest Progress -->
+        <div class="panel clan-chest-panel glass-card v064-chest-banner">
+          <div class="v064-chest-top">
+            <div class="clan-chest-visual" aria-hidden="true">🧰</div>
+            <div class="v064-chest-meta">
+              <div class="v064-chest-head">
+                <h3>📦 Weekly Clan Chest</h3>
+                <span class="v064-tier-pill" id="clan-chest-tier">Tier II</span>
+              </div>
+              <div class="pass-progress-bar"><div class="pass-progress-fill chest-fill" id="clan-chest-fill" style="width:62%"></div></div>
+              <div class="clan-chest-txt" id="clan-chest-txt">3,120 / 5,000 Clan Crowns</div>
+            </div>
+          </div>
+          <div class="clan-chest-rewards"><span>🪙 2,500 Gold</span><span>⚡ 8 SP</span><span>🃏 Epic Shard</span></div>
+        </div>
+
+        <!-- Clan Perks / Buffs -->
         <div class="market-section-head"><h3>🎖️ Clan Perks</h3><span class="hint" id="clan-perk-status">Join a clan to activate</span></div>
         <div class="clan-perks">
           <div class="clan-perk"><span class="perk-ico">🪙</span><strong>+5% Bonus Gold</strong><span>On every victory</span></div>
           <div class="clan-perk"><span class="perk-ico">🎁</span><strong>Clan Co-op Chest</strong><span>Shared boss rewards</span></div>
-          <div class="clan-perk"><span class="perk-ico">🃏</span><strong>Daily Card Requests</strong><span>Ask allies for shards</span></div>
+          <div class="clan-perk"><span class="perk-ico">🃏</span><strong>Card Requests</strong><span>Ask allies for shards</span></div>
         </div>
 
-        <div class="clans-lower-grid">
-          <div class="panel clan-chest-panel glass-card">
-            <div class="panel-header"><h3>📦 Weekly Clan Chest</h3><span class="hint" id="clan-chest-tier">Tier II</span></div>
-            <div class="clan-chest-visual" aria-hidden="true">🧰</div>
-            <div class="pass-progress-bar"><div class="pass-progress-fill chest-fill" id="clan-chest-fill" style="width:62%"></div></div>
-            <div class="clan-chest-txt" id="clan-chest-txt">3,120 / 5,000 Clan Crowns</div>
-            <div class="clan-chest-rewards"><span>🪙 2,500</span><span>⚡ 8 SP</span><span>🃏 Epic Shard</span></div>
-          </div>
-          <div class="panel clan-roster-panel glass-card">
-            <div class="panel-header"><h3>👥 Clan Roster</h3><span class="hint">Preview</span></div>
-            <div class="clan-roster" id="clan-roster"></div>
-          </div>
+        <!-- Members & Activity -->
+        <div class="panel clan-roster-panel glass-card">
+          <div class="panel-header"><h3>👥 Members &amp; Activity</h3><span class="hint">Active Squad</span></div>
+          <div class="clan-roster" id="clan-roster"></div>
         </div>
       </div>
     </section>
@@ -671,6 +760,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=0.6.3"></script>
+  <script type="module" src="src/main.js?v=0.6.4"></script>
 </body>
 </html>

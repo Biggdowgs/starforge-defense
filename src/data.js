@@ -1,4 +1,4 @@
-export const GAME_VERSION = "v0.6.3";
+export const GAME_VERSION = "v0.6.4";
 
 // v0.6.2: Shared (team-wide) cooldowns for board-utility abilities, so summoning extra copies can't bypass them.
 export const UTILITY_COOLDOWNS = {
@@ -846,17 +846,17 @@ for (const c of CHAMPIONS) {
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.3`;
-  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.3`;
-  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.3`;
-  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.3`;
-  return `assets/champions/${id}_s1.jpg?v=0.6.3`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.4`;
+  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.4`;
+  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.4`;
+  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.4`;
+  return `assets/champions/${id}_s1.jpg?v=0.6.4`;
 }
 
 export function getChampionBattleSprite(id) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return getChampionSprite(id, 1);
-  return `assets/chibis/${id}.png?v=0.6.3`;
+  return `assets/chibis/${id}.png?v=0.6.4`;
 }
 
 export function getKaelisVisualStage(chainSize = 1) {

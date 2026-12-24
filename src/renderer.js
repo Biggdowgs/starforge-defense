@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.3";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey } from "./enemyArt.js?v=0.6.3";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.3";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.4";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey } from "./enemyArt.js?v=0.6.4";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.4";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.3";
+} from "./engine.js?v=0.6.4";
 
 const imageCache = new Map();
 
@@ -63,35 +63,46 @@ export class GameRenderer {
     this._bgCacheKey = "";
   }
 
-  // v0.6.1: Zoomed-out arena viewports (~14-18% more breathing room) shared by rendering & hit-testing
+  // v0.6.4: True 1:1 square 5x3 battle tiles shared by rendering, track hugging & hit-testing
   getPlayerViewport(modeId) {
     const w = this.width;
     const h = this.height;
+    const soloSquareAspect = (SOLO_BOARD_BOUNDS.width / COLS) / (SOLO_BOARD_BOUNDS.height / ROWS);
     if (modeId === "pvp") {
       const vpTop = PVP_PLAYER_VIEWPORT.top * h;
       const vpH = PVP_PLAYER_VIEWPORT.height * h;
-      const vw = w * 0.88;
-      const vh = vpH * 0.94;
+      const availW = w * 0.92;
+      const availH = vpH * 0.92;
+      const vw = Math.min(availW, availH / soloSquareAspect);
+      const vh = vw * soloSquareAspect;
       return { x: (w - vw) * 0.5, y: vpTop + (vpH - vh) * 0.5, w: vw, h: vh };
     }
     if (modeId === "coop") {
-      const vw = w * 0.88;
-      const vh = h * 0.90;
+      const coopSquareAspect = (COOP_BOT_BOARD.width / COLS) / (COOP_BOT_BOARD.height / ROWS);
+      const availW = w * 0.92;
+      const availH = h * 0.92;
+      const vw = Math.min(availW, availH / coopSquareAspect);
+      const vh = vw * coopSquareAspect;
       return { x: (w - vw) * 0.5, y: (h - vh) * 0.52, w: vw, h: vh };
     }
-    const vw = w * 0.85;
-    const vh = h * 0.82;
-    return { x: (w - vw) * 0.5, y: (h - vh) * 0.52, w: vw, h: vh };
+    const availW = w * 0.92;
+    const availH = h * 0.88;
+    const vw = Math.min(availW, availH / soloSquareAspect);
+    const vh = vw * soloSquareAspect;
+    return { x: (w - vw) * 0.5, y: (h - vh) * 0.5, w: vw, h: vh };
   }
 
   getAiViewport() {
     const w = this.width;
     const h = this.height;
+    const soloSquareAspect = (SOLO_BOARD_BOUNDS.width / COLS) / (SOLO_BOARD_BOUNDS.height / ROWS);
     const vpTop = PVP_AI_VIEWPORT.top * h;
     const vpH = PVP_AI_VIEWPORT.height * h;
-    const vw = w * 0.88;
-    const vh = vpH * 0.92;
-    return { x: (w - vw) * 0.5, y: vpTop + (vpH - vh) * 0.58, w: vw, h: vh };
+    const availW = w * 0.90;
+    const availH = vpH * 0.90;
+    const vw = Math.min(availW, availH / soloSquareAspect);
+    const vh = vw * soloSquareAspect;
+    return { x: (w - vw) * 0.5, y: vpTop + (vpH - vh) * 0.54, w: vw, h: vh };
   }
 
   getPlayerBoardPixelRect(modeId) {
@@ -422,6 +433,36 @@ export class GameRenderer {
       drawFlowers(w * 0.96, h * 0.27, "#ffffff");
       drawFlowers(w * 0.14, h * 0.94, "#38bdf8");
       drawFlowers(w * 0.86, h * 0.94, "#fde047");
+
+      // v0.6.4: Extra sunlit meadow diorama details above & below the square 5x3 arena in Solo mode
+      if (modeId !== "coop") {
+        const vp = this.getPlayerViewport(modeId);
+        const topRoom = vp.y;
+        const botTop = vp.y + vp.h;
+        const botRoom = h - botTop;
+        if (topRoom > 58) {
+          const ty = topRoom * 0.56;
+          drawTree(w * 0.18, ty, 15 * s);
+          drawTree(w * 0.82, ty, 14 * s);
+          drawBush(w * 0.36, ty + 6 * s, 10 * s, "#fde047");
+          drawBush(w * 0.64, ty + 4 * s, 10.5 * s, "#f472b6");
+          drawStone(w * 0.50, ty + 8 * s, 11 * s, 5.5 * s, "#cbd5e1");
+          drawCrystal(w * 0.29, ty - 2 * s, 7.5 * s, "#06b6d4", "#a5f3fc");
+          drawFlowers(w * 0.43, ty - 2 * s, "#ffffff");
+          drawFlowers(w * 0.72, ty + 10 * s, "#fde047");
+        }
+        if (botRoom > 58) {
+          const by2 = botTop + botRoom * 0.48;
+          drawTree(w * 0.16, by2, 14.5 * s);
+          drawTree(w * 0.84, by2, 15 * s);
+          drawBush(w * 0.35, by2 - 2 * s, 10.5 * s, "#38bdf8");
+          drawBush(w * 0.65, by2, 10 * s, "#fde047");
+          drawStone(w * 0.50, by2 - 4 * s, 11 * s, 5.5 * s);
+          drawCrystal(w * 0.73, by2 + 6 * s, 7.5 * s, "#a855f7", "#e9d5ff");
+          drawFlowers(w * 0.26, by2 + 6 * s, "#f472b6");
+          drawFlowers(w * 0.57, by2 + 8 * s, "#ffffff");
+        }
+      }
     } else {
       // Compact corner scenery for PvP split-screen
       drawBush(w * 0.035, h * 0.08, 9 * s, "#fde047");
@@ -845,7 +886,7 @@ export class GameRenderer {
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const idx = r * COLS + c;
-        const pad = 2.6;
+        const pad = Math.max(2.8, Math.min(4.2, Math.min(cw, ch) * 0.068));
         const tx = bx + c * cw + pad;
         const ty = by + r * ch + pad;
         const tw = cw - pad * 2;
@@ -1085,9 +1126,9 @@ export class GameRenderer {
     const cardW = side;
     const cardH = side;
     // Sprite canvas is 256x256 with the boots anchored at y ~= 238/256.
-    // ~1.18x cell width; on tall portrait tiles grow toward the tile height (capped) for a bold, readable figurine
-    const spriteSize = Math.max(cellW * 1.18, Math.min(cellH * 0.92, cellW * 1.5));
-    const feetY = cellH * 0.5 - Math.max(3, cellH * 0.07); // boots just above the tile's bottom edge
+    // v0.6.4: Crisp square-tile proportions so every Champion stands cleanly on her pedestal without overlapping neighbors
+    const spriteSize = side * 0.96;
+    const feetY = cellH * 0.43;
     const spriteTop = feetY - spriteSize * (238 / 256);
     const facCol = (def && def.color) || "#f5b942";
 
