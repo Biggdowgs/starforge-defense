@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.8";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.8";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.8";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.9";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.9";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.9";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.8";
+} from "./engine.js?v=0.6.9";
 
 const imageCache = new Map();
 
@@ -122,6 +122,58 @@ export class GameRenderer {
     const c = Math.min(COLS - 1, Math.max(0, Math.floor(((px - rect.x) / rect.w) * COLS)));
     const r = Math.min(ROWS - 1, Math.max(0, Math.floor(((py - rect.y) / rect.h) * ROWS)));
     return r * COLS + c;
+  }
+
+  // v0.6.9: Pixel rect of the Rival (PvP) / Partner (Co-op) top 5x3 board; null in Solo.
+  getAiBoardPixelRect(modeId) {
+    if (modeId === "pvp") {
+      const vp = this.getAiViewport();
+      const b = SOLO_BOARD_BOUNDS;
+      return { x: vp.x + b.left * vp.w, y: vp.y + b.top * vp.h, w: b.width * vp.w, h: b.height * vp.h };
+    }
+    if (modeId === "coop") {
+      const vp = this.getPlayerViewport("coop");
+      const b = COOP_TOP_BOARD;
+      return { x: vp.x + b.left * vp.w, y: vp.y + b.top * vp.h, w: b.width * vp.w, h: b.height * vp.h };
+    }
+    return null;
+  }
+
+  // v0.6.9: Hit-test the read-only Rival / Partner board (returns tile index or -1).
+  hitTestAiTile(px, py, modeId = 'blitz') {
+    const rect = this.getAiBoardPixelRect(modeId);
+    if (!rect) return -1;
+    if (px < rect.x || px > rect.x + rect.w || py < rect.y || py > rect.y + rect.h) return -1;
+    const c = Math.min(COLS - 1, Math.max(0, Math.floor(((px - rect.x) / rect.w) * COLS)));
+    const r = Math.min(ROWS - 1, Math.max(0, Math.floor(((py - rect.y) / rect.h) * ROWS)));
+    return r * COLS + c;
+  }
+
+  // v0.6.9: Subtle selection ring around the inspected Rival / Partner tile.
+  drawAiInspectHighlight(ctx, match, uiState) {
+    if (!uiState || !(uiState.inspectAiIdx >= 0) || !match.ai) return;
+    const rect = this.getAiBoardPixelRect(match.modeId);
+    if (!rect) return;
+    const idx = uiState.inspectAiIdx;
+    const cw = rect.w / COLS, ch = rect.h / ROWS;
+    const c = idx % COLS, rr = Math.floor(idx / COLS);
+    const x = rect.x + c * cw, y = rect.y + rr * ch;
+    const coop = match.modeId === "coop";
+    const col = coop ? "52, 211, 153" : "251, 113, 133";
+    const pulse = 0.65 + 0.35 * Math.sin(performance.now() / 220);
+    ctx.save();
+    ctx.shadowColor = "rgba(" + col + ", 0.95)";
+    ctx.shadowBlur = 10 + 6 * pulse;
+    ctx.strokeStyle = "rgba(" + col + ", " + (0.75 + 0.25 * pulse).toFixed(3) + ")";
+    ctx.lineWidth = 3;
+    this.roundRect(ctx, x + 2, y + 2, cw - 4, ch - 4, 7);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 1.2;
+    this.roundRect(ctx, x + 5, y + 5, cw - 10, ch - 10, 5);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // Alias kept for callers that use render().
@@ -503,6 +555,7 @@ export class GameRenderer {
       this.drawEngineInViewport(ctx, match.player, vp, uiState, true);
     }
 
+    this.drawAiInspectHighlight(ctx, match, uiState);
     this.drawCrossEffects(ctx, match);
     this.drawBossHudBar(ctx, match);
   }
@@ -1681,7 +1734,7 @@ export class GameRenderer {
         ctx.fillStyle = '#fde047';
         ctx.fillRect(bx, top + bh + 1, bw * shPct, 2);
       }
-      // v0.6.8: Crisp live HP number above each regular monster's HP bar so the per-wave HP rise is visible
+      // v0.6.9: Crisp live HP number above each regular monster's HP bar so the per-wave HP rise is visible
       if (!e.isBoss) {
         const hpNow = Math.max(0, Math.ceil(e.hp));
         const hpLbl = hpNow >= 1000000 ? (hpNow / 1000000).toFixed(1) + 'M' : hpNow >= 10000 ? (hpNow / 1000).toFixed(0) + 'K' : hpNow >= 1000 ? (hpNow / 1000).toFixed(1) + 'K' : String(hpNow);

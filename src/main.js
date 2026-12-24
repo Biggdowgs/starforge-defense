@@ -35,10 +35,10 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.6.8";
-import { MatchController } from "./engine.js?v=0.6.8";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.8";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.8";
+  supportSkillInfo } from "./data.js?v=0.6.9";
+import { MatchController } from "./engine.js?v=0.6.9";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.9";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.9";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -48,7 +48,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.8";
+} from "./skillWeb.js?v=0.6.9";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -181,6 +181,8 @@ const uiState = {
   dragMoved: false,
   targetingMode: null,
   swapFirstIdx: -1,
+  aiInspectDown: -1,
+  inspectAiIdx: -1, // v0.6.9: Rival (PvP) / Partner (Co-op) tile being inspected (read-only)
 };
 
 // Shared Header & Screens
@@ -1077,7 +1079,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.8";
+const INFO_ASSET_V = "?v=0.6.9";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1113,7 +1115,7 @@ function computeTierStats(c, tier, cardLv) {
   const webB = computeWebBonuses(progression.webRanks);
   const gWeb = webB.global || {};
   const cWeb = (webB.byChamp && webB.byChamp[c.id]) || {};
-  // v0.6.8: role-driven star scaling (in-match Lv.1 reference copy)
+  // v0.6.9: role-driven star scaling (in-match Lv.1 reference copy)
   let atk = championCoreAtk(c, { star, battleLv: 1, cardLv, skipMilestones: true }) * (1 + (gWeb.atk || 0) + (cWeb.atk || 0));
   let rate = c.fireRate * (1 + (star - 1) * 0.48) * (1 + (gWeb.speed || 0) + (cWeb.speed || 0));
   if (isKaelisGearChamp(c)) {
@@ -1618,6 +1620,7 @@ function startBattle(forcedModeId = null) {
 
 function resetInteraction() {
   uiState.selectedIdx = -1;
+  uiState.inspectAiIdx = -1;
   hideFieldInspector();
   uiState.dragFromIdx = -1;
   uiState.dragMoved = false;
@@ -1972,7 +1975,7 @@ battleUpgradeModal.addEventListener("click", (ev) => {
 });
 
 // Live combat stats for a unit standing on tile idx (mirrors engine fireUnit / update math).
-// v0.6.8: Role identity helpers (Carry vs Support)
+// v0.6.9: Role identity helpers (Carry vs Support)
 function rolePillHtml(c, extraCls = "") {
   const p = rolePillInfo(c);
   return '<span class="role-pill role-' + p.cls + " " + extraCls + '" title="' + (p.group === "carry" ? "Damage Carry — high ATK, steep scaling" : p.tag + " — low ATK, strong skill scaling") + '">' + p.icon + " " + p.tag + "</span>";
@@ -2196,11 +2199,16 @@ function bbHtml(base, bonus, digits, suffix = "") {
 
 function renderFieldInspector() {
   if (!match || !renderer) return hideFieldInspector();
-  const eng = match.player;
-  const idx = uiState.selectedIdx;
+  // v0.6.9: Rival / Partner unit inspection takes precedence while an AI tile is selected
+  const aiSide = uiState.inspectAiIdx >= 0 && Boolean(match.ai) && (match.modeId === "pvp" || match.modeId === "coop");
+  const eng = aiSide ? match.ai : match.player;
+  const idx = aiSide ? uiState.inspectAiIdx : uiState.selectedIdx;
   const u = idx >= 0 ? eng.grid[idx] : null;
-  if (!u || match.status !== "playing" || uiState.targetingMode) return hideFieldInspector();
-  inspectorUid = u.uid;
+  if (!u || match.status !== "playing" || uiState.targetingMode) {
+    uiState.inspectAiIdx = aiSide && !u ? -1 : uiState.inspectAiIdx;
+    return hideFieldInspector();
+  }
+  inspectorUid = (aiSide ? "ai:" : "p:") + u.uid;
   const c = CHAMPION_MAP[u.id];
   const f = factionOf(c);
   const live = liveUnitStats(eng, idx);
@@ -2250,14 +2258,28 @@ function renderFieldInspector() {
     ' <span class="fi-mult">×' + fmtNum(live.critMult, 2) + "</span>" +
     (Math.abs(cmBonus) > 0.004 ? '<span class="fi-bonus ' + (cmBonus > 0 ? "up" : "down") + '">(' + signed(cmBonus, fmtNum(Math.abs(cmBonus), 2)) + ")</span>" : "");
 
+  // v0.6.9: side + ownership context badges for Rival / Partner units
+  const coop = match.modeId === "coop";
+  const owned = isChampionUnlocked(c);
+  const sideHtml = aiSide
+    ? '<div class="fi-side-row"><span class="fi-side ' + (coop ? "partner" : "rival") + '">' + (coop ? "🤝 Partner Unit" : "⚔️ Rival Unit") + "</span>" +
+      (owned ? "" : '<span class="fi-side locked">🔒 Not Unlocked</span>') +
+      '<span class="fi-side-note">Read-only</span></div>'
+    : "";
+  const rp = rolePillInfo(c);
+  const roleHtml = '<span class="fi-pill role role-' + rp.cls + '">' + rp.icon + " " + escHtml(rp.tag) + "</span>";
+
   const html =
-    '<div class="fi-card">' +
+    '<div class="fi-card' + (aiSide ? " fi-ai " + (coop ? "fi-partner" : "fi-rival") : "") + '">' +
     '<button class="fi-close" id="fi-close" aria-label="Close inspector">✕</button>' +
+    sideHtml +
     '<div class="fi-head"><img class="fi-thumb" src="' + getChampionSprite(u.id, u.star) + '" alt="" />' +
     '<div class="fi-title"><div class="fi-name">' + escHtml(c.name) + "</div>" +
     '<div class="fi-meta"><span class="fi-pill faction">' + escHtml((f.icon ? f.icon + " " : "") + (f.name || c.faction)) + "</span>" +
+    (aiSide ? roleHtml : "") +
     '<span class="fi-pill star">' + u.star + "★</span>" +
     '<span class="fi-pill lv">Lv.' + lv + "</span></div></div></div>" +
+    (aiSide && c.summary && c.summary !== ability ? '<div class="fi-overview"><b>Overview:</b> ' + escHtml(c.summary) + "</div>" : "") +
     '<div class="fi-ability"><b>' + escHtml((cur && cur.trait) || c.role || "Ability") + ":</b> " + escHtml(ability) + "</div>" +
     '<div class="fi-tags">' + tags.map((t) => '<span class="fi-tag">' + escHtml(t) + "</span>").join("") + "</div>" +
     '<div class="fi-stats">' +
@@ -2276,15 +2298,54 @@ function renderFieldInspector() {
   fieldInspector.style.setProperty("--fc", c.color || "#38bdf8");
   fieldInspector.innerHTML = html;
   fieldInspector.classList.remove("hidden");
+  fieldInspector.classList.toggle("inspecting-ai", aiSide);
+  fieldInspector.classList.toggle("inspecting-coop", aiSide && match.modeId === "coop");
+  positionAiInspector(aiSide);
   fieldInspector.querySelector("#fi-close").addEventListener("click", (ev) => {
     ev.stopPropagation();
     uiState.selectedIdx = -1;
+    uiState.inspectAiIdx = -1;
     hideFieldInspector();
   });
 }
 
+// v0.6.9: dock the Rival / Partner inspector in the open lane between the top AI board and the player's bottom board
+function positionAiInspector(aiSide) {
+  if (!fieldInspector) return;
+  if (!aiSide || !match || !renderer) {
+    fieldInspector.style.removeProperty("top");
+    return;
+  }
+  try {
+    const aiRect = renderer.getAiBoardPixelRect(match.modeId);
+    const plRect = renderer.getPlayerBoardPixelRect(match.modeId);
+    const bs = fieldInspector.offsetParent || fieldInspector.parentElement;
+    if (!aiRect || !plRect || !bs) return;
+    const cvTop = canvas.getBoundingClientRect().top - bs.getBoundingClientRect().top;
+    const cardH = fieldInspector.getBoundingClientRect().height; // already scaled by transform
+    const gapTop = cvTop + aiRect.y + aiRect.h + 12;
+    const gapBottom = cvTop + plRect.y - 16; // clear the raised board frame rim
+    let top;
+    if (gapBottom - gapTop >= cardH) {
+      // PvP: roomy lane between the Rival board and the player board
+      top = gapTop + (gapBottom - gapTop - cardH) / 2;
+    } else {
+      // Co-op: narrow shared lane -> dock in the meadow above the Partner's top board
+      const aboveTop = cvTop + 4;
+      const aboveBottom = cvTop + aiRect.y - 14;
+      top = aboveTop + Math.max(0, (aboveBottom - aboveTop - cardH) / 2);
+    }
+    fieldInspector.style.top = Math.round(top) + "px";
+  } catch (_e) {
+    fieldInspector.style.removeProperty("top");
+  }
+}
+
 function hideFieldInspector() {
   inspectorUid = null;
+  if (fieldInspector) fieldInspector.classList.remove("inspecting-ai");
+  if (fieldInspector) fieldInspector.classList.remove("inspecting-coop");
+  if (fieldInspector) fieldInspector.style.removeProperty("top");
   if (!fieldInspector || fieldInspector.classList.contains("hidden")) return;
   fieldInspector.classList.add("hidden");
   inspectorHtml = "";
@@ -2302,11 +2363,30 @@ canvas.addEventListener("pointerdown", (ev) => {
   canvas.setPointerCapture(ev.pointerId);
   const pt = getCanvasCoords(ev);
   const idx = renderer.hitTestTile(pt.x, pt.y, match.modeId);
+  // v0.6.9: tapping the Rival (PvP) / Partner (Co-op) board only opens the read-only inspector
+  if (idx < 0 && match.ai && (match.modeId === "pvp" || match.modeId === "coop") && !uiState.targetingMode) {
+    const aiIdx = renderer.hitTestAiTile(pt.x, pt.y, match.modeId);
+    if (aiIdx >= 0 && match.ai.grid[aiIdx]) {
+      uiState.aiInspectDown = aiIdx;
+      uiState.aiInspectX = pt.x;
+      uiState.aiInspectY = pt.y;
+      return;
+    }
+    if (aiIdx >= 0) {
+      uiState.selectedIdx = -1;
+      uiState.inspectAiIdx = -1;
+      renderFieldInspector();
+      return;
+    }
+  }
+  uiState.aiInspectDown = -1;
   if (idx < 0) {
     uiState.selectedIdx = -1;
+    uiState.inspectAiIdx = -1;
     renderFieldInspector();
     return;
   }
+  uiState.inspectAiIdx = -1;
 
   if (uiState.targetingMode === "commander") {
     if (match.useCommanderFor(eng, idx)) {
@@ -2353,6 +2433,7 @@ canvas.addEventListener("pointerdown", (ev) => {
     uiState.dragMoved = false;
   } else {
     uiState.selectedIdx = -1;
+    uiState.inspectAiIdx = -1;
     renderFieldInspector();
   }
 });
@@ -2377,6 +2458,17 @@ canvas.addEventListener("pointermove", (ev) => {
 });
 
 canvas.addEventListener("pointerup", (ev) => {
+  // v0.6.9: finish a Rival / Partner tap — never drags, merges or swaps their units
+  if (uiState.aiInspectDown >= 0) {
+    const aiIdx = uiState.aiInspectDown;
+    uiState.aiInspectDown = -1;
+    if (match && match.ai && match.ai.status === "playing" && match.ai.grid[aiIdx]) {
+      uiState.selectedIdx = -1;
+      uiState.inspectAiIdx = uiState.inspectAiIdx === aiIdx ? -1 : aiIdx;
+      renderFieldInspector();
+    }
+    return;
+  }
   if (uiState.dragFromIdx < 0) return;
   const eng = match.player;
   const pt = getCanvasCoords(ev);
@@ -2400,6 +2492,7 @@ canvas.addEventListener("pointerup", (ev) => {
 
 canvas.addEventListener("pointercancel", () => {
   uiState.dragFromIdx = -1;
+  uiState.aiInspectDown = -1;
 });
 
 // ==================== NAVIGATION & MODE HUB EVENTS ====================

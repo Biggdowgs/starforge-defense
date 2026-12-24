@@ -6486,7 +6486,7 @@ body.home-active #home-screen .pof-rail-right { right: 4px; }
 .stage-mode-name { font-size: 0.56rem; }
 .stage-kicker { font-size: 0.84rem; }
 
-/* ==================== v0.6.8: Carry vs Support role identity ==================== */
+/* ==================== v0.6.9: Carry vs Support role identity ==================== */
 .role-pill {
   display: inline-flex;
   align-items: center;
@@ -6566,3 +6566,35 @@ body.home-active #home-screen .pof-rail-right { right: 4px; }
 .bu-delta-support { color: #a5f3fc !important; border-color: rgba(103, 232, 249, 0.5) !important; font-weight: 800; }
 .bu-delta-low { color: #94a3b8 !important; }
 .bu-delta-carry { color: #fde68a !important; border-color: rgba(251, 191, 36, 0.5) !important; font-weight: 800; }
+
+/* ==================== v0.6.9: Rival (PvP) / Partner (Co-op) tap-to-inspect ==================== */
+.fi-side-row { display: flex; align-items: center; gap: 5px; margin: 0 28px 4px 0; flex-wrap: wrap; }
+.fi-side {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 10px; font-weight: 900; letter-spacing: 0.2px; line-height: 1;
+  padding: 3px 8px; border-radius: 999px; border: 1.5px solid transparent; white-space: nowrap;
+}
+.fi-side.rival { color: #fff1f2; background: linear-gradient(135deg, #f97316, #e11d48); border-color: #fda4af; box-shadow: 0 1px 5px rgba(225, 29, 72, 0.45); }
+.fi-side.partner { color: #ecfdf5; background: linear-gradient(135deg, #10b981, #0891b2); border-color: #6ee7b7; box-shadow: 0 1px 5px rgba(16, 185, 129, 0.45); }
+.fi-side.locked { color: #fef3c7; background: rgba(30, 27, 20, 0.92); border-color: #fbbf24; }
+.fi-side-note { margin-left: auto; font-size: 8.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; }
+.fi-card.fi-rival { border-color: #fb7185; box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.35), 0 8px 22px rgba(0, 0, 0, 0.55); }
+.fi-card.fi-partner { border-color: #34d399; box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35), 0 8px 22px rgba(0, 0, 0, 0.55); }
+.fi-pill.role { border-width: 1px; }
+.fi-pill.role-carry { color: #fff7d6; background: linear-gradient(135deg, #f59e0b, #dc2626); border-color: #fde68a; }
+.fi-pill.role-support { color: #ecfeff; background: linear-gradient(135deg, #0891b2, #0e7490); border-color: #67e8f9; }
+.fi-pill.role-control { color: #eff6ff; background: linear-gradient(135deg, #2563eb, #4338ca); border-color: #93c5fd; }
+.fi-pill.role-utility { color: #faf5ff; background: linear-gradient(135deg, #7c3aed, #a21caf); border-color: #d8b4fe; }
+.fi-pill.role-econ { color: #ecfdf5; background: linear-gradient(135deg, #059669, #047857); border-color: #6ee7b7; }
+.fi-overview { font-size: 10.5px; line-height: 1.25; margin-top: 3px; color: #e2e8f0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fi-overview b { color: #a5f3fc; }
+.fi-card.fi-ai .fi-ability { -webkit-line-clamp: 2; }
+/* v0.6.9: compact Rival / Partner inspector so it sits fully inside the lane between the two boards */
+.fi-card.fi-ai { padding: 4px 9px 4px; }
+.fi-card.fi-ai .fi-side-row { margin-bottom: 3px; }
+.fi-card.fi-ai .fi-overview { -webkit-line-clamp: 2; }
+.fi-card.fi-ai .fi-ability { -webkit-line-clamp: 1; }
+.fi-card.fi-ai .fi-stats { margin-top: 3px; }
+.field-inspector.inspecting-ai .fi-perk { margin-top: 2px; }
+/* v0.6.9: Co-op Partner inspector docks in the meadow above the Partner's top board — scaled to fit without covering either board */
+.field-inspector.inspecting-coop { transform: translateX(-50%) scale(0.62); transform-origin: top center; }

@@ -1,4 +1,4 @@
-export const GAME_VERSION = "v0.6.8";
+export const GAME_VERSION = "v0.6.9";
 
 // v0.6.2: Shared (team-wide) cooldowns for board-utility abilities, so summoning extra copies can't bypass them.
 export const UTILITY_COOLDOWNS = {
@@ -712,7 +712,7 @@ export const CHAMPIONS = [
 
 export const CHAMPION_MAP = Object.fromEntries(CHAMPIONS.map((c) => [c.id, c]));
 
-// ==================== v0.6.8: ROLE-DRIVEN CARRY vs SUPPORT SCALING ====================
+// ==================== v0.6.9: ROLE-DRIVEN CARRY vs SUPPORT SCALING ====================
 // Damage Carries start with higher ATK and scale steeply with stars, in-match levels, Champion
 // levels and the Skill Web. Supports / Control / Utility / Economy Champions keep low, flat ATK
 // and instead scale their SUPPORT SKILL (auras, slows/freezes, SP, utility cooldowns, growth).
@@ -1070,17 +1070,17 @@ for (const c of CHAMPIONS) {
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.8`;
-  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.8`;
-  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.8`;
-  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.8`;
-  return `assets/champions/${id}_s1.jpg?v=0.6.8`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.9`;
+  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.9`;
+  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.9`;
+  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.9`;
+  return `assets/champions/${id}_s1.jpg?v=0.6.9`;
 }
 
 export function getChampionBattleSprite(id) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return getChampionSprite(id, 1);
-  return `assets/chibis/${id}.png?v=0.6.8`;
+  return `assets/chibis/${id}.png?v=0.6.9`;
 }
 
 export function getKaelisVisualStage(chainSize = 1) {
@@ -1551,7 +1551,7 @@ export const BOSS_TYPES = [
     name: "King Chomper",
     title: "Lava Dragon",
     icon: "🌋",
-    sprite: "assets/enemies/mob-boss.png?v=0.6.8",
+    sprite: "assets/enemies/mob-boss.png?v=0.6.9",
     color: "#f97316",
     accent: "#fbbf24",
     abilityName: "Meteor Stomp",
@@ -1566,7 +1566,7 @@ export const BOSS_TYPES = [
     name: "Glacier Golem",
     title: "Frost Colossus",
     icon: "❄️",
-    sprite: "assets/enemies/boss-glacier.png?v=0.6.8",
+    sprite: "assets/enemies/boss-glacier.png?v=0.6.9",
     color: "#38bdf8",
     accent: "#bae6fd",
     abilityName: "Permafrost Lock",
@@ -1581,7 +1581,7 @@ export const BOSS_TYPES = [
     name: "Hexweaver",
     title: "Arcane Trickster",
     icon: "🕷️",
-    sprite: "assets/enemies/boss-hexweaver.png?v=0.6.8",
+    sprite: "assets/enemies/boss-hexweaver.png?v=0.6.9",
     color: "#a855f7",
     accent: "#e879f9",
     abilityName: "Chaos Scramble",
@@ -1596,7 +1596,7 @@ export const BOSS_TYPES = [
     name: "Slime Monarch",
     title: "Royal Ooze",
     icon: "👑",
-    sprite: "assets/enemies/boss-slime.png?v=0.6.8",
+    sprite: "assets/enemies/boss-slime.png?v=0.6.9",
     color: "#22c55e",
     accent: "#2dd4bf",
     abilityName: "Royal Split",
@@ -1610,7 +1610,7 @@ export const BOSS_TYPES = [
 
 export const BOSS_ROSTER = BOSS_TYPES;
 
-// v0.6.8: Boss Rounds every 3 waves (Waves 3, 6, 9, 12, 15...)
+// v0.6.9: Boss Rounds every 3 waves (Waves 3, 6, 9, 12, 15...)
 export const BOSS_WAVE_INTERVAL = 3;
 
 export function isBossWaveNumber(wave) {
@@ -1623,7 +1623,7 @@ export function getNextBossWaveNumber(wave) {
   return isBossWaveNumber(w) ? w : Math.ceil(w / BOSS_WAVE_INTERVAL) * BOSS_WAVE_INTERVAL;
 }
 
-// v0.6.8: Per-wave monster HP curve — smooth linear + compound growth so EVERY wave is noticeably tougher.
+// v0.6.9: Per-wave monster HP curve — smooth linear + compound growth so EVERY wave is noticeably tougher.
 // Wave 1 = 1.00x, Wave 2 = 1.23x, Wave 3 = 1.56x, Wave 6 = 3.51x, Wave 9 = 8.67x, Wave 12 = 21.9x
 export function getWaveHpScale(wave) {
   const w = Math.max(1, Math.floor(Number(wave) || 1));

@@ -24,9 +24,9 @@ import {
   supportSkillMult,
   bestStarOnBoard,
   scaledUtilityCooldown,
-} from "./data.js?v=0.6.8";
-import { AIController } from "./ai.js?v=0.6.8";
-import { computeWebBonuses } from "./skillWeb.js?v=0.6.8";
+} from "./data.js?v=0.6.9";
+import { AIController } from "./ai.js?v=0.6.9";
+import { computeWebBonuses } from "./skillWeb.js?v=0.6.9";
 
 export const ROWS = 3;
 export const COLS = 5;
@@ -344,7 +344,7 @@ export class GameEngine {
 
 
   // v0.6.2: Utility ability cooldowns -------------------------------------------------
-  // v0.6.8: Support skill potency of a board unit (stars × in-match level × Champion level).
+  // v0.6.9: Support skill potency of a board unit (stars × in-match level × Champion level).
   supportPotency(u) {
     if (!u) return 1;
     return supportSkillMult(u.id, u.star || 1, this.levels[u.id] || 1, this.cardLv(u.id));
@@ -375,7 +375,7 @@ export class GameEngine {
     if (!def) return;
     const cWeb = (this.webBonuses && this.webBonuses.byChamp && this.webBonuses.byChamp[key]) || null;
     const cdRed = cWeb ? (cWeb.cdReduce || 0) : 0;
-    // v0.6.8: Support utility cooldowns shrink with in-match level and the best star of that Champion on the board.
+    // v0.6.9: Support utility cooldowns shrink with in-match level and the best star of that Champion on the board.
     const scaledCd = scaledUtilityCooldown(key, this.levels[key] || 1, bestStarOnBoard(this.grid, key));
     this.utilityCooldowns[key] = Math.max(2, scaledCd - cdRed);
     if (!this.utilityCooldownMax) this.utilityCooldownMax = {};
@@ -649,7 +649,7 @@ export class GameEngine {
     if (reason === "MERGE" && frCardLv >= 6) frMilestoneMult *= 1.40;
     else if (frCardLv >= 3) frMilestoneMult *= 1.25;
     const baseGain = ((8 + star * 4 + (lv - 1) * 3) * (lv >= 2 ? 1.4 : 1) + natSpec * 8) * frMilestoneMult;
-    // v0.6.8: Frostling is a Support — banked ATK scales with her Support skill potency (star × in-match Lv × Champion Lv).
+    // v0.6.9: Frostling is a Support — banked ATK scales with her Support skill potency (star × in-match Lv × Champion Lv).
     let bestStarOfFrost = 1;
     for (const cell of this.grid) if (cell && cell.id === "frostling" && cell.star > bestStarOfFrost) bestStarOfFrost = cell.star;
     const gain = Math.round(baseGain * supportSkillMult("frostling", Math.max(star || 1, bestStarOfFrost), lv, frCardLv));
@@ -1100,7 +1100,7 @@ export class GameEngine {
     this.waveSpawned = 0;
     this.spawnAcc = 0;
     const isBossWave = isBossWaveNumber(this.wave);
-    // v0.6.8: Dedicated Boss Round every 3 waves — Boss marches out immediately with a light 3-mob escort
+    // v0.6.9: Dedicated Boss Round every 3 waves — Boss marches out immediately with a light 3-mob escort
     this.waveTotal = isBossWave ? 4 : 12 + Math.min(24, this.wave * 2);
     this.spawnInterval = isBossWave ? 0.85 : Math.max(0.32, 0.92 - this.wave * 0.025);
 
@@ -1118,7 +1118,7 @@ export class GameEngine {
 
   spawnEnemy(forceBoss = false, isPressure = false) {
     const w = this.wave;
-    // v0.6.8: Every wave clearly raises monster HP (shared getWaveHpScale curve).
+    // v0.6.9: Every wave clearly raises monster HP (shared getWaveHpScale curve).
     // Waves 1-2 stay approachable for Lv.1 1★ starters; Wave 3 first Boss is a real test;
     // Waves 4+ ramp steeply so merging, upgrading & Skill Web boosts really matter.
     const hpScale = getWaveHpScale(w);
@@ -1583,7 +1583,7 @@ export class GameEngine {
     u.attackAngle = Math.atan2(tp0.y - p.y, tp0.x - p.x);
     u.shots++;
     const progLv = this.cardLv(u.id);
-    // v0.6.8: role-driven Carry vs Support ATK scaling (shared with UI previews)
+    // v0.6.9: role-driven Carry vs Support ATK scaling (shared with UI previews)
     const progMult = championProgMult(def, progLv);
     let maxBoardStar = 1;
     if (this.frostlingBankedAtk > 0) {
