@@ -1870,3 +1870,32 @@ html, body {
   color: #e2e8f0;
   border-color: rgba(148, 163, 184, 0.4);
 }
+
+/* v0.5.4: Hard containment so 2.5D portrait NEVER overflows onto stats or pills */
+.stage-25d-wrap {
+  position: relative;
+  z-index: 1;
+  padding: 10px 0 12px;
+  margin: 6px 0 10px;
+  isolation: isolate;
+}
+.stage-25d-card {
+  position: relative;
+  overflow: hidden !important;
+  flex-shrink: 0;
+  contain: layout paint;
+}
+.stage-25d-img {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+}
+.stage-pills,
+.milestone-section,
+.dual-mode-box {
+  position: relative;
+  z-index: 2;
+}
