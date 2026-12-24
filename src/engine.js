@@ -24,9 +24,9 @@ import {
   supportSkillMult,
   bestStarOnBoard,
   scaledUtilityCooldown,
-} from "./data.js?v=0.6.9";
-import { AIController } from "./ai.js?v=0.6.9";
-import { computeWebBonuses } from "./skillWeb.js?v=0.6.9";
+} from "./data.js?v=0.6.10";
+import { AIController } from "./ai.js?v=0.6.10";
+import { computeWebBonuses } from "./skillWeb.js?v=0.6.10";
 
 export const ROWS = 3;
 export const COLS = 5;
@@ -298,6 +298,12 @@ export class GameEngine {
       orbitAngle: Math.random() * Math.PI * 2,
       attackAnim: 0,
       attackAngle: -Math.PI / 2,
+      // v0.6.10: directional throw aim (unit vector toward the last target) & facing
+      aimDx: 0,
+      aimDy: -1,
+      aimAngle: -Math.PI / 2,
+      facing: 1,
+      throwDur: 0.3,
       jiggleTimer: 0,
       spawnAnim: 1.0,
       idlePhase: Math.random() * Math.PI * 2,
@@ -1377,7 +1383,7 @@ export class GameEngine {
       const stats = this.synergy.unitStats[i] || { speedMult: 1, dmgMult: 1, critChance: 0.08 };
 
       if (u.speedBuffTimer > 0) u.speedBuffTimer = Math.max(0, u.speedBuffTimer - dt);
-      if (u.attackAnim > 0) u.attackAnim = Math.max(0, u.attackAnim - dt / 0.22);
+      if (u.attackAnim > 0) u.attackAnim = Math.max(0, u.attackAnim - dt / (u.throwDur || 0.3)); // v0.6.10: ~0.30s 3-phase throw
       if (u.jiggleTimer > 0) u.jiggleTimer = Math.max(0, u.jiggleTimer - dt / 0.42);
       if (u.spawnAnim > 0) u.spawnAnim = Math.max(0, u.spawnAnim - dt / 0.48);
 
@@ -1529,11 +1535,14 @@ export class GameEngine {
       const step = proj.speed * dt;
       if (dist <= step + 0.015) {
         proj.done = true;
+        // v0.6.10: cartoon hit-pop ring + directional impact sparks where the throw lands
+        this.effects.push({ type: "hitpop", x: tp.x, y: tp.y, color: proj.color || "#fde047", angle: proj.angle || 0, sparks: 5, t: 0, dur: 0.26 });
         proj.onHit(proj.target, tp);
       } else {
         if (!proj.trail) proj.trail = [];
         proj.trail.push({ x: proj.x, y: proj.y });
-        if (proj.trail.length > 6) proj.trail.shift();
+        if (proj.trail.length > 9) proj.trail.shift();
+      proj.spin = (proj.spin || 0) + dt * 17 * (proj.spinDir || 1);
         proj.x += (dx / dist) * step;
         proj.y += (dy / dist) * step;
       }
@@ -1578,9 +1587,21 @@ export class GameEngine {
     if (!target) return;
 
     const tp0 = this.enemyPos(target);
-    u.attackAnim = 1.0;
-    u.jiggleTimer = 1.0;
-    u.attackAngle = Math.atan2(tp0.y - p.y, tp0.x - p.x);
+    // v0.6.10: directional throwing — normalized aim vector from the Champion's tile to the target monster.
+    const adx = tp0.x - p.x;
+    const ady = tp0.y - p.y;
+    const alen = Math.hypot(adx, ady) || 1;
+    u.aimDx = adx / alen;
+    u.aimDy = ady / alen;
+    u.aimAngle = Math.atan2(u.aimDy, u.aimDx);
+    u.facing = u.aimDx < -0.08 ? -1 : (u.aimDx > 0.08 ? 1 : (u.facing || 1));
+    u.attackAngle = u.aimAngle;
+    // Fast attackers: keep the throw punchy but never restart mid wind-up/snap (prevents jitter).
+    const throwProgress = 1 - (u.attackAnim || 0);
+    if (!(u.attackAnim > 0 && throwProgress < 0.5)) {
+      u.attackAnim = 1.0;
+      u.throwDur = 0.3;
+    }
     u.shots++;
     const progLv = this.cardLv(u.id);
     // v0.6.9: role-driven Carry vs Support ATK scaling (shared with UI previews)
@@ -1695,11 +1716,18 @@ export class GameEngine {
       return;
     }
 
+    // v0.6.10: hurl from the Champion's forward throwing hand (offset ~14px along the aim, slightly lifted)
+    const bb = this.boardBounds;
+    const handOff = 0.042 * (bb.width / 0.70);
+    const hx = p.x + u.aimDx * handOff;
+    const hy = p.y + u.aimDy * handOff * 0.8 - 0.022 * (bb.height / 0.66);
     this.projectiles.push({
-      sx: p.x,
-      sy: p.y,
-      x: p.x,
-      y: p.y,
+      sx: hx,
+      sy: hy,
+      x: hx,
+      y: hy,
+      spin: Math.random() * Math.PI * 2,
+      spinDir: u.facing || 1,
       speed: 1.65,
       color: def.color,
       faction: (def.faction || "magic").toLowerCase(),
@@ -1707,7 +1735,7 @@ export class GameEngine {
       isTrans: Boolean(def.isTranscendentCard),
       angle: u.attackAngle,
       age: 0,
-      trail: [{ x: p.x, y: p.y }],
+      trail: [{ x: hx, y: hy }],
       size: u.star >= 5 ? 5.8 : 4.4,
       target,
       done: false,

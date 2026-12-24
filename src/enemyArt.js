@@ -432,7 +432,7 @@ export function drawEnemyCreature(ctx, e, p, r, time, angle) {
 // ---------------------------------------------------------------------------
 // v0.6.1: Cartoon battle monster & boss cutouts (assets/enemies/*.png)
 // ---------------------------------------------------------------------------
-const MOB_V = '?v=0.6.9';
+const MOB_V = '?v=0.6.10';
 const MOB_SPRITES = {
   imp: 'mob-imp', runner: 'mob-runner', tank: 'mob-tank', swarm: 'mob-swarm', elite: 'mob-elite', boss: 'mob-boss',
   'boss-king-chomper': 'mob-boss',

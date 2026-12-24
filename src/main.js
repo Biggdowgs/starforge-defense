@@ -35,10 +35,10 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.6.9";
-import { MatchController } from "./engine.js?v=0.6.9";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.9";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.9";
+  supportSkillInfo } from "./data.js?v=0.6.10";
+import { MatchController } from "./engine.js?v=0.6.10";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.10";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.10";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -48,7 +48,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.9";
+} from "./skillWeb.js?v=0.6.10";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -1079,7 +1079,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.9";
+const INFO_ASSET_V = "?v=0.6.10";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";

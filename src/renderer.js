@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.9";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.9";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.9";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.10";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.10";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.10";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.9";
+} from "./engine.js?v=0.6.10";
 
 const imageCache = new Map();
 
@@ -1204,25 +1204,61 @@ export class GameRenderer {
     const idlePhase = u.idlePhase || (tileIdx >= 0 ? tileIdx * 0.9 : 0);
     const breathWave = tileIdx >= 0 ? Math.sin(engine.time * 4.2 + idlePhase) : 0;
     // Bouncy cheerful idle bob + volume-preserving breathing squash-and-stretch
-    const idleBob = -Math.max(0, breathWave) * 2.6;
-    const idleScaleY = 1 + breathWave * 0.044;
+    // v0.6.10: gentle idle breathing (subtle, not a bounce) so the throw reads clearly
+    const idleBob = -Math.max(0, breathWave) * 1.1;
+    const idleScaleY = 1 + breathWave * 0.024;
     const idleScaleX = 1 / idleScaleY;
 
     const anim = tileIdx >= 0 ? Math.max(0, Math.min(1, u.attackAnim || 0)) : 0;
     const bounceTimer = tileIdx >= 0 ? Math.max(0, Math.min(1, u.jiggleTimer || 0)) : 0;
     const spawn = tileIdx >= 0 ? Math.max(0, Math.min(1, u.spawnAnim || 0)) : 0;
-    const ang = u.attackAngle !== undefined ? u.attackAngle : -Math.PI / 2;
+    const ang = u.aimAngle !== undefined ? u.aimAngle : (u.attackAngle !== undefined ? u.attackAngle : -Math.PI / 2);
+    const frozenTile = tileIdx >= 0 && engine.tileFreeze && engine.tileFreeze[tileIdx] > 0;
+    const throwing = anim > 0 && !frozenTile && tileIdx >= 0;
 
-    // Snappy cartoon wind-up crouch -> launch stretch pop on every attack shot!
-    const snap = anim > 0 ? Math.sin(Math.pow(anim, 0.6) * Math.PI) : 0;
-    const lungeDist = 7.2 * snap;
-    const lungeX = Math.cos(ang) * lungeDist;
-    const lungeY = Math.sin(ang) * lungeDist - 3.2 * snap;
+    // v0.6.10: 3-phase directional cartoon THROW (wind-up -> forward snap -> follow-through settle)
+    const aimDx = u.aimDx !== undefined ? u.aimDx : Math.cos(ang);
+    const aimDy = u.aimDy !== undefined ? u.aimDy : Math.sin(ang);
+    const facing = u.facing || (Math.cos(ang) >= 0 ? 1 : -1);
+    const tt = throwing ? 1 - anim : 1; // 0 -> 1 over the throw
+    const ease = (a) => { a = Math.max(0, Math.min(1, a)); return a * a * (3 - 2 * a); };
+    let throwShift = 0;   // px along aim (negative = pulled back)
+    let throwRot = 0;     // radians
+    let throwSX = 1;
+    let throwSY = 1;
+    let snap = 0;         // forward-snap intensity (pedestal glow)
+    if (throwing) {
+      if (tt < 0.22) {
+        const k = ease(tt / 0.22);
+        throwShift = -1.3 * k;
+        throwRot = -0.42 * facing * k;
+        throwSX = 1 - 0.08 * k; // compress horizontally as if cocking an arm back
+        throwSY = 1 + 0.04 * k;
+      } else if (tt < 0.55) {
+        const k = ease((tt - 0.22) / 0.33);
+        throwShift = -1.3 + 2.6 * k; // -1.3 -> +1.3 (decisive snap forward)
+        throwRot = (-0.42 + 0.92 * k) * facing;
+        throwSX = 0.92 + 0.08 * k;
+        throwSY = 1.04 - 0.04 * k;
+        snap = Math.sin(k * Math.PI * 0.5);
+      } else {
+        const k = (tt - 0.55) / 0.45;
+        const damp = Math.cos(k * Math.PI * 1.5) * (1 - k); // damped recoil back to center
+        throwShift = damp;
+        throwRot = 0.50 * facing * damp;
+        snap = Math.max(0, 1 - k * 2.2);
+      }
+    }
+    const throwPx = throwShift < 0 ? -throwShift : throwShift;
+    const lungeX = throwShift < 0 ? aimDx * throwShift * 5.5 : aimDx * throwShift * 12;
+    const lungeY = throwShift < 0 ? aimDy * throwShift * 4.2 : aimDy * throwShift * 9;
+    // Directional stretch along the throw during the forward snap
+    const stretchAmt = throwing && tt >= 0.22 && tt < 0.55 ? 0.14 * snap : 0;
 
     let recoilScaleX = 1;
     let recoilScaleY = 1;
     let skewX = 0;
-    if (bounceTimer > 0) {
+    if (bounceTimer > 0 && !throwing) { // v0.6.10: no vertical bounce layered on a throw
       const bp = 1 - bounceTimer; // 0 -> 1 over 0.42s
       // Brief anticipation crouch -> snappy vertical launch stretch -> crisp jelly settle
       const pop = 0.17 * Math.sin(bp * 16 - 0.35) * Math.exp(-bp * 5.2);
@@ -1266,10 +1302,7 @@ export class GameRenderer {
         this.chibiSprings.set(springKey, sp);
       }
       // Subtle celebratory stretch kick on attack & landing
-      if (anim > sp.lastAnim + 0.14) {
-        sp.vsx = Math.max(-18, Math.min(18, sp.vsx + Math.cos(ang) * 4.5));
-        sp.vsy = Math.max(-22, Math.min(22, sp.vsy + 9.5));
-      }
+      // v0.6.10: attack no longer kicks a vertical spring stretch (throw motion replaces the bounce)
       if (spawn > sp.lastSpawn + 0.14) {
         sp.vsy = Math.max(-22, Math.min(22, sp.vsy - 12.0));
       }
@@ -1306,10 +1339,12 @@ export class GameRenderer {
       springRot = sp.sx * 0.075;
     }
 
-    const scaleX = idleScaleX * recoilScaleX * spawnScaleX * springScaleX;
-    const scaleY = idleScaleY * recoilScaleY * spawnScaleY * springScaleY;
+    const scaleX = idleScaleX * recoilScaleX * spawnScaleX * springScaleX * throwSX;
+    const scaleY = idleScaleY * recoilScaleY * spawnScaleY * springScaleY * throwSY;
     const totalSkewX = skewX + springSkewX;
-    const tilt = Math.cos(ang) * 0.13 * snap + springRot;
+    const tilt = throwRot + springRot;
+    // Resting facing lean: units keep looking toward their last target after the throw settles
+    const restLean = tileIdx >= 0 && !frozenTile && u.aimAngle !== undefined && !throwing ? facing * 0.045 : 0;
 
     const acx = cx + lungeX;
     const acy = cy + idleBob + lungeY + spawnY;
@@ -1399,7 +1434,13 @@ export class GameRenderer {
     // Pivot around feetY so feet stay planted cleanly on the sunny glowing pedestal
     // while the cartoon mascot squashes, stretches, and sways!
     ctx.translate(acx, acy + feetY);
-    if (tilt !== 0) ctx.rotate(tilt);
+    if (tilt + restLean !== 0) ctx.rotate(tilt + restLean);
+    if (stretchAmt > 0) {
+      // Stretch along the aim direction
+      ctx.rotate(ang);
+      ctx.scale(1 + stretchAmt, 1 - stretchAmt * 0.6);
+      ctx.rotate(-ang);
+    }
     if (totalSkewX !== 0) ctx.transform(1, 0, totalSkewX, 1, 0, 0);
     if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
     ctx.translate(0, -feetY);
@@ -1619,42 +1660,90 @@ export class GameRenderer {
       }
     }
 
-    // Crisp muzzle flash / cast burst ring & sparks at the launch edge toward attackAngle!
-    if (anim > 0.35 && tileIdx >= 0) {
-      const mProgress = (1 - anim) / 0.65;
-      const mAlpha = Math.max(0, 1 - mProgress * 1.1);
+    // v0.6.10: cartoon throw-arc swoosh + release flash during the forward snap
+    if (throwing && tt >= 0.18 && tt <= 0.78) {
       const bodyCY = feetY - spriteSize * (238 / 256) * 0.5;
-      const mx = acx + Math.cos(ang) * (spriteSize * 0.36);
-      const my = acy + bodyCY + Math.sin(ang) * (spriteSize * 0.30);
+      const swooshA = tt < 0.55 ? 1 : Math.max(0, 1 - (tt - 0.55) / 0.23);
       const flashCol = isTrans ? "#f0abfc" : (def.color || "#fde047");
+      // Crescent swoosh: starts cocked back over the throwing shoulder and sweeps forward toward the aim direction
+      const S = spriteSize;
+      const bcx = cx + lungeX * 0.5;
+      const bcy = cy + idleBob + lungeY * 0.5 + bodyCY;
+      const px = -aimDy, pyy = aimDx; // perpendicular to aim
+      const up = pyy < 0 ? 1 : -1;    // choose the perpendicular side that points upward on screen
+      const nx = px * up, ny = pyy * up;
+      const sweep = Math.min(1, (tt - 0.18) / 0.32);
+      const A = { x: bcx - aimDx * S * 0.30 + nx * S * 0.46, y: bcy - aimDy * S * 0.30 + ny * S * 0.46 };
+      const B = { x: bcx + aimDx * S * 0.62 + nx * S * 0.10, y: bcy + aimDy * S * 0.62 + ny * S * 0.10 };
+      const C = { x: bcx + aimDx * S * 0.10 + nx * S * 0.78, y: bcy + aimDy * S * 0.10 + ny * S * 0.78 };
+      const bez = (t) => ({ x: (1 - t) * (1 - t) * A.x + 2 * (1 - t) * t * C.x + t * t * B.x, y: (1 - t) * (1 - t) * A.y + 2 * (1 - t) * t * C.y + t * t * B.y });
+      const N = 14;
+      const outer = [], inner = [];
+      for (let k = 0; k <= N; k++) {
+        const t = (k / N) * Math.max(0.08, sweep);
+        const pt = bez(t);
+        const t2 = Math.min(1, t + 0.02), t1 = Math.max(0, t - 0.02);
+        const q2 = bez(t2), q1 = bez(t1);
+        let tx = q2.x - q1.x, ty = q2.y - q1.y;
+        const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L;
+        const w = (0.6 + 4.6 * Math.sin(Math.min(1, t / Math.max(0.08, sweep)) * Math.PI * 0.85)) * (S / 58);
+        outer.push({ x: pt.x - ty * w, y: pt.y + tx * w });
+        inner.push({ x: pt.x + ty * w, y: pt.y - tx * w });
+      }
       ctx.save();
-      ctx.globalAlpha = mAlpha;
-      // Expanding cast ring
+      ctx.globalAlpha = swooshA;
       ctx.beginPath();
-      ctx.arc(mx, my, 4 + mProgress * 11, 0, Math.PI * 2);
-      ctx.strokeStyle = flashCol;
-      ctx.lineWidth = 2.0 * (1 - mProgress * 0.6);
-      ctx.stroke();
-      // White-gold muzzle core
-      ctx.beginPath();
-      ctx.arc(mx, my, Math.max(1.8, 5.2 * (1 - mProgress * 0.7)), 0, Math.PI * 2);
-      ctx.fillStyle = "#fffbeb";
-      ctx.shadowColor = flashCol;
-      ctx.shadowBlur = 10;
+      ctx.moveTo(outer[0].x, outer[0].y);
+      for (const q of outer) ctx.lineTo(q.x, q.y);
+      for (let k = inner.length - 1; k >= 0; k--) ctx.lineTo(inner[k].x, inner[k].y);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255,255,255,0.96)";
       ctx.fill();
-      // 4 directional sparks fanning around attackAngle
-      for (let sp = -1.5; sp <= 1.5; sp += 1) {
-        const sAng = ang + sp * 0.38;
-        const r1 = 3 + mProgress * 6;
-        const r2 = 7 + mProgress * 13;
+      ctx.strokeStyle = this.hexA(flashCol, 0.95);
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      // small trailing speed lines behind the crescent tail
+      for (let k = 0; k < 2; k++) {
+        const off = (k + 1) * 4.5;
         ctx.beginPath();
-        ctx.moveTo(mx + Math.cos(sAng) * r1, my + Math.sin(sAng) * r1);
-        ctx.lineTo(mx + Math.cos(sAng) * r2, my + Math.sin(sAng) * r2);
-        ctx.strokeStyle = sp % 2 === 0 ? "#ffffff" : flashCol;
+        ctx.moveTo(A.x - aimDx * (6 + off) + nx * off * 0.4, A.y - aimDy * (6 + off) + ny * off * 0.4);
+        ctx.lineTo(A.x - aimDx * off * 0.3 + nx * off * 0.2, A.y - aimDy * off * 0.3 + ny * off * 0.2);
+        ctx.strokeStyle = k ? "rgba(255,255,255,0.55)" : this.hexA(flashCol, 0.8);
         ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
         ctx.stroke();
       }
       ctx.restore();
+
+      // Tiny release flash / spark at the forward throw point (hand)
+      if (tt >= 0.30 && tt <= 0.70) {
+        const rel = (tt - 0.30) / 0.40;
+        const hx = cx + lungeX + aimDx * spriteSize * 0.40;
+        const hy = cy + idleBob + lungeY + bodyCY + aimDy * spriteSize * 0.34;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - rel);
+        ctx.translate(hx, hy);
+        ctx.rotate(ang + rel * 0.8);
+        const fs = Math.max(3, spriteSize * 0.13) * (1 - rel * 0.45);
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const rr = k % 2 === 0 ? fs : fs * 0.38;
+          const a = (k * Math.PI) / 4;
+          if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#fffbeb";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.0;
+        ctx.shadowColor = flashCol;
+        ctx.shadowBlur = 8;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 
@@ -1762,17 +1851,30 @@ export class GameRenderer {
     }
   }
 
-  // v0.6.1: 2.5D arced projectiles with soft ground shadows tracking beneath them on the arena floor
+  // v0.6.10: pick the cute chunky thrown object for a Champion / Faction
+  thrownKind(proj) {
+    const id = proj.champId || "";
+    const f = proj.faction || "magic";
+    if (f === "engineer") return "gear";
+    if (f === "magic") return "fireball";
+    if (f === "nature") return (id.includes("brinelle") || id.includes("frostling")) ? "snowball" : "seed";
+    if (f === "order") return "coin";
+    if (f === "chaos") return id.includes("iron-striker") ? "bolt" : "shuriken";
+    return "fireball";
+  }
+
+  // v0.6.10: hurled 2.5D projectiles — parabolic arc, ground shadow, spin, tapered speed-trail ribbon,
+  // and distinct faction-themed cartoon thrown objects with crisp dark outlines.
   drawProjectiles(ctx, engine, vp) {
     for (const proj of engine.projectiles) {
       const p = this.vpToPx(proj.x, proj.y, vp);
-      const sz = Math.max(3.6, proj.size * 0.95);
-      const ang = proj.angle || 0;
-      const faction = proj.faction || "magic";
+      const sz = Math.max(5.2, proj.size * 1.35);
       const baseCol = proj.color || "#fde047";
+      const kind = this.thrownKind(proj);
 
-      // Compute smooth parabolic 2.5D arc height
-      let arcZ = 7;
+      // Parabolic 2.5D lob scaled to travel distance
+      let arcZ = 8;
+      let prog = 0.5;
       if (proj.sx !== undefined && proj.sy !== undefined) {
         const sp = this.vpToPx(proj.sx, proj.sy, vp);
         let tp = p;
@@ -1782,119 +1884,281 @@ export class GameRenderer {
         }
         const totD = Math.hypot(tp.x - sp.x, tp.y - sp.y);
         const trvD = Math.hypot(p.x - sp.x, p.y - sp.y);
-        const prog = totD > 4 ? Math.max(0, Math.min(1, trvD / totD)) : 0.5;
-        const arcPeak = Math.min(26, Math.max(9, totD * 0.16));
-        arcZ = 5 + Math.sin(prog * Math.PI) * arcPeak;
+        prog = totD > 4 ? Math.max(0, Math.min(1, trvD / totD)) : 0.5;
+        const arcPeak = Math.min(34, Math.max(12, totD * 0.22));
+        arcZ = 6 + Math.sin(prog * Math.PI) * arcPeak;
       }
       const py = p.y - arcZ;
 
       ctx.save();
-      // Soft ground shadow oval tracking beneath the flying projectile
-      const shScale = Math.max(0.55, 1 - arcZ * 0.015);
-      ctx.fillStyle = "rgba(4, 47, 46, " + (0.34 * shScale).toFixed(2) + ")";
+      // Crisp dark ground shadow gliding beneath along the ground line
+      const shScale = Math.max(0.5, 1 - arcZ * 0.014);
+      ctx.fillStyle = "rgba(2, 20, 18, " + (0.50 * shScale).toFixed(2) + ")";
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y + 3, sz * 0.95 * shScale, sz * 0.42 * shScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x + 1, p.y + 3, sz * 1.05 * shScale, sz * 0.42 * shScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Glowing elevated motion trail
-      if (proj.trail && proj.trail.length > 0) {
+      // Tapered cartoon speed-trail ribbon behind the thrown object
+      if (proj.trail && proj.trail.length > 1) {
         const pts = proj.trail.map((pt, idx) => {
           const tpx = this.vpToPx(pt.x, pt.y, vp);
           const frac = (idx + 1) / (proj.trail.length + 1);
-          return { x: tpx.x, y: tpx.y - arcZ * (0.45 + 0.55 * frac) };
+          return { x: tpx.x, y: tpx.y - arcZ * (0.35 + 0.65 * frac) };
         });
         pts.push({ x: p.x, y: py });
-        for (let k = 0; k < pts.length - 1; k++) {
-          const tAlpha = ((k + 1) / pts.length) * 0.58;
-          ctx.beginPath();
-          ctx.moveTo(pts[k].x, pts[k].y);
-          ctx.lineTo(pts[k + 1].x, pts[k + 1].y);
-          ctx.strokeStyle = proj.isTrans ? "#f0abfc" : baseCol;
-          ctx.globalAlpha = tAlpha;
-          ctx.lineWidth = Math.max(1.2, sz * ((k + 1) / pts.length) * 0.85);
-          ctx.lineCap = "round";
-          ctx.stroke();
+        const n = pts.length;
+        const left = [];
+        const right = [];
+        for (let k = 0; k < n; k++) {
+          const a = pts[Math.max(0, k - 1)];
+          const b = pts[Math.min(n - 1, k + 1)];
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          const L = Math.hypot(dx, dy) || 1;
+          dx /= L; dy /= L;
+          const w = sz * 0.78 * Math.pow(k / (n - 1), 1.3);
+          left.push({ x: pts[k].x - dy * w, y: pts[k].y + dx * w });
+          right.push({ x: pts[k].x + dy * w, y: pts[k].y - dx * w });
         }
-        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.moveTo(left[0].x, left[0].y);
+        for (let k = 1; k < n; k++) ctx.lineTo(left[k].x, left[k].y);
+        for (let k = n - 1; k >= 0; k--) ctx.lineTo(right[k].x, right[k].y);
+        ctx.closePath();
+        const tg = ctx.createLinearGradient(pts[0].x, pts[0].y, p.x, py);
+        const trailCol = proj.isTrans ? "#f0abfc" : baseCol;
+        tg.addColorStop(0, this.hexA(trailCol, 0));
+        tg.addColorStop(0.6, this.hexA(trailCol, 0.55));
+        tg.addColorStop(1, "rgba(255,255,255,0.9)");
+        ctx.fillStyle = tg;
+        ctx.fill();
       }
 
       ctx.translate(p.x, py);
+      const spin = proj.spin !== undefined ? proj.spin : (proj.age || 0) * 17;
       ctx.shadowColor = proj.isTrans ? "#f0abfc" : baseCol;
-      ctx.shadowBlur = 9;
+      ctx.shadowBlur = 8;
+      const OUT = "#0f172a";
 
-      if (faction === "engineer") {
-        ctx.rotate((proj.age || 0) * 14 + ang);
-        const outerR = sz * 1.18;
-        const innerR = sz * 0.72;
-        const teeth = 6;
+      if (kind === "gear") {
+        // Spinning golden clockwork gear with teeth & center hole
+        ctx.rotate(spin);
+        const outerR = sz * 1.25;
+        const innerR = sz * 0.86;
+        const teeth = 8;
         ctx.beginPath();
-        for (let i = 0; i < teeth * 2; i++) {
-          const r = i % 2 === 0 ? outerR : innerR;
-          const a = (i * Math.PI) / teeth;
+        for (let i = 0; i < teeth * 4; i++) {
+          const r = (i % 4 === 0 || i % 4 === 1) ? outerR : innerR;
+          const a = (i * Math.PI) / (teeth * 2);
           if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
           else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
         }
         ctx.closePath();
-        ctx.fillStyle = "#f59e0b";
+        const gg = ctx.createRadialGradient(-sz * 0.3, -sz * 0.3, sz * 0.1, 0, 0, outerR);
+        gg.addColorStop(0, "#fef9c3");
+        gg.addColorStop(0.55, "#fbbf24");
+        gg.addColorStop(1, "#d97706");
+        ctx.fillStyle = gg;
         ctx.fill();
-        ctx.strokeStyle = "#fef08a";
-        ctx.lineWidth = 1.1;
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = OUT;
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = "round";
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(0, 0, sz * 0.34, 0, Math.PI * 2);
-        ctx.fillStyle = "#fffbeb";
+        ctx.fillStyle = "#1e293b";
         ctx.fill();
-      } else if (faction === "magic") {
-        ctx.rotate(ang);
-        ctx.beginPath();
-        ctx.moveTo(sz * 1.35, 0);
-        ctx.quadraticCurveTo(0, -sz * 0.95, -sz * 1.45, 0);
-        ctx.quadraticCurveTo(0, sz * 0.95, sz * 1.35, 0);
-        ctx.closePath();
-        ctx.fillStyle = baseCol;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(sz * 0.25, 0, sz * 0.52, 0, Math.PI * 2);
-        ctx.fillStyle = "#fef9c3";
-        ctx.fill();
-      } else if (faction === "nature") {
-        ctx.rotate(ang);
-        ctx.beginPath();
-        ctx.moveTo(sz * 1.55, 0);
-        ctx.lineTo(0, -sz * 0.72);
-        ctx.lineTo(-sz * 1.2, 0);
-        ctx.lineTo(0, sz * 0.72);
-        ctx.closePath();
-        ctx.fillStyle = baseCol;
-        ctx.fill();
-        ctx.strokeStyle = "#ecfdf5";
-        ctx.lineWidth = 1.0;
+        ctx.strokeStyle = "#92400e";
+        ctx.lineWidth = 1.1;
         ctx.stroke();
-      } else if (faction === "order") {
-        ctx.rotate((proj.age || 0) * 10 + ang);
+      } else if (kind === "fireball") {
+        // Blazing fireball with flickering tail sparks
+        const ang = proj.angle || 0;
+        const flick = 0.85 + 0.15 * Math.sin((proj.age || 0) * 40);
+        ctx.save();
+        ctx.rotate(ang);
         ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const r = i % 2 === 0 ? sz * 1.35 : sz * 0.45;
-          const a = (i * Math.PI) / 4;
-          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
+        ctx.moveTo(-sz * 2.1 * flick, 0);
+        ctx.quadraticCurveTo(-sz * 0.9, -sz * 0.75, sz * 0.2, -sz * 0.95);
+        ctx.arc(sz * 0.2, 0, sz * 0.95, -Math.PI / 2, Math.PI / 2);
+        ctx.quadraticCurveTo(-sz * 0.9, sz * 0.75, -sz * 2.1 * flick, 0);
         ctx.closePath();
+        ctx.fillStyle = "#f97316";
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = OUT;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sz * 0.25, 0, sz * 0.62, 0, Math.PI * 2);
         ctx.fillStyle = "#fde047";
         ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.0;
-        ctx.stroke();
-      } else {
-        ctx.rotate(ang);
         ctx.beginPath();
-        ctx.arc(-sz * 0.35, 0, sz * 1.15, -Math.PI * 0.46, Math.PI * 0.46);
-        ctx.arc(-sz * 0.75, 0, sz * 0.9, Math.PI * 0.42, -Math.PI * 0.42, true);
-        ctx.closePath();
-        ctx.fillStyle = "#f43f5e";
+        ctx.arc(sz * 0.35, -sz * 0.12, sz * 0.28, 0, Math.PI * 2);
+        ctx.fillStyle = "#fffbeb";
         ctx.fill();
-        ctx.strokeStyle = "#e879f9";
-        ctx.lineWidth = 1.2;
+        ctx.restore();
+        // flickering tail sparks
+        for (let k = 0; k < 3; k++) {
+          const back = sz * (1.6 + k * 0.55);
+          const off = Math.sin((proj.age || 0) * 30 + k * 2.1) * sz * 0.55;
+          ctx.beginPath();
+          ctx.arc(p.x * 0 - Math.cos(ang) * back - Math.sin(ang) * off, -Math.sin(ang) * back + Math.cos(ang) * off, Math.max(1.2, sz * (0.24 - k * 0.05)), 0, Math.PI * 2);
+          ctx.fillStyle = k % 2 ? "#fde047" : "#fb923c";
+          ctx.fill();
+        }
+      } else if (kind === "snowball") {
+        // Spinning frost snowball / ice crystal
+        ctx.rotate(spin);
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 1.05, 0, Math.PI * 2);
+        const sg = ctx.createRadialGradient(-sz * 0.35, -sz * 0.35, sz * 0.1, 0, 0, sz * 1.05);
+        sg.addColorStop(0, "#ffffff");
+        sg.addColorStop(0.6, "#bae6fd");
+        sg.addColorStop(1, "#38bdf8");
+        ctx.fillStyle = sg;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = OUT;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        // little ice crystal facets
+        ctx.strokeStyle = "rgba(14, 116, 144, 0.85)";
+        ctx.lineWidth = 1.1;
+        for (let k = 0; k < 3; k++) {
+          const a = (k * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.moveTo(-Math.cos(a) * sz * 0.62, -Math.sin(a) * sz * 0.62);
+          ctx.lineTo(Math.cos(a) * sz * 0.62, Math.sin(a) * sz * 0.62);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(-sz * 0.38, -sz * 0.38, sz * 0.22, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+      } else if (kind === "seed") {
+        // Spiky glowing seed / petal
+        ctx.rotate(spin * 0.8);
+        ctx.beginPath();
+        const spikes = 7;
+        for (let i = 0; i < spikes * 2; i++) {
+          const r = i % 2 === 0 ? sz * 1.35 : sz * 0.78;
+          const a = (i * Math.PI) / spikes;
+          const yy = Math.sin(a) * r * 0.82;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, yy);
+          else ctx.lineTo(Math.cos(a) * r, yy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#4ade80";
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = OUT;
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(-sz * 0.05, 0, sz * 0.5, sz * 0.34, 0.4, 0, Math.PI * 2);
+        ctx.fillStyle = "#d9f99d";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(sz * 0.55, -sz * 0.55, sz * 0.42, sz * 0.2, -0.7, 0, Math.PI * 2);
+        ctx.fillStyle = "#f9a8d4";
+        ctx.fill();
+        ctx.strokeStyle = OUT;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      } else if (kind === "coin") {
+        // Spinning golden coin / radiant sun disc with glint (squash simulates coin flip)
+        const flip = Math.abs(Math.cos(spin * 0.6));
+        ctx.rotate(spin * 0.35);
+        ctx.scale(0.35 + 0.65 * flip, 1);
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 1.12, 0, Math.PI * 2);
+        const cg = ctx.createLinearGradient(-sz, -sz, sz, sz);
+        cg.addColorStop(0, "#fef9c3");
+        cg.addColorStop(0.5, "#facc15");
+        cg.addColorStop(1, "#ca8a04");
+        ctx.fillStyle = cg;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = OUT;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 0.72, 0, Math.PI * 2);
+        ctx.strokeStyle = "#a16207";
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        // radiant sun-crescent mark
+        ctx.beginPath();
+        ctx.arc(sz * 0.08, 0, sz * 0.42, Math.PI * 0.35, Math.PI * 1.65);
+        ctx.strokeStyle = "#854d0e";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        // glint
+        ctx.beginPath();
+        ctx.moveTo(-sz * 0.55, -sz * 0.2);
+        ctx.lineTo(-sz * 0.25, -sz * 0.62);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        ctx.stroke();
+      } else if (kind === "bolt") {
+        // Spinning mini iron boxing-bolt (chunky iron fist bolt)
+        ctx.rotate(spin);
+        ctx.beginPath();
+        this.roundRect(ctx, -sz * 1.15, -sz * 0.8, sz * 2.3, sz * 1.6, sz * 0.55);
+        const ig = ctx.createLinearGradient(0, -sz, 0, sz);
+        ig.addColorStop(0, "#cbd5e1");
+        ig.addColorStop(0.5, "#64748b");
+        ig.addColorStop(1, "#334155");
+        ctx.fillStyle = ig;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = OUT;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-sz * 0.6, -sz * 0.35);
+        ctx.lineTo(sz * 0.3, -sz * 0.35);
+        ctx.strokeStyle = "rgba(255,255,255,0.8)";
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.fillStyle = "#e879f9";
+        ctx.beginPath();
+        ctx.arc(sz * 0.55, sz * 0.2, sz * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Spinning purple shadow shuriken-blade
+        ctx.rotate(spin * 1.2);
+        ctx.beginPath();
+        const blades = 4;
+        for (let i = 0; i < blades; i++) {
+          const a = (i * Math.PI * 2) / blades;
+          const tip = a;
+          const mid = a + Math.PI / blades;
+          ctx.lineTo(Math.cos(tip) * sz * 1.45, Math.sin(tip) * sz * 1.45);
+          ctx.lineTo(Math.cos(mid) * sz * 0.5, Math.sin(mid) * sz * 0.5);
+        }
+        ctx.closePath();
+        const bg = ctx.createRadialGradient(0, 0, sz * 0.1, 0, 0, sz * 1.45);
+        bg.addColorStop(0, "#f5d0fe");
+        bg.addColorStop(0.5, "#c026d3");
+        bg.addColorStop(1, "#581c87");
+        ctx.fillStyle = bg;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = OUT;
+        ctx.lineWidth = 1.4;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 0.24, 0, Math.PI * 2);
+        ctx.fillStyle = "#0f172a";
+        ctx.fill();
+        ctx.strokeStyle = "#f0abfc";
+        ctx.lineWidth = 0.9;
         ctx.stroke();
       }
       ctx.restore();
@@ -1951,6 +2215,63 @@ export class GameRenderer {
             ctx.stroke();
           }
         }
+      } else if (fx.type === "hitpop") {
+        // v0.6.10: snappy cartoon hit-pop ring + 4–6 directional impact sparks
+        const prog = Math.min(1, fx.t / fx.dur);
+        const p = this.vpToPx(fx.x, fx.y, vp);
+        const cy = p.y - 8;
+        const easeOut = 1 - Math.pow(1 - prog, 2);
+        ctx.save();
+        ctx.translate(p.x, cy);
+        // expanding outlined pop ring
+        ctx.beginPath();
+        ctx.arc(0, 0, 3 + easeOut * 15, 0, Math.PI * 2);
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 4.2 * (1 - prog * 0.6);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, 3 + easeOut * 15, 0, Math.PI * 2);
+        ctx.strokeStyle = prog < 0.4 ? "#ffffff" : (fx.color || "#fde047");
+        ctx.lineWidth = 2.4 * (1 - prog * 0.6);
+        ctx.stroke();
+        // white hit-pop core
+        if (prog < 0.55) {
+          const cs = 7.5 * (1 - prog / 0.55) + 1.5;
+          ctx.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const rr = k % 2 === 0 ? cs : cs * 0.45;
+            const a = (k * Math.PI) / 5 + (fx.angle || 0);
+            if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+            else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          }
+          ctx.closePath();
+          ctx.fillStyle = "#fffbeb";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 1.1;
+          ctx.fill();
+          ctx.stroke();
+        }
+        // directional impact sparks (mostly spraying back/outward from the hit)
+        const n = fx.sparks || 5;
+        for (let k = 0; k < n; k++) {
+          const a = (fx.angle || 0) + Math.PI + (k - (n - 1) / 2) * 0.62;
+          const r1 = 4 + easeOut * 12;
+          const r2 = r1 + 6 * (1 - prog * 0.5);
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 3.4;
+          ctx.lineCap = "round";
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+          ctx.strokeStyle = k % 2 ? (fx.color || "#fde047") : "#ffffff";
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
+        ctx.restore();
       } else if (fx.type === "text") {
         const prog = fx.t / fx.dur;
         const p = this.vpToPx(fx.x, fx.y - 0.052 * prog, vp);
