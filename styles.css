@@ -4049,3 +4049,426 @@ button.chip.compact-chip { width: auto; display: inline-flex; align-items: cente
 @media (max-height: 900px) {
   .field-inspector { transform: translateX(-50%) scale(0.86); transform-origin: top center; width: min(112%, 480px); }
 }
+
+/* ==================== v0.5.17: PLANTS ON FIRE-STYLE HOME HUB ==================== */
+.gems-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  background: rgba(139, 92, 246, 0.16);
+  color: #ddd6fe;
+  white-space: nowrap;
+}
+#hub-rank-badge { position: relative; }
+#hub-rank-badge .rank-lv {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #1c1204;
+  background: linear-gradient(180deg, #fef3c7, #f5b942);
+  border: 1px solid #fff7d6;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+
+/* Side rails only show on the Battle/Home tab */
+.pof-rail { display: none; }
+
+body.home-active #home-screen .pof-rail {
+  display: flex;
+  position: absolute;
+  top: 12px;
+  z-index: 6;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+body.home-active #home-screen .pof-rail-left { left: 6px; }
+body.home-active #home-screen .pof-rail-right { right: 6px; }
+
+.rail-btn {
+  pointer-events: auto;
+  position: relative;
+  width: 54px;
+  min-height: 56px;
+  padding: 5px 2px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 42%, rgba(0, 0, 0, 0.18) 100%),
+    linear-gradient(160deg, #2b3a6b, #141a33);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.35);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.rail-btn:active { transform: scale(0.93); filter: brightness(1.15); }
+.rail-btn .rail-ico { font-size: 1.35rem; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }
+.rail-btn .rail-lbl {
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fde68a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-btn .rail-badge {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 0.6rem;
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(180deg, #fb7185, #be123c);
+  border: 1.5px solid #ffe4e6;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
+}
+.rail-pass { background: linear-gradient(180deg, rgba(255,255,255,0.25), rgba(255,255,255,0.03) 45%, rgba(0,0,0,0.2)), linear-gradient(160deg, #7c3aed, #3b1d78); border-color: rgba(221, 214, 254, 0.6); }
+.rail-bless { background: linear-gradient(180deg, rgba(255,255,255,0.25), rgba(255,255,255,0.03) 45%, rgba(0,0,0,0.2)), linear-gradient(160deg, #db2777, #6b1240); border-color: rgba(251, 207, 232, 0.6); }
+.rail-skill { background: linear-gradient(180deg, rgba(255,255,255,0.25), rgba(255,255,255,0.03) 45%, rgba(0,0,0,0.2)), linear-gradient(160deg, #059669, #064e3b); border-color: rgba(167, 243, 208, 0.6); }
+.rail-deck { background: linear-gradient(180deg, rgba(255,255,255,0.25), rgba(255,255,255,0.03) 45%, rgba(0,0,0,0.2)), linear-gradient(160deg, #0284c7, #0c3a5e); border-color: rgba(186, 230, 253, 0.6); }
+.rail-prog { background: linear-gradient(180deg, rgba(255,255,255,0.25), rgba(255,255,255,0.03) 45%, rgba(0,0,0,0.2)), linear-gradient(160deg, #0d9488, #134e4a); border-color: rgba(153, 246, 228, 0.55); }
+.rail-season { background: linear-gradient(180deg, rgba(255,255,255,0.25), rgba(255,255,255,0.03) 45%, rgba(0,0,0,0.2)), linear-gradient(160deg, #d97706, #6b2f08); border-color: rgba(253, 230, 138, 0.6); }
+
+/* Home layout: stage fills, launch dock pinned above the bottom nav */
+#home-screen .home-scroll.pof-home {
+  overflow: hidden;
+  padding: 8px 6px 8px;
+  gap: 6px;
+  max-width: 720px;
+}
+#home-screen .pof-home .home-hero-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
+}
+#home-screen .pof-home .home-right-col,
+#home-screen .pof-home > .mode-hub-section { display: none; }
+
+#home-screen .pof-home .hero-showcase-panel {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: visible;
+}
+#home-screen .pof-home .hero-aura-halo,
+#home-screen .pof-home .hero-energy-ring { display: none; }
+
+#home-screen .pof-home .hero-stage-wrap {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  width: auto;
+  max-width: calc(100% - 124px);
+  max-height: none;
+  aspect-ratio: 3 / 4.4;
+  margin: 0 auto;
+  border-radius: 22px;
+  border: 2px solid color-mix(in srgb, var(--hero-faction, #f5b942) 75%, #fff 10%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 0 34px color-mix(in srgb, var(--hero-faction, #38bdf8) 55%, transparent),
+    0 18px 40px rgba(0, 0, 0, 0.65);
+}
+/* Glowing arena stage floor */
+#home-screen .pof-stage-floor {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  width: min(96%, 420px);
+  height: 70px;
+  z-index: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--hero-faction, #38bdf8) 55%, transparent) 0%, rgba(56, 189, 248, 0.12) 45%, transparent 72%);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--hero-faction, #38bdf8) 35%, transparent);
+  pointer-events: none;
+}
+#home-screen .pof-home .hero-showcase-panel { --hero-faction: #38bdf8; }
+
+/* Arrows to cycle the active deck */
+.pof-arrow {
+  position: absolute;
+  top: 46%;
+  z-index: 7;
+  width: 38px;
+  height: 52px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(253, 230, 138, 0.65);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.25)), linear-gradient(160deg, rgba(51, 65, 105, 0.92), rgba(15, 20, 40, 0.95));
+  color: #fde68a;
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  padding: 0 0 4px;
+}
+.pof-arrow:active { transform: scale(0.92); }
+.pof-arrow-prev { left: 62px; }
+.pof-arrow-next { right: 62px; }
+
+/* Deck dots (re-uses the featured thumbnail rail as compact dots) */
+#home-screen .pof-home .hero-thumb-rail.pof-dots {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin: 4px 0 0;
+  height: 16px;
+  align-items: center;
+}
+#home-screen .pof-home .pof-dots .hero-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(148, 163, 184, 0.5);
+  opacity: 0.75;
+}
+#home-screen .pof-home .pof-dots .hero-thumb img { display: none; }
+#home-screen .pof-home .pof-dots .hero-thumb.active {
+  width: 26px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fde68a, #f5b942);
+  border-color: #fff7d6;
+  opacity: 1;
+  box-shadow: 0 0 10px rgba(245, 185, 66, 0.8);
+}
+#home-screen .pof-home .pof-dots .hero-thumb.active::after { display: none; }
+
+/* Name plate at the base of the stage */
+#home-screen .pof-home .hero-caption {
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 6px 8px 7px;
+  border-radius: 14px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(8, 11, 22, 0.35), rgba(8, 11, 22, 0.88));
+  backdrop-filter: blur(3px);
+}
+#home-screen .pof-home .hero-caption .hero-name {
+  font-size: 1.12rem;
+  letter-spacing: 0.01em;
+  padding: 0 22px;
+}
+#home-screen .pof-home .hero-chip-row { justify-content: center; }
+#home-screen .pof-home .hero-details-btn { position: absolute; right: 6px; top: 6px; }
+#home-screen .pof-home .hero-badge-row { z-index: 5; }
+#home-screen .pof-home .motion-pill { position: absolute; z-index: 8; bottom: 26px; left: 50%; transform: translateX(-50%); }
+
+/* Launch dock */
+.pof-launch {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 6px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(30, 41, 80, 0.72), rgba(8, 11, 22, 0.88));
+  border: 1px solid rgba(245, 185, 66, 0.28);
+  box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  position: relative;
+  z-index: 5;
+}
+.pof-seg-row { display: flex; gap: 6px; }
+.pof-seg {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(5, 8, 18, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+.pof-len-seg { flex: 0 0 40%; }
+.pof-mode-seg { flex: 1 1 auto; }
+.pof-seg-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 4px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #a5b4d4;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.pof-seg-btn small { font-size: 0.58rem; font-weight: 800; opacity: 0.85; }
+.pof-seg-btn.active {
+  color: #1c1204;
+  background: linear-gradient(180deg, #fff7d6 0%, #fcd34d 45%, #f59e0b 100%);
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.pof-mode-seg .pof-seg-btn.active {
+  color: #04121f;
+  background: linear-gradient(180deg, #e0f2fe 0%, #7dd3fc 45%, #0ea5e9 100%);
+  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.pof-len-seg.dimmed { opacity: 0.45; }
+.pof-sub-row { min-height: 24px; display: flex; align-items: center; justify-content: center; }
+.pof-sub { width: 100%; display: flex; justify-content: center; }
+.pof-sub.hidden { display: none; }
+.pof-sub-txt { font-size: 0.7rem; font-weight: 800; color: #fde68a; letter-spacing: 0.01em; }
+.pof-mirror-picker { display: flex; gap: 6px; justify-content: center; width: 100%; }
+.pof-mirror-picker .subpick-btn { flex: 1 1 0; padding: 3px 6px !important; min-height: 24px; font-size: 0.68rem; }
+.pof-mirror-picker .subpick-btn span { display: none; }
+
+.pof-battle-btn {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 62px;
+  border-radius: 18px;
+  border: 2px solid #fff3c4;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  color: #2a1200;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(0, 0, 0, 0.08) 60%, rgba(120, 40, 0, 0.25) 100%),
+    linear-gradient(180deg, #fde047 0%, #fb923c 55%, #ea580c 100%);
+  box-shadow:
+    0 0 0 2px rgba(234, 88, 12, 0.6),
+    0 8px 0 #9a3412,
+    0 12px 26px rgba(249, 115, 22, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.7);
+  animation: pofBattlePulse 2.2s ease-in-out infinite;
+  margin-bottom: 8px;
+}
+.pof-battle-btn:active { transform: translateY(4px); box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.6), 0 4px 0 #9a3412, 0 6px 14px rgba(249, 115, 22, 0.45); }
+.pof-battle-lbl {
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: 1.05;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 4px rgba(120, 53, 15, 0.35);
+}
+.pof-battle-sub { font-size: 0.66rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: #5b2405; }
+.pof-battle-shine {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: -40%;
+  width: 30%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  transform: skewX(-20deg);
+  animation: pofShine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes pofBattlePulse {
+  0%, 100% { filter: brightness(1); box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.6), 0 8px 0 #9a3412, 0 12px 26px rgba(249, 115, 22, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.7); }
+  50% { filter: brightness(1.08); box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.6), 0 8px 0 #9a3412, 0 12px 38px rgba(251, 146, 60, 0.8), inset 0 2px 0 rgba(255, 255, 255, 0.7); }
+}
+@keyframes pofShine {
+  0% { left: -40%; }
+  45%, 100% { left: 120%; }
+}
+
+/* Compact single-row HUD on the Home tab (mobile) */
+@media (max-width: 820px) {
+  body.home-active #hub-header {
+    flex-wrap: nowrap;
+    padding: 7px 8px 8px;
+    gap: 6px;
+  }
+  body.home-active #hub-header .brand { gap: 8px; min-width: 0; }
+  body.home-active #hub-header .brand h1 { display: none; }
+  body.home-active #hub-header .subtitle { display: none; }
+  body.home-active #hub-header .brand-title-row { gap: 0; }
+  body.home-active #hub-header .header-right-pills {
+    flex-wrap: nowrap;
+    gap: 4px;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+  body.home-active #hub-header .btn-season-pill,
+  body.home-active #hub-header #btn-season-pill,
+  body.home-active #hub-header #btn-prog-mode,
+  body.home-active #hub-header #sp-tree-pill { display: none; }
+  body.home-active #hub-header .crit-pill,
+  body.home-active #hub-header .gold-pill,
+  body.home-active #hub-header .gems-pill {
+    padding: 5px 7px;
+    font-size: 0.72rem;
+  }
+}
+@media (max-width: 380px) {
+  .pof-seg-btn { font-size: 0.66rem; }
+  .pof-seg-btn small { display: none; }
+}
+@media (min-width: 821px) {
+  #home-screen .pof-home .hero-stage-wrap { max-width: 380px; }
+  .pof-arrow-prev { left: 70px; }
+  .pof-arrow-next { right: 70px; }
+}
+@media (max-height: 700px) {
+  .pof-battle-btn { min-height: 54px; }
+  .pof-battle-lbl { font-size: 1.45rem; }
+  .rail-btn { min-height: 50px; }
+}
+
+/* v0.5.17 polish: keep the BATTLE CTA clear of the raised center nav orb; tuck the motion pill */
+#home-screen .pof-launch { padding-bottom: 22px; }
+#home-screen .pof-home .motion-pill {
+  position: absolute;
+  z-index: 8;
+  top: 44px;
+  bottom: auto;
+  left: auto;
+  right: 8px;
+  transform: none;
+  margin: 0;
+  padding: 3px 8px;
+}
+#home-screen .pof-home .pof-arrow { width: 34px; height: 48px; }
+#home-screen .pof-home .pof-arrow-prev { left: 58px; }
+#home-screen .pof-home .pof-arrow-next { right: 58px; }
+.rail-btn .rail-lbl { font-size: 0.52rem; letter-spacing: 0; }
+#home-screen .pof-home .motion-pill { top: 46px; right: auto; left: 50%; transform: translateX(-50%); }

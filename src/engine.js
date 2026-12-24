@@ -12,8 +12,8 @@ import {
   computeSkillBonuses,
   getKaelisVisualStage,
   computeGlobalCritPct,
-} from "./data.js?v=0.5.16";
-import { AIController } from "./ai.js?v=0.5.16";
+} from "./data.js?v=0.5.17";
+import { AIController } from "./ai.js?v=0.5.17";
 
 export const ROWS = 3;
 export const COLS = 5;

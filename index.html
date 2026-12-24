@@ -6,16 +6,16 @@
   <meta name="theme-color" content="#0b0e17" />
   <link rel="icon" href="data:," />
   <title>Starforge Defense — RD2 Tactical Gacha Tower Defense</title>
-  <link rel="stylesheet" href="styles.css?v=0.5.16" />
+  <link rel="stylesheet" href="styles.css?v=0.5.17" />
 </head>
 <body>
   <div id="app">
     <!-- ==================== SHARED HUB TOP BAR (HOME / DECK / SKILL TREE) ==================== -->
     <header id="hub-header" class="top-banner hub-header">
       <div class="brand">
-        <div class="brand-emblem">✦</div>
+        <div class="brand-emblem" id="hub-rank-badge" title="Player Rank">✦<span class="rank-lv" id="hub-rank-lv">Lv.1</span></div>
         <div>
-          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.16</span></div>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.17</span></div>
           <p class="subtitle">RD2 Tactical Synergy • 5 Factions • Transcendents</p>
         </div>
       </div>
@@ -29,6 +29,7 @@
         </button>
         <div class="crit-pill" id="global-crit-pill" title="Account-Wide Global Crit Damage % (+6% per Champion level across your entire roster)">💥 Crit 150%</div>
         <div class="gold-pill" id="gold-pill">🪙 1,200</div>
+        <div class="gems-pill" id="gems-pill" title="Gems (premium currency)">💎 250</div>
         <div class="sp-tree-pill" id="sp-tree-pill">⚡ 10 SP</div>
       </div>
     </header>
@@ -178,7 +179,31 @@
         <div class="lobby-stars"></div>
         <div class="lobby-vignette"></div>
       </div>
-      <div class="home-scroll">
+      <!-- v0.5.17: Plants on Fire-style side quick-action rails -->
+      <div class="pof-rail pof-rail-left" aria-label="Quick actions">
+        <button type="button" class="rail-btn rail-pass" id="btn-rail-season-pass" title="Season Pass" aria-label="Season Pass">
+          <span class="rail-ico">🎟️</span><span class="rail-badge" id="rail-pass-tier">T1</span><span class="rail-lbl">Pass</span>
+        </button>
+        <button type="button" class="rail-btn rail-bless" id="btn-rail-blessings" title="Seasonal Blessings" aria-label="Seasonal Blessings">
+          <span class="rail-ico" id="rail-bless-ico">🌸</span><span class="rail-badge" id="rail-bless-count">5</span><span class="rail-lbl">Blessings</span>
+        </button>
+        <button type="button" class="rail-btn rail-skill" id="btn-rail-skilltree" title="Faction Skill Tree" aria-label="Skill Tree">
+          <span class="rail-ico">🌳</span><span class="rail-badge" id="rail-skill-count">0</span><span class="rail-lbl">Skills</span>
+        </button>
+      </div>
+      <div class="pof-rail pof-rail-right" aria-label="Deck and settings">
+        <button type="button" class="rail-btn rail-deck" id="btn-rail-deck" title="Active Deck &amp; Synergies" aria-label="Active Deck and Synergies">
+          <span class="rail-ico">🃏</span><span class="rail-badge" id="rail-syn-count">0</span><span class="rail-lbl">Deck</span>
+        </button>
+        <button type="button" class="rail-btn rail-prog" id="btn-rail-prog" title="Switch Sandbox / Progression" aria-label="Switch Sandbox or Progression mode">
+          <span class="rail-ico" id="rail-prog-ico">🧪</span><span class="rail-lbl" id="rail-prog-lbl">Sandbox</span>
+        </button>
+        <button type="button" class="rail-btn rail-season" id="btn-rail-season" title="Rotate Season" aria-label="Rotate Season">
+          <span class="rail-ico" id="rail-season-ico">🌸</span><span class="rail-lbl">Season</span>
+        </button>
+      </div>
+
+      <div class="home-scroll pof-home">
         <!-- Hero Showcase + Active Deck + Stats -->
         <div class="home-hero-grid">
           <div class="panel hero-showcase-panel">
@@ -201,7 +226,10 @@
                 </div>
               </div>
             </div>
-            <div class="hero-thumb-rail" id="home-hero-thumbs" aria-label="Switch featured Champion"></div>
+            <button type="button" class="pof-arrow pof-arrow-prev" id="home-hero-prev" data-no-jiggle="1" aria-label="Previous deck Champion">‹</button>
+            <button type="button" class="pof-arrow pof-arrow-next" id="home-hero-next" data-no-jiggle="1" aria-label="Next deck Champion">›</button>
+            <div class="pof-stage-floor" aria-hidden="true"></div>
+            <div class="hero-thumb-rail pof-dots" id="home-hero-thumbs" aria-label="Switch featured Champion"></div>
             <button type="button" class="motion-pill" id="home-motion-pill" hidden title="Enable phone-tilt motion">📱 Motion</button>
           </div>
 
@@ -351,6 +379,26 @@
           </div>
         </div>
       </div>
+            <!-- v0.5.17: sleek mode selector + glossy BATTLE CTA -->
+        <div class="pof-launch" id="home-launch-dock">
+          <div class="pof-seg-row">
+            <div class="pof-seg pof-len-seg" id="pof-length-seg" role="group" aria-label="Match length">
+              <button type="button" class="pof-seg-btn active" data-len="blitz">⚡ Quick</button>
+              <button type="button" class="pof-seg-btn" data-len="endless">♾️ Long</button>
+            </div>
+            <div class="pof-seg pof-mode-seg" id="pof-mode-seg" role="group" aria-label="Battle mode">
+              <button type="button" class="pof-seg-btn active" data-kind="solo">⚔️ Solo</button>
+              <button type="button" class="pof-seg-btn" data-kind="coop">🤝 Co-op <small>(AI)</small></button>
+              <button type="button" class="pof-seg-btn" data-kind="pvp">👑 PvP <small>(AI)</small></button>
+            </div>
+          </div>
+          <div class="pof-sub-row" id="pof-sub-row">
+            <div class="pof-sub" id="pof-sub-solo"><span class="pof-sub-txt" id="pof-solo-desc">⚡ Quick Blitz • 10 Waves • Fast Gold</span></div>
+            <div class="pof-sub hidden" id="pof-sub-coop"></div>
+            <div class="pof-sub hidden" id="pof-sub-pvp"></div>
+          </div>
+          <button type="button" id="btn-home-battle" class="pof-battle-btn"><span class="pof-battle-shine" aria-hidden="true"></span><span class="pof-battle-lbl">⚔️ BATTLE</span><span class="pof-battle-sub" id="pof-battle-sub">Solo • Quick Blitz</span></button>
+        </div>
     </section>
 
     <!-- ==================== DECK BUILDER / LOADOUT SCREEN ==================== -->
@@ -608,6 +656,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=0.5.16"></script>
+  <script type="module" src="src/main.js?v=0.5.17"></script>
 </body>
 </html>

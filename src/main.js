@@ -26,10 +26,10 @@ import {
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
   computeSkillBonuses,
-} from "./data.js?v=0.5.16";
-import { MatchController } from "./engine.js?v=0.5.16";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.16";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.5.16";
+} from "./data.js?v=0.5.17";
+import { MatchController } from "./engine.js?v=0.5.17";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.17";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.5.17";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -48,6 +48,7 @@ function loadProgression() {
         levels: parsed.levels && typeof parsed.levels === "object" ? parsed.levels : {},
         skillRanks: parsed.skillRanks && typeof parsed.skillRanks === "object" ? parsed.skillRanks : {},
         seasonIdx: typeof parsed.seasonIdx === "number" ? parsed.seasonIdx % SEASONAL_BLESSINGS.length : 0,
+        gems: typeof parsed.gems === "number" ? parsed.gems : 250,
       };
     }
   } catch (_e) {}
@@ -59,6 +60,7 @@ function loadProgression() {
     levels: {},
     skillRanks: {},
     seasonIdx: 0,
+    gems: 250,
   };
 }
 
@@ -280,6 +282,7 @@ function showScreen(name) {
   hubHeader.classList.toggle("hidden", name === "battle");
   if (bottomNav) bottomNav.classList.toggle("hidden", name === "battle");
   document.body.classList.toggle("in-battle", name === "battle");
+  document.body.classList.toggle("home-active", name === "home");
 
   // Skill Tree lives inside the Deck tab, so keep Deck highlighted there.
   const navName = name === "skills" ? "deck" : name;
@@ -313,6 +316,10 @@ function syncHubHeader() {
   if (spTreePill) {
     spTreePill.textContent = progression.sandbox ? "⚡ ∞ SP" : "⚡ " + progression.skillPoints + " SP";
   }
+  const gemsPill = document.getElementById("gems-pill");
+  if (gemsPill) gemsPill.textContent = "💎 " + (typeof progression.gems === "number" ? progression.gems : 250).toLocaleString();
+  const rankLv = document.getElementById("hub-rank-lv");
+  if (rankLv) rankLv.textContent = "Lv." + computePlayerRank();
 }
 
 function rotateSeason() {
@@ -443,6 +450,7 @@ function renderHome() {
   homeBestCoop.textContent = "Wave " + getBestWave(STORAGE_BEST_COOP);
   homeSkillSummary.textContent = sum + " / " + max + " Ranks";
   if (homeGlobalCrit) homeGlobalCrit.textContent = computeGlobalCritPct(progression.levels) + "%";
+  renderPofHome(); // v0.5.17
 }
 
 // 2.5D Live spring physics on Home Hero Showcase (v0.5.9)
@@ -990,7 +998,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== v0.5.13: PLANTS ON FIRE-STYLE CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.5.16";
+const INFO_ASSET_V = "?v=0.5.17";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -2650,4 +2658,175 @@ window.__sf = {
 };
 
 // Boot onto the new Home Screen Hub!
+// ==================== v0.5.17: PLANTS ON FIRE-STYLE HOME HUB ====================
+let pofKind = "solo"; // solo | coop | pvp
+
+function computePlayerRank() {
+  let totalLv = 0;
+  for (const c of CHAMPIONS) if (!c.isTranscendentCard) totalLv += getCardLevel(c.id) - 1;
+  const { sum } = getTotalSkillRanks();
+  const xp = totalLv * 20 + sum * 10 + getBestWave(STORAGE_BEST_WAVE) * 5 + getBestWave(STORAGE_BEST_COOP) * 5;
+  return Math.min(30, Math.floor(xp / 100) + 1);
+}
+
+function cycleHomeHero(dir) {
+  const deckIds = loadoutState.deck.filter((id) => CHAMPION_MAP[id]);
+  if (deckIds.length < 2) return;
+  const cur = Math.max(0, deckIds.indexOf(homeFeaturedId));
+  homeFeaturedId = deckIds[(cur + dir + deckIds.length) % deckIds.length];
+  renderHome();
+}
+
+function syncPofLaunch() {
+  const len = loadoutState.soloSubMode === "endless" ? "endless" : "blitz";
+  document.querySelectorAll("#pof-length-seg .pof-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.len === len));
+  document.querySelectorAll("#pof-mode-seg .pof-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.kind === pofKind));
+  const lenSeg = document.getElementById("pof-length-seg");
+  if (lenSeg) lenSeg.classList.toggle("dimmed", pofKind !== "solo");
+  ["solo", "coop", "pvp"].forEach((k) => {
+    const el = document.getElementById("pof-sub-" + k);
+    if (el) el.classList.toggle("hidden", k !== pofKind);
+  });
+  const soloDesc = document.getElementById("pof-solo-desc");
+  if (soloDesc) soloDesc.textContent = len === "endless" ? "♾️ Endless • Survive as long as you can" : "⚡ Quick Blitz • 10 Waves • Fast Gold";
+  const sub = document.getElementById("pof-battle-sub");
+  if (sub) {
+    if (pofKind === "solo") sub.textContent = "Solo • " + (len === "endless" ? "Endless" : "Quick Blitz");
+    else if (pofKind === "coop") sub.textContent = "Co-op (AI) • " + (loadoutState.coopPartnerId === "carry" ? "Carry AI" : "Support AI");
+    else {
+      const d = loadoutState.aiDifficulty || "normal";
+      sub.textContent = "PvP (AI) • " + d.charAt(0).toUpperCase() + d.slice(1);
+    }
+  }
+}
+
+function buildPofSubPickers() {
+  // Mirror the existing Co-op partner / PvP difficulty pickers into the home launch dock.
+  const pairs = [["pof-sub-coop", "home-coop-picker"], ["pof-sub-pvp", "home-pvp-picker"]];
+  for (const [dstId, srcId] of pairs) {
+    const dst = document.getElementById(dstId);
+    const src = document.getElementById(srcId);
+    if (!dst || !src || dst.childElementCount) continue;
+    dst.classList.add("pof-mirror-picker");
+    src.querySelectorAll(".subpick-btn").forEach((orig) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "subpick-btn";
+      b.innerHTML = orig.innerHTML;
+      const key = orig.dataset.coop !== undefined ? "coop" : "pvp";
+      b.dataset[key] = orig.dataset[key];
+      b.addEventListener("click", () => { orig.click(); syncPofMirrors(); syncPofLaunch(); });
+      dst.appendChild(b);
+    });
+  }
+  syncPofMirrors();
+}
+
+function syncPofMirrors() {
+  document.querySelectorAll("#pof-sub-coop .subpick-btn").forEach((b) => {
+    const o = document.querySelector('#home-coop-picker .subpick-btn[data-coop="' + b.dataset.coop + '"]');
+    b.classList.toggle("active", !!(o && o.classList.contains("active")));
+  });
+  document.querySelectorAll("#pof-sub-pvp .subpick-btn").forEach((b) => {
+    const o = document.querySelector('#home-pvp-picker .subpick-btn[data-pvp="' + b.dataset.pvp + '"]');
+    b.classList.toggle("active", !!(o && o.classList.contains("active")));
+  });
+}
+
+function renderPofHome() {
+  const rank = computePlayerRank();
+  const rankEl = document.getElementById("hub-rank-lv");
+  if (rankEl) rankEl.textContent = "Lv." + rank;
+  const gemsEl = document.getElementById("gems-pill");
+  if (gemsEl) gemsEl.textContent = "💎 " + (typeof progression.gems === "number" ? progression.gems : 250).toLocaleString();
+  const season = getActiveSeason();
+  const passTier = document.getElementById("rail-pass-tier");
+  if (passTier) passTier.textContent = "T" + rank;
+  const blessIco = document.getElementById("rail-bless-ico");
+  if (blessIco) blessIco.textContent = season.icon || "🌸";
+  const blessCount = document.getElementById("rail-bless-count");
+  if (blessCount) blessCount.textContent = String((season.champions || []).length);
+  const railBless = document.getElementById("btn-rail-blessings");
+  if (railBless) railBless.title = season.name + " — " + season.perkText;
+  const skillCount = document.getElementById("rail-skill-count");
+  if (skillCount) skillCount.textContent = String(getTotalSkillRanks().sum);
+  const synCount = document.getElementById("rail-syn-count");
+  if (synCount) synCount.textContent = String(getActiveDeckSynergies(loadoutState.deck).length);
+  const progIco = document.getElementById("rail-prog-ico");
+  const progLbl = document.getElementById("rail-prog-lbl");
+  if (progIco) progIco.textContent = progression.sandbox ? "🧪" : "🏆";
+  if (progLbl) progLbl.textContent = progression.sandbox ? "Sandbox" : "Progress";
+  const seasonIco = document.getElementById("rail-season-ico");
+  if (seasonIco) seasonIco.textContent = season.icon || "🌸";
+  const hero = CHAMPION_MAP[homeFeaturedId];
+  if (hero && homeHeroLevel) {
+    const stars = hero.isTranscendentCard ? "✦ Transcendent" : "★ Lv." + getCardLevel(hero.id);
+    homeHeroLevel.textContent = stars;
+  }
+  syncPofMirrors();
+  syncPofLaunch();
+}
+
+(function initPofHome() {
+  buildPofSubPickers();
+  const prev = document.getElementById("home-hero-prev");
+  const next = document.getElementById("home-hero-next");
+  if (prev) prev.addEventListener("click", (e) => { e.stopPropagation(); cycleHomeHero(-1); });
+  if (next) next.addEventListener("click", (e) => { e.stopPropagation(); cycleHomeHero(1); });
+
+  const railPass = document.getElementById("btn-rail-season-pass");
+  if (railPass) railPass.addEventListener("click", () => {
+    showScreen("market");
+    requestAnimationFrame(() => {
+      const panel = document.querySelector("#market-screen .season-pass-panel");
+      if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+  const railBless = document.getElementById("btn-rail-blessings");
+  if (railBless) railBless.addEventListener("click", () => {
+    showScreen("modes");
+    requestAnimationFrame(() => {
+      const panel = document.querySelector("#modes-screen .modes-season-panel");
+      if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  });
+  const railSkill = document.getElementById("btn-rail-skilltree");
+  if (railSkill) railSkill.addEventListener("click", () => showScreen("skills"));
+  const railDeck = document.getElementById("btn-rail-deck");
+  if (railDeck) railDeck.addEventListener("click", () => showScreen("deck"));
+  const railProg = document.getElementById("btn-rail-prog");
+  if (railProg) railProg.addEventListener("click", () => btnProgMode.click());
+  const railSeason = document.getElementById("btn-rail-season");
+  if (railSeason) railSeason.addEventListener("click", () => btnSeasonPill.click());
+
+  const lenSeg = document.getElementById("pof-length-seg");
+  if (lenSeg) lenSeg.addEventListener("click", (e) => {
+    const b = e.target.closest(".pof-seg-btn");
+    if (!b) return;
+    const orig = document.querySelector('#home-solo-picker .subpick-btn[data-solo="' + b.dataset.len + '"]');
+    if (orig) orig.click();
+    else loadoutState.soloSubMode = b.dataset.len;
+    syncPofLaunch();
+  });
+  const modeSeg = document.getElementById("pof-mode-seg");
+  if (modeSeg) modeSeg.addEventListener("click", (e) => {
+    const b = e.target.closest(".pof-seg-btn");
+    if (!b) return;
+    pofKind = b.dataset.kind;
+    syncPofLaunch();
+  });
+  // Keep the dock in sync when the legacy pickers change.
+  ["home-solo-picker", "home-coop-picker", "home-pvp-picker"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", () => setTimeout(() => { syncPofMirrors(); syncPofLaunch(); }, 0));
+  });
+
+  const battle = document.getElementById("btn-home-battle");
+  if (battle) battle.addEventListener("click", () => {
+    if (pofKind === "coop") btnPlayCoop.click();
+    else if (pofKind === "pvp") btnPlayPvp.click();
+    else btnPlaySolo.click();
+  });
+})();
+
 showScreen("home");
