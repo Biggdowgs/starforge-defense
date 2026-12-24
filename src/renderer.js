@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.6";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.6";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.6";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.7";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.7";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.7";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.6";
+} from "./engine.js?v=0.6.7";
 
 const imageCache = new Map();
 
@@ -1680,6 +1680,20 @@ export class GameRenderer {
         const shPct = Math.min(1, e.shield / e.maxHp);
         ctx.fillStyle = '#fde047';
         ctx.fillRect(bx, top + bh + 1, bw * shPct, 2);
+      }
+      // v0.6.7: Crisp live HP number above each regular monster's HP bar so the per-wave HP rise is visible
+      if (!e.isBoss) {
+        const hpNow = Math.max(0, Math.ceil(e.hp));
+        const hpLbl = hpNow >= 1000000 ? (hpNow / 1000000).toFixed(1) + 'M' : hpNow >= 10000 ? (hpNow / 1000).toFixed(0) + 'K' : hpNow >= 1000 ? (hpNow / 1000).toFixed(1) + 'K' : String(hpNow);
+        ctx.font = (e.isMini ? '900 8.5px' : '800 8px') + ' sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.lineWidth = 2.6;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(7,9,15,0.92)';
+        ctx.strokeText(hpLbl, p.x, top - 1.5);
+        ctx.fillStyle = e.isMini ? '#fde047' : '#f8fafc';
+        ctx.fillText(hpLbl, p.x, top - 1.5);
       }
       if (e.isBoss && e.bossDef) {
         ctx.font = '900 9px sans-serif';

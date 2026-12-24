@@ -10,5 +10,5 @@ A browser-playable tactical cartoon tower defense game, playable on both mobile 
 - **4 One-Tap Preset Decks** or build any custom 5-Champion deck.
 - **5 Arena Boards** (*Weighted Deck*, *Apex Furnace*, *Overclock Grid*, *Quantum Core*, *Tactical Forge*).
 - **6 Commanders (Active Skills)** (*Downgrader*, *Shatter*, *Alchemist*, *Tidebreaker*, *Broker*, *Overcharger*).
-- **2 Modes:** *Quick Blitz* (10 waves with Bosses at Waves 5 & 10) and *Endless Marathon* (infinite waves with high-score tracking).
+- **2 Modes:** *Quick Blitz* (10 waves with Bosses at Waves 3, 6 & 9) and *Endless Marathon* (infinite waves with high-score tracking).
 - **Mobile + Desktop Controls:** Supports touch & mouse drag-to-merge as well as tap-to-select + tap-to-merge.

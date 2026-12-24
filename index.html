@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0e17" />
   <link rel="icon" href="data:," />
   <title>Starforge Defense — Tactical Cartoon Tower Defense</title>
-  <link rel="stylesheet" href="styles.css?v=0.6.6" />
+  <link rel="stylesheet" href="styles.css?v=0.6.7" />
 </head>
 <body>
   <div id="app">
@@ -15,7 +15,7 @@
       <div class="brand">
         <div class="brand-emblem" id="hub-rank-badge" title="Player Rank">✦<span class="rank-lv" id="hub-rank-lv">Lv.1</span></div>
         <div>
-          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.6.6</span></div>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.6.7</span></div>
           <p class="subtitle">Tactical Synergy • 5 Factions • Transcendents</p>
         </div>
       </div>
@@ -128,14 +128,14 @@
               <div class="mode-badge-top">⚡ 10 WAVES</div>
               <div class="v064-mode-ico">🔥</div>
               <h3>Quick Blitz</h3>
-              <p>Fast 3-min run • Gold &amp; XP burst</p>
+              <p>Fast 3-min run • Bosses at Waves 3, 6 &amp; 9</p>
               <button id="btn-modes-blitz" class="btn-primary mode-launch-btn">▶ PLAY BLITZ</button>
             </div>
             <div class="mode-hub-card long-card v064-compact-mode">
               <div class="mode-badge-top">♾️ ENDLESS</div>
               <div class="v064-mode-ico">👑</div>
               <h3>Long Run</h3>
-              <p>High-wave bosses • Trophy climb</p>
+              <p>Boss every 3 waves • Trophy climb</p>
               <button id="btn-modes-long" class="btn-primary mode-launch-btn long-btn">▶ PLAY LONG</button>
             </div>
           </div>
@@ -145,7 +145,7 @@
             <div class="mode-card-top">
               <div>
                 <h3>🤝 CO-OP BOSS RUSH</h3>
-                <p>Defend a shared lane beside an AI partner</p>
+                <p>Defend a shared lane beside an AI partner • Boss every 3 waves</p>
               </div>
               <span class="mode-tag">2× Board • Bonus Gold</span>
             </div>
@@ -269,7 +269,7 @@
             <button type="button" class="stage-arrow stage-arrow-prev" id="stage-prev" data-no-jiggle="1" aria-label="Previous stage">‹</button>
             <div class="stage-ribbon-text">
               <span class="stage-kicker" id="stage-kicker">Stage 1 • Sunlit Meadow</span>
-              <span class="stage-mode-name" id="stage-mode-name">⚡ Quick Blitz • 10 Waves • 2 Boss Rounds</span>
+              <span class="stage-mode-name" id="stage-mode-name">⚡ Quick Blitz • 10 Waves • 3 Bosses</span>
             </div>
             <button type="button" class="stage-arrow stage-arrow-next" id="stage-next" data-no-jiggle="1" aria-label="Next stage">›</button>
           </div>
@@ -292,7 +292,7 @@
             <div class="dio-aura" id="stage-boss-aura" aria-hidden="true"></div>
             <div class="dio-pedestal" aria-hidden="true"></div>
             <div class="dio-boss-shadow" aria-hidden="true"></div>
-            <img id="stage-boss-img" class="dio-boss" src="assets/enemies/mob-boss.png?v=0.6.6" alt="Featured Boss" />
+            <img id="stage-boss-img" class="dio-boss" src="assets/enemies/mob-boss.png?v=0.6.7" alt="Featured Boss" />
             <div class="dio-boss-chip" id="stage-boss-chip"><span id="stage-boss-name">King Chomper</span><small id="stage-boss-ability">🌋 Meteor Stomp</small></div>
             <div class="stage-dots" id="stage-dots" aria-label="Stages"></div>
           </div>
@@ -301,7 +301,7 @@
             <div class="stage-bosses-row">
               <span class="stage-bosses-lbl">👹 Bosses Ahead</span>
               <div class="stage-boss-icons" id="stage-boss-icons"></div>
-              <span class="stage-boss-rounds" id="stage-boss-rounds">👑 2 Rounds</span>
+              <span class="stage-boss-rounds" id="stage-boss-rounds">👑 3 Rounds</span>
             </div>
             <div class="stage-milestone" id="stage-milestone">
               <div class="stage-ms-track">
@@ -342,7 +342,7 @@
             <div class="hero-energy-ring" aria-hidden="true"></div>
             <div class="hero-stage-wrap" id="home-hero-stage" title="Tap to bounce or tilt to sway • tap name for Champion details">
               <div class="hero-glow"></div>
-              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg?v=0.6.6" alt="Featured Champion" />
+              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg?v=0.6.7" alt="Featured Champion" />
               <div class="hero-sheen"></div>
               <div class="hero-badge-row">
                 <span class="hero-faction-pill" id="home-hero-faction">⚙️ Engineer</span>
@@ -769,9 +769,9 @@
         <canvas id="game-canvas"></canvas>
         <!-- v0.6.5: Non-blocking BOSS ROUND intro banner -->
         <div id="boss-round-banner" class="boss-round-banner hidden" aria-live="polite">
-          <img id="boss-banner-img" class="boss-banner-img" src="assets/enemies/mob-boss.png?v=0.6.6" alt="Boss" />
+          <img id="boss-banner-img" class="boss-banner-img" src="assets/enemies/mob-boss.png?v=0.6.7" alt="Boss" />
           <div class="boss-banner-copy">
-            <div class="boss-banner-kicker" id="boss-banner-kicker">👑 BOSS ROUND • WAVE 5</div>
+            <div class="boss-banner-kicker" id="boss-banner-kicker">👑 BOSS ROUND • WAVE 3</div>
             <div class="boss-banner-name" id="boss-banner-name">King Chomper</div>
             <div class="boss-banner-desc" id="boss-banner-desc">Meteor Stomp</div>
           </div>
@@ -845,6 +845,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=0.6.6"></script>
+  <script type="module" src="src/main.js?v=0.6.7"></script>
 </body>
 </html>

@@ -26,10 +26,10 @@ import {
   TIER_KEYS,
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
-  computeSkillBonuses, UTILITY_COOLDOWNS } from "./data.js?v=0.6.6";
-import { MatchController } from "./engine.js?v=0.6.6";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.6";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.6";
+  computeSkillBonuses, UTILITY_COOLDOWNS } from "./data.js?v=0.6.7";
+import { MatchController } from "./engine.js?v=0.6.7";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.7";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.7";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -39,7 +39,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.6";
+} from "./skillWeb.js?v=0.6.7";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -1065,7 +1065,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.6";
+const INFO_ASSET_V = "?v=0.6.7";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -3008,7 +3008,7 @@ function renderPofHome() {
 const STORAGE_HOME_STAGE = "starforge_home_stage_v066";
 const STORAGE_BEST_PREFIX = "starforge_best_";
 const HOME_STAGES = [
-  { id: "blitz", num: 1, place: "Sunlit Meadow", mode: "Quick Blitz", modeIcon: "⚡", info: "10 Waves • 2 Bosses", cta: "Quick Blitz • 10 Waves", kind: "solo", bossIdx: 0, goal: 10, rounds: "👑 2 Rounds", theme: "meadow" },
+  { id: "blitz", num: 1, place: "Sunlit Meadow", mode: "Quick Blitz", modeIcon: "⚡", info: "10 Waves • 3 Bosses", cta: "Quick Blitz • 10 Waves", kind: "solo", bossIdx: 0, goal: 10, rounds: "👑 3 Rounds", theme: "meadow" },
   { id: "endless", num: 2, place: "Endless Frontier", mode: "Long Run", modeIcon: "♾️", info: "25+ Waves • Endless", cta: "Long Run • 25+ Waves", kind: "solo", bossIdx: 1, goal: 25, rounds: "👑 Endless", theme: "frontier" },
   { id: "coop", num: 3, place: "Twin Gardens", mode: "Co-op Defense", modeIcon: "🤝", info: "Partner AI • Raids", cta: "Co-op Defense • Boss Raids", kind: "coop", bossIdx: 3, goal: 20, rounds: "👑 Raids", theme: "twin" },
   { id: "pvp", num: 4, place: "Rival Arena", mode: "PvP Duel", modeIcon: "👑", info: "Rival AI • Duel", cta: "PvP Duel • Head-to-Head", kind: "pvp", bossIdx: 2, goal: 15, rounds: "👑 Rounds", theme: "arena" },
@@ -3330,13 +3330,13 @@ window.__STARFORGE_TEST__ = {
   getMatch: () => match,
   getRenderer: () => renderer,
   syncHud: () => syncHud(),
-  forceBossRound: (waveNum = 5, bossId = null) => {
+  forceBossRound: (waveNum = 3, bossId = null) => {
     if (!match || !match.player) return null;
     const eng = match.player;
     if (bossId && Array.isArray(eng.bossOrder)) {
       const idx = eng.bossOrder.findIndex((b) => b.id === bossId);
       if (idx >= 0) {
-        const targetSlot = Math.max(0, Math.floor(waveNum / 5 - 1)) % eng.bossOrder.length;
+        const targetSlot = Math.max(0, Math.floor(waveNum / 3 - 1)) % eng.bossOrder.length;
         const tmp = eng.bossOrder[targetSlot];
         eng.bossOrder[targetSlot] = eng.bossOrder[idx];
         eng.bossOrder[idx] = tmp;

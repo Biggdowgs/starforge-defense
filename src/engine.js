@@ -7,6 +7,10 @@ import {
   SP_UPGRADE_COSTS,
   BOSS_TYPES,
   getBossForWave,
+  BOSS_WAVE_INTERVAL,
+  isBossWaveNumber,
+  getNextBossWaveNumber,
+  getWaveHpScale,
   COOP_PARTNERS,
   PVP_AI_DECKS,
   getActiveDeckSynergies,
@@ -14,9 +18,9 @@ import {
   getKaelisVisualStage,
   computeGlobalCritPct,
   UTILITY_COOLDOWNS,
-} from "./data.js?v=0.6.6";
-import { AIController } from "./ai.js?v=0.6.6";
-import { computeWebBonuses } from "./skillWeb.js?v=0.6.6";
+} from "./data.js?v=0.6.7";
+import { AIController } from "./ai.js?v=0.6.7";
+import { computeWebBonuses } from "./skillWeb.js?v=0.6.7";
 
 export const ROWS = 3;
 export const COLS = 5;
@@ -223,8 +227,8 @@ export class GameEngine {
   }
 
   getNextBossInfo() {
-    const isBossWave = this.wave % 5 === 0;
-    const nextBossWave = isBossWave ? this.wave : Math.ceil(this.wave / 5) * 5;
+    const isBossWave = isBossWaveNumber(this.wave);
+    const nextBossWave = getNextBossWaveNumber(this.wave);
     const wavesUntil = isBossWave ? 0 : nextBossWave - this.wave;
     const activeBoss = this.getActiveBoss();
     const bossDef = activeBoss ? activeBoss.bossDef : this.getBossDefForWave(nextBossWave);
@@ -1073,8 +1077,8 @@ export class GameEngine {
     this.inWave = true;
     this.waveSpawned = 0;
     this.spawnAcc = 0;
-    const isBossWave = this.wave % 5 === 0;
-    // v0.6.5: Dedicated Boss Round every 5 waves — Boss marches out immediately with a light 3-mob escort
+    const isBossWave = isBossWaveNumber(this.wave);
+    // v0.6.7: Dedicated Boss Round every 3 waves — Boss marches out immediately with a light 3-mob escort
     this.waveTotal = isBossWave ? 4 : 12 + Math.min(24, this.wave * 2);
     this.spawnInterval = isBossWave ? 0.85 : Math.max(0.32, 0.92 - this.wave * 0.025);
 
@@ -1086,26 +1090,16 @@ export class GameEngine {
       this.bannerTimer = 0;
     } else {
       this.bossBanner = null;
-      this.showBanner("⚔️ Wave " + this.wave + " incoming!", 1.8);
+      this.showBanner("⚔️ Wave " + this.wave + " • Monster HP ×" + getWaveHpScale(this.wave).toFixed(1) + " incoming!", 1.8);
     }
   }
 
   spawnEnemy(forceBoss = false, isPressure = false) {
     const w = this.wave;
-    // Difficult-but-plausible 3-phase scaling:
-    // Waves 1-4: Smooth onboarding (1.24x/wave) so Starter 5 builds chains reliably
-    // Waves 5-10 (Blitz climax): Tighter pressure (1.27x/wave) punishing unmerged boards
-    // Waves 11+: Steep Endless/Co-op scaling (1.29x -> 1.32x) demanding multiplicative synergies + Skill Tree
-    let hpScale;
-    if (w <= 4) {
-      hpScale = Math.pow(1.24, w - 1);
-    } else if (w <= 10) {
-      hpScale = Math.pow(1.24, 3) * Math.pow(1.27, w - 4);
-    } else if (w <= 18) {
-      hpScale = Math.pow(1.24, 3) * Math.pow(1.27, 6) * Math.pow(1.29, w - 10);
-    } else {
-      hpScale = Math.pow(1.24, 3) * Math.pow(1.27, 6) * Math.pow(1.29, 8) * Math.pow(1.32, w - 18);
-    }
+    // v0.6.7: Every wave clearly raises monster HP (shared getWaveHpScale curve).
+    // Waves 1-2 stay approachable for Lv.1 1★ starters; Wave 3 first Boss is a real test;
+    // Waves 4+ ramp steeply so merging, upgrading & Skill Web boosts really matter.
+    const hpScale = getWaveHpScale(w);
 
     const isBoss = forceBoss && !isPressure;
     const isMini = !isBoss && !isPressure && this.waveSpawned > 0 && this.waveSpawned % 6 === 0;
@@ -1240,7 +1234,7 @@ export class GameEngine {
         if (this.spawnAcc >= this.spawnInterval) {
           this.spawnAcc -= this.spawnInterval;
           this.waveSpawned++;
-          const isBossSpawn = this.wave % 5 === 0 && this.waveSpawned === 1;
+          const isBossSpawn = isBossWaveNumber(this.wave) && this.waveSpawned === 1;
           this.spawnEnemy(isBossSpawn);
         }
       } else if (this.enemies.length === 0) {
@@ -1259,7 +1253,7 @@ export class GameEngine {
       if (this.spawnAcc >= this.spawnInterval) {
         this.spawnAcc -= this.spawnInterval;
         this.waveSpawned++;
-        const isBossSpawn = this.wave % 5 === 0 && this.waveSpawned === 1;
+        const isBossSpawn = isBossWaveNumber(this.wave) && this.waveSpawned === 1;
         this.spawnEnemy(isBossSpawn);
       }
     }
