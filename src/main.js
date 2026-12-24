@@ -26,10 +26,10 @@ import {
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
   computeSkillBonuses,
-} from "./data.js?v=0.5.14";
-import { MatchController } from "./engine.js?v=0.5.14";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.14";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.14";
+} from "./data.js?v=0.5.15";
+import { MatchController } from "./engine.js?v=0.5.15";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.15";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.15";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -990,7 +990,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== v0.5.13: PLANTS ON FIRE-STYLE CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.5.14";
+const INFO_ASSET_V = "?v=0.5.15";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1496,6 +1496,8 @@ function startBattle(forcedModeId = null) {
   else btnBoardSkill.classList.add("hidden");
 
   buildUpgradeBar();
+  closeBattleUpgradePopup();
+  hideFieldInspector();
   syncHud();
   lastTs = performance.now();
   cancelAnimationFrame(rafId);
@@ -1505,6 +1507,7 @@ function startBattle(forcedModeId = null) {
 
 function resetInteraction() {
   uiState.selectedIdx = -1;
+  hideFieldInspector();
   uiState.dragFromIdx = -1;
   uiState.dragMoved = false;
   uiState.targetingMode = null;
@@ -1525,7 +1528,8 @@ function buildUpgradeBar() {
       '<span class="upg-lv">Lv.1</span>' +
       '<span class="upg-cost">100 SP</span>';
     btn.addEventListener("click", () => {
-      if (match && match.player.upgradeChampion(id)) syncHud();
+      // v0.5.15: open the In-Battle Upgrade Popup instead of spending SP instantly
+      openBattleUpgradePopup(id);
     });
     upgradeBar.appendChild(btn);
   }
@@ -1577,6 +1581,9 @@ function syncHud() {
     btn.classList.toggle("can-afford", Boolean(cost && eng.sp >= cost));
     btn.classList.toggle("maxed", !cost);
   });
+  // v0.5.15: keep open popups in sync with live SP / levels / buffs
+  if (battleUpgradeChampId) renderBattleUpgradePopup();
+  renderFieldInspector();
 }
 
 function showResultModal() {
@@ -1636,7 +1643,11 @@ function loop(ts) {
   if (match && !paused && match.status === "playing") {
     match.update(rawDt * speedMult);
     syncHud();
-    if (match.status !== "playing" && !resultShown) showResultModal();
+    if (match.status !== "playing" && !resultShown) {
+      closeBattleUpgradePopup();
+      hideFieldInspector();
+      showResultModal();
+    }
   }
   if (match && renderer) {
     // GameRenderer exposes draw(); render() kept as an alias for safety.
@@ -1644,6 +1655,328 @@ function loop(ts) {
     else if (typeof renderer.render === "function") renderer.render(match, uiState);
   }
   rafId = requestAnimationFrame(loop);
+}
+
+
+// ==================== v0.5.15: IN-BATTLE READABILITY POPUPS ====================
+const battleUpgradeModal = document.getElementById("battle-upgrade-modal");
+const battleUpgradeCard = document.getElementById("battle-upgrade-card");
+const fieldInspector = document.getElementById("field-inspector");
+let battleUpgradeChampId = null;
+let inspectorUid = null;
+let inspectorHtml = "";
+
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+}
+
+function factionOf(c) {
+  return FACTION_MAP[c.factionId] || { name: c.faction || "", icon: "" };
+}
+
+function pctTxt(x) {
+  return Math.round(x * 100) + "%";
+}
+
+function resizeBattleCanvas() {
+  if (renderer && typeof renderer.resize === "function") renderer.resize();
+}
+
+// Reference stats for one copy of this Champion at a given in-match level (1★ base copy).
+function inMatchRefStats(c, lv) {
+  const cardLv = getCardLevel(c.isTranscendentCard ? c.baseId : c.id);
+  let progMult = 1 + Math.max(0, cardLv - 1) * 0.03;
+  if (cardLv >= 10) progMult *= c.transcendentId ? 1.2 : 1.25;
+  const atk = c.baseDamage * progMult * (1 + (lv - 1) * 0.22);
+  const rate = c.fireRate;
+  return { atk, rate, dps: atk * rate, mult: 1 + (lv - 1) * 0.22 };
+}
+
+function perkLines(c) {
+  return (c.perks || []).map((p, i) => {
+    const m = /^Lv\.(\d+)\s*:\s*(.*)$/.exec(p);
+    return { lv: m ? Number(m[1]) : i + 1, text: m ? m[2] : p };
+  });
+}
+
+function renderBattleUpgradePopup() {
+  if (!match || !battleUpgradeChampId) return;
+  const eng = match.player;
+  const id = battleUpgradeChampId;
+  const c = CHAMPION_MAP[id];
+  if (!c) return;
+  const f = factionOf(c);
+  const lv = eng.levels[id] || 1;
+  const cost = eng.getUpgradeCost(id);
+  const isMax = !cost;
+  const nextLv = isMax ? lv : lv + 1;
+  const cur = inMatchRefStats(c, lv);
+  const nxt = inMatchRefStats(c, nextLv);
+  const onBoard = eng.grid.filter((u) => u && u.id === id);
+  const lines = perkLines(c);
+
+  const abilities = lines
+    .map((p) => {
+      const cls = p.lv === lv ? "current" : !isMax && p.lv === nextLv ? "next" : p.lv > lv ? "locked" : "";
+      const tag = p.lv === lv ? " ◀ active" : !isMax && p.lv === nextLv ? " ◀ unlocks next" : "";
+      return '<li class="' + cls + '"><b>Lv.' + p.lv + ":</b> " + escHtml(p.text) + tag + "</li>";
+    })
+    .join("");
+
+  const statCol = (label, s, cls) =>
+    '<div class="bu-lv-col ' + cls + '"><div class="bu-lv-title">' + label + "</div>" +
+    '<div class="bu-stat"><span>⚔️ ATK</span><b>' + fmtNum(s.atk, 1) + "</b></div>" +
+    '<div class="bu-stat"><span>⏱️ Fire Rate</span><b>' + fmtNum(s.rate, 2) + "/s</b></div>" +
+    '<div class="bu-stat"><span>💥 Est. DPS</span><b>' + fmtNum(s.dps, 1) + "</b></div>" +
+    '<div class="bu-stat"><span>📈 Lv. Mult</span><b>×' + fmtNum(s.mult, 2) + "</b></div></div>";
+
+  let deltas = "";
+  if (!isMax) {
+    const dAtk = nxt.atk - cur.atk;
+    const dDps = nxt.dps - cur.dps;
+    deltas =
+      '<div class="bu-deltas">' +
+      '<span class="bu-delta">⚔️ ATK +' + fmtNum(dAtk, 1) + " (+" + Math.round((dAtk / cur.atk) * 100) + "%)</span>" +
+      '<span class="bu-delta">💥 DPS +' + fmtNum(dDps, 1) + " (+" + Math.round((dDps / cur.dps) * 100) + "%)</span>" +
+      '<span class="bu-delta">📈 +22% base ATK per level</span>' +
+      "</div>";
+  }
+
+  const boardTxt = onBoard.length
+    ? "On board now: " + onBoard.length + " cop" + (onBoard.length === 1 ? "y" : "ies") + " (" + onBoard.map((u) => u.star + "★").join(", ") + ") — every copy of her levels up together."
+    : "Not on the board yet — the upgrade applies to every copy you summon or merge.";
+
+  let btnLabel;
+  let disabled = false;
+  if (isMax) {
+    btnLabel = "✦ MAX Lv.5";
+    disabled = true;
+  } else if (eng.sp < cost) {
+    btnLabel = "Need " + cost + " SP for Lv." + nextLv + " (have " + Math.floor(eng.sp) + ")";
+    disabled = true;
+  } else {
+    btnLabel = "Upgrade to Lv." + nextLv + " (" + cost + " SP)";
+  }
+
+  battleUpgradeCard.style.setProperty("--fc", c.color || "#38bdf8");
+  battleUpgradeCard.innerHTML =
+    '<button class="bu-close" id="bu-close" aria-label="Close">✕</button>' +
+    '<div class="bu-head">' +
+    '<img class="bu-thumb" src="' + getChampionSprite(id, c.isTranscendentCard ? 7 : 5) + '" alt="' + escHtml(c.name) + '" />' +
+    '<div><div class="bu-name">' + escHtml(c.name) + "</div>" +
+    '<div class="bu-badges"><span class="bu-badge faction">' + escHtml((f.icon ? f.icon + " " : "") + (f.name || c.faction)) + "</span>" +
+    '<span class="bu-badge">' + escHtml(c.role || "") + "</span>" +
+    '<span class="bu-badge">In-Match Lv.' + lv + (isMax ? " (MAX)" : "") + "</span></div></div></div>" +
+    '<p class="bu-desc">' + escHtml(c.summary || "") + (c.starNotes ? " <i>" + escHtml(c.starNotes) + "</i>" : "") + "</p>" +
+    '<div class="bu-section-title">✨ Abilities & SP Upgrade Perks</div>' +
+    '<ul class="bu-abilities">' + abilities + "</ul>" +
+    '<div class="bu-section-title">⬆ ' + (isMax ? "Current Level" : "Lv." + lv + " → Lv." + nextLv) + ' <span style="font-weight:600;text-transform:none;color:#94a3b8;">(1★ base copy)</span></div>' +
+    '<div class="bu-levels">' + statCol("Now • Lv." + lv, cur, "cur") + (isMax ? "" : '<div class="bu-arrow">➜</div>' + statCol("Next • Lv." + nextLv, nxt, "next")) + "</div>" +
+    deltas +
+    '<div class="bu-onboard">' + escHtml(boardTxt) + "</div>" +
+    '<div class="bu-actions"><button class="bu-upgrade-btn" id="bu-upgrade"' + (disabled ? " disabled" : "") + ">" + btnLabel + "</button></div>" +
+    '<div class="bu-sp-note">Your SP: ⚡ ' + Math.floor(eng.sp) + (isMax ? "" : " • tap again to keep upgrading") + "</div>";
+
+  battleUpgradeCard.querySelector("#bu-close").addEventListener("click", closeBattleUpgradePopup);
+  const upBtn = battleUpgradeCard.querySelector("#bu-upgrade");
+  upBtn.addEventListener("click", () => {
+    if (match && match.player.upgradeChampion(id)) {
+      syncHud();
+      renderBattleUpgradePopup();
+    }
+  });
+}
+
+function openBattleUpgradePopup(id) {
+  if (!match || match.status !== "playing") return;
+  battleUpgradeChampId = id;
+  battleUpgradeModal.classList.add("battle-upgrade-overlay");
+  battleUpgradeModal.classList.remove("hidden");
+  renderBattleUpgradePopup();
+}
+
+function closeBattleUpgradePopup() {
+  battleUpgradeChampId = null;
+  battleUpgradeModal.classList.add("hidden");
+}
+
+battleUpgradeModal.addEventListener("click", (ev) => {
+  if (ev.target === battleUpgradeModal) closeBattleUpgradePopup();
+});
+
+// Live combat stats for a unit standing on tile idx (mirrors engine fireUnit / update math).
+function liveUnitStats(eng, idx) {
+  const u = eng.grid[idx];
+  const def = CHAMPION_MAP[u.id];
+  const lv = eng.levels[u.id] || 1;
+  const stats = (eng.synergy && eng.synergy.unitStats && eng.synergy.unitStats[idx]) || { speedMult: 1, dmgMult: 1, critChance: 0.08 };
+  const progLv = eng.cardLv(u.id);
+  let progMult = 1 + Math.max(0, progLv - 1) * 0.03;
+  if (progLv >= 10) progMult *= def.transcendentId ? 1.2 : 1.25;
+  if (u.id === "coin-sprite" && progLv >= 6) progMult *= 1.2;
+  if (u.id === "iron-striker" && progLv >= 9) progMult *= 1.25;
+  if (u.id === "nyxara-blade" && progLv >= 3) progMult *= 1.25;
+  let flatBonus = 0;
+  let maxBoardStar = 1;
+  if (eng.frostlingBankedAtk > 0) {
+    for (const cell of eng.grid) if (cell && cell.star > maxBoardStar) maxBoardStar = cell.star;
+    if (u.star >= maxBoardStar || u.id === "isolde-solace") {
+      const statExplode = u.id === "isolde-solace" && eng.activeDeckSynergies.has("stat-explosion") ? 1.35 : 1.0;
+      flatBonus += eng.frostlingBankedAtk * statExplode;
+    }
+  }
+  if (u.id === "isolde-solace" && eng.isoldeOvercharge > 0) {
+    const ocRate = ((lv >= 2 ? 6.5 : 4.8) + (lv - 1) * 1.8) * (progLv >= 3 ? 1.25 : 1.0);
+    flatBonus += eng.isoldeOvercharge * ocRate;
+  }
+  let atk = (def.baseDamage * progMult * (1 + (u.star - 1) * 0.32) * (1 + (lv - 1) * 0.22) + flatBonus) * stats.dmgMult;
+  if (u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") atk += eng.ravelleBonusDmg || 0;
+  else if (u.id === "cassia-combo") {
+    const comboScale = (lv >= 4 ? 0.27 : lv >= 2 ? 0.22 : 0.18) * (1 + (u.star - 1) * 0.25) * (progLv >= 3 ? 1.2 : 1.0);
+    atk *= 1 + (eng.cassiaCombo || 0) * comboScale;
+  } else if (u.id === "solenne-pyra" || u.id === "t-solenne-pyra") {
+    const isT = u.id === "t-solenne-pyra";
+    const maxHeatBonus = isT ? (lv >= 4 ? 3.1 : 2.2) : lv >= 4 ? 2.4 : 1.7;
+    atk *= 1 + ((u.heatStacks || 0) / 10) * maxHeatBonus;
+  }
+  const globalHaste = (eng.overchargerBuffTimer > 0 ? 1.6 : 1.0) * (eng.mintaraHasteTimer > 0 ? 1.15 : 1.0);
+  const unitHaste = globalHaste * stats.speedMult * (u.speedBuffTimer > 0 ? 1.45 : 1.0);
+  const aps = def.fireRate * (1 + (u.star - 1) * 0.48) * unitHaste;
+
+  let crit = stats.critChance;
+  if (progLv >= 10 && !def.transcendentId) crit += 0.1;
+  if (u.id === "spark-link" && (u.star >= 5 || lv >= 5)) crit += 0.22;
+  if (u.id === "spark-link" && progLv >= 9) crit += 0.15;
+  if (u.id === "mimelle-jinx" && progLv >= 9) crit += 0.15;
+  if (u.id === "iron-striker" && progLv >= 9) crit += 0.15;
+  if (u.id === "nyxara-blade" && progLv >= 9) crit += 0.15;
+  if (u.id === "ravelle-nocturne" && progLv >= 6) crit += 0.15;
+  if (u.id === "t-ravelle-nocturne" && progLv >= 9) crit += 0.15;
+  if ((u.id === "ravelle-nocturne" || u.id === "t-ravelle-nocturne") && lv >= 4) crit += u.id === "t-ravelle-nocturne" ? 0.2 : 0.15;
+  if (u.id === "cassia-combo" && lv >= 5 && eng.cassiaCombo >= 15) crit += 0.15;
+  if (u.id === "cassia-combo" && progLv >= 9) crit += Math.min(0.2, (eng.cassiaCombo || 0) * 0.01);
+  crit = Math.min(0.95, crit);
+  let critMult = (eng.globalCritMult || 1.5) + (stats.critDmgBonus || 0);
+  const avgHit = atk * (1 + crit * (critMult - 1));
+  return { atk, aps, dps: avgHit * aps, crit, critMult, stats };
+}
+
+function activeUnitBuffs(eng, idx, stats) {
+  const u = eng.grid[idx];
+  const def = CHAMPION_MAP[u.id];
+  const buffs = [];
+  const r = Math.floor(idx / 5);
+  const c = idx % 5;
+  if (u.id === "kaelis-gearhart" || u.id === "t-kaelis-gearhart") {
+    const chain = stats.kaelisChainSize || 1;
+    buffs.push("⚙️ Connected Gears ×" + chain);
+  }
+  if (eng.boardId === "apex-furnace" && r === 1 && c >= 1 && c <= 3) buffs.push("🔥 Apex Furnace tile +35% ATK");
+  if (eng.boardId === "overclock-grid" && (r === 0 || r === 2) && (c === 0 || c === 4)) buffs.push("⚡ Overclock Grid tile +20% Speed");
+  const board = ARENA_BOARDS.find((b) => b.id === eng.boardId);
+  for (const syn of eng.activeDeckSynergyDefs || []) {
+    if ((syn.groups || []).some((g) => g.includes(u.id))) buffs.push((syn.icon ? syn.icon + " " : "✦ ") + syn.name);
+  }
+  if (eng.season && eng.blessedSet && eng.blessedSet.has(u.id)) {
+    const sb = [];
+    if (eng.season.atkBonus) sb.push("+" + pctTxt(eng.season.atkBonus) + " ATK");
+    if (eng.season.speedBonus) sb.push("+" + pctTxt(eng.season.speedBonus) + " Speed");
+    buffs.push((eng.season.icon ? eng.season.icon + " " : "🌸 ") + "Blessed" + (sb.length ? " " + sb.join(", ") : ""));
+  }
+  const fBonus = (def.factionId && eng.skillBonuses && eng.skillBonuses[def.factionId]) || null;
+  if (fBonus && (fBonus.atk || fBonus.speed || fBonus.crit)) {
+    const parts = [];
+    if (fBonus.atk) parts.push("+" + pctTxt(fBonus.atk) + " ATK");
+    if (fBonus.speed) parts.push("+" + pctTxt(fBonus.speed) + " Speed");
+    if (fBonus.crit) parts.push("+" + pctTxt(fBonus.crit) + " Crit");
+    buffs.push("🌳 Skill Tree " + parts.join(", "));
+  }
+  if (u.speedBuffTimer > 0) buffs.push("💨 Haste burst +45% Speed");
+  if (eng.overchargerBuffTimer > 0) buffs.push("⚡ Overcharge +60% Speed");
+  if (eng.mintaraHasteTimer > 0) buffs.push("🔋 Mintara haste +15% Speed");
+  if (stats.dmgMult && Math.abs(stats.dmgMult - 1) > 0.005) buffs.push("Total ATK ×" + fmtNum(stats.dmgMult, 2));
+  if (stats.speedMult && Math.abs(stats.speedMult - 1) > 0.005) buffs.push("Total Speed ×" + fmtNum(stats.speedMult, 2));
+  return buffs;
+}
+
+function starPerkKeyFor(star) {
+  if (star >= 7) return 7;
+  if (star >= 5) return 5;
+  if (star >= 3) return 3;
+  if (star >= 2) return 2;
+  return 1;
+}
+
+function unitAbilityHtml(u) {
+  const c = CHAMPION_MAP[u.id];
+  const perkMap = STAR_TIER_PERKS[u.id] || {};
+  const key = starPerkKeyFor(u.star);
+  const unlocked = [1, 2, 3, 5, 7].filter((k) => k <= key).map((k) => perkMap[k]).filter(Boolean);
+  const cur = perkMap[key];
+  let html = "<b>✨ " + escHtml((cur && cur.trait) || c.role || "Ability") + ":</b> " + escHtml((cur && cur.text) || c.summary || "");
+  if (c.isTranscendentCard) {
+    const mode = (TRANSCENDENT_MODES[u.id] || []).find((m) => m.id === u.tMode);
+    if (mode) html += "<br/><b>✦ Mode:</b> " + escHtml(mode.name + (mode.desc ? " — " + mode.desc : ""));
+    if (TRANSCENDENT_TIER_TEXT[u.id]) html += "<br/>" + escHtml(TRANSCENDENT_TIER_TEXT[u.id]);
+  }
+  const earlier = unlocked.filter((p) => p !== cur).map((p) => p.trait);
+  if (earlier.length) html += '<br/><span style="color:#94a3b8;">Also active: ' + escHtml(earlier.join(" • ")) + "</span>";
+  const lv = match ? match.player.levels[u.id] || 1 : 1;
+  const spPerk = perkLines(c).filter((p) => p.lv <= lv).pop();
+  if (spPerk) html += "<br/><b>⬆ Lv." + spPerk.lv + " perk:</b> " + escHtml(spPerk.text);
+  return html;
+}
+
+function renderFieldInspector() {
+  if (!match || !renderer) return hideFieldInspector();
+  const eng = match.player;
+  const idx = uiState.selectedIdx;
+  const u = idx >= 0 ? eng.grid[idx] : null;
+  if (!u || match.status !== "playing" || uiState.targetingMode) return hideFieldInspector();
+  inspectorUid = u.uid;
+  const c = CHAMPION_MAP[u.id];
+  const f = factionOf(c);
+  const live = liveUnitStats(eng, idx);
+  const buffs = activeUnitBuffs(eng, idx, live.stats);
+  const lv = eng.levels[u.id] || 1;
+  const isKaelis = u.id === "kaelis-gearhart";
+  const starLabel = isKaelis ? u.star + "★ • ⚙️ " + (live.stats.kaelisChainSize || 1) + " Gear" + ((live.stats.kaelisChainSize || 1) === 1 ? "" : "s") : u.star + "★";
+  const html =
+    '<button class="fi-close" id="fi-close" aria-label="Close inspector">✕</button>' +
+    '<div class="fi-head"><img class="fi-thumb" src="' + getChampionSprite(u.id, u.star) + '" alt="' + escHtml(c.name) + '" />' +
+    '<div><div class="fi-name">' + escHtml(c.name) + "</div>" +
+    '<div class="fi-meta"><span class="fi-pill faction">' + escHtml((f.icon ? f.icon + " " : "") + (f.name || c.faction)) + "</span>" +
+    '<span class="fi-pill star">' + starLabel + "</span>" +
+    '<span class="fi-pill">In-Match Lv.' + lv + "</span>" +
+    '<span class="fi-pill">' + escHtml(c.role || "") + "</span></div></div></div>" +
+    '<div class="fi-stats">' +
+    '<div class="fi-stat"><span class="k">⚔️ ATK</span><span class="v">' + fmtNum(live.atk, 1) + "</span></div>" +
+    '<div class="fi-stat"><span class="k">⏱️ Fire Rate</span><span class="v">' + fmtNum(live.aps, 2) + "/s</span></div>" +
+    '<div class="fi-stat"><span class="k">💥 Est. DPS</span><span class="v">' + fmtNum(live.dps, 1) + "</span></div>" +
+    '<div class="fi-stat"><span class="k">🎯 Crit</span><span class="v">' + pctTxt(live.crit) + "</span></div>" +
+    "</div>" +
+    '<div class="fi-buffs">' + (buffs.length ? buffs.map((b) => '<span class="fi-buff">' + escHtml(b) + "</span>").join("") : '<span class="fi-buff none">No active battlefield buffs</span>') + "</div>" +
+    '<div class="fi-ability">' + unitAbilityHtml(u) + "</div>" +
+    '<div class="fi-hint">Tap a matching Champion to merge • drag onto a match to merge • tap her again or empty space to close</div>';
+  if (html === inspectorHtml && !fieldInspector.classList.contains("hidden")) return;
+  const wasHidden = fieldInspector.classList.contains("hidden");
+  inspectorHtml = html;
+  fieldInspector.style.setProperty("--fc", c.color || "#38bdf8");
+  fieldInspector.innerHTML = html;
+  fieldInspector.classList.remove("hidden");
+  fieldInspector.querySelector("#fi-close").addEventListener("click", () => {
+    uiState.selectedIdx = -1;
+    hideFieldInspector();
+  });
+  if (wasHidden) resizeBattleCanvas();
+}
+
+function hideFieldInspector() {
+  inspectorUid = null;
+  if (!fieldInspector || fieldInspector.classList.contains("hidden")) return;
+  fieldInspector.classList.add("hidden");
+  inspectorHtml = "";
+  resizeBattleCanvas();
 }
 
 // ==================== CANVAS POINTER & DRAG-DROP ====================
@@ -1660,6 +1993,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   const idx = renderer.hitTestTile(pt.x, pt.y, match.modeId);
   if (idx < 0) {
     uiState.selectedIdx = -1;
+    renderFieldInspector();
     return;
   }
 
@@ -1685,6 +2019,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   if (uiState.selectedIdx >= 0 && uiState.selectedIdx !== idx && eng.canMerge(uiState.selectedIdx, idx)) {
     eng.merge(uiState.selectedIdx, idx);
     uiState.selectedIdx = -1;
+    hideFieldInspector();
     syncHud();
     return;
   }
@@ -1696,6 +2031,7 @@ canvas.addEventListener("pointerdown", (ev) => {
     uiState.dragMoved = false;
   } else {
     uiState.selectedIdx = -1;
+    renderFieldInspector();
   }
 });
 
@@ -1718,10 +2054,16 @@ canvas.addEventListener("pointerup", (ev) => {
   if (dropIdx >= 0 && dropIdx !== fromIdx && eng.canMerge(fromIdx, dropIdx)) {
     eng.merge(fromIdx, dropIdx);
     uiState.selectedIdx = -1;
+    hideFieldInspector();
     syncHud();
   } else if (!uiState.dragMoved) {
     uiState.selectedIdx = uiState.selectedIdx === fromIdx ? -1 : fromIdx;
+    renderFieldInspector();
   }
+});
+
+canvas.addEventListener("pointercancel", () => {
+  uiState.dragFromIdx = -1;
 });
 
 // ==================== NAVIGATION & MODE HUB EVENTS ====================
@@ -1825,6 +2167,8 @@ function exitBattleTo(target) {
   rafId = 0;
   match = null;
   renderer = null;
+  closeBattleUpgradePopup();
+  hideFieldInspector();
   paused = false;
   resultModal.classList.add("hidden");
   showScreen(target);

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0e17" />
   <link rel="icon" href="data:," />
   <title>Starforge Defense — RD2 Tactical Gacha Tower Defense</title>
-  <link rel="stylesheet" href="styles.css?v=0.5.14" />
+  <link rel="stylesheet" href="styles.css?v=0.5.15" />
 </head>
 <body>
   <div id="app">
@@ -15,7 +15,7 @@
       <div class="brand">
         <div class="brand-emblem">✦</div>
         <div>
-          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.14</span></div>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.15</span></div>
           <p class="subtitle">RD2 Tactical Synergy • 5 Factions • Transcendents</p>
         </div>
       </div>
@@ -541,6 +541,9 @@
         <canvas id="game-canvas"></canvas>
       </main>
 
+      <!-- v0.5.15: Compact On-Field Unit Inspector (docked below the arena, never covers the grid) -->
+      <div id="field-inspector" class="field-inspector hidden" role="dialog" aria-label="On-field Champion inspector"></div>
+
       <!-- Action Bar: Summon + Commander + Quantum Core -->
       <div class="action-bar">
         <button id="btn-summon" class="btn-summon">
@@ -584,6 +587,11 @@
       </div>
     </div>
 
+    <!-- ==================== v0.5.15: IN-BATTLE UPGRADE POPUP ==================== -->
+    <div id="battle-upgrade-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="In-battle Champion upgrade">
+      <div class="modal-card battle-upgrade-card" id="battle-upgrade-card"></div>
+    </div>
+
     <!-- ==================== VICTORY / GAME OVER MODAL ==================== -->
     <div id="result-modal" class="modal hidden" role="dialog" aria-modal="true">
       <div class="modal-card result-modal-card">
@@ -600,6 +608,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=0.5.14"></script>
+  <script type="module" src="src/main.js?v=0.5.15"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Starforge Defense v0.5.14 — Per-Outfit-Photo Anatomical Soft-Body Jiggle Zones
+// Starforge Defense v0.5.15 — Per-Outfit-Photo Anatomical Soft-Body Jiggle Zones
 // Every individual portrait (all 85 _s1, _s3, _s5, _s7, and _sT JPGs at 240x460)
 // has its own measured bust (left & right), face-guard, hair, and hip coordinates
 // in true source-image UV space (u: 0..1 left->right, v: 0..1 top->bottom).

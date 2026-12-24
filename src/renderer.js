@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.14";
-import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.14";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.5.14";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.15";
+import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.15";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.5.15";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.5.14";
+} from "./engine.js?v=0.5.15";
 
 const imageCache = new Map();
 
@@ -45,7 +45,7 @@ export class GameRenderer {
     this.width = 400;
     this.height = 500;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    // v0.5.14: per-tile planted-feet upper-body/bust & hair jiggle springs for battle Chibis
+    // v0.5.15: per-tile planted-feet upper-body/bust & hair jiggle springs for battle Chibis
     this.chibiSprings = new Map();
     this._lastSpringT = 0;
     this._frameDt = 1 / 60;
@@ -561,7 +561,7 @@ export class GameRenderer {
       skewX += 0.07 * Math.sin(sp * 18) * Math.exp(-sp * 5.5);
     }
 
-    // v0.5.14: Live per-tile elastic upper-body / bust & hair jiggle spring
+    // v0.5.15: Live per-tile elastic upper-body / bust & hair jiggle spring
     // Triggers on EVERY attack/cast, summon/merge landing, AND live phone tilt/shake!
     let springScaleX = 1;
     let springScaleY = 1;

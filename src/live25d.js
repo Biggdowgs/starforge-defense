@@ -6,7 +6,7 @@
 // left-bust, right-bust, hair, and hip damped springs while her face, eyes,
 // background, and frame remain 100% steady and distortion-free.
 
-import { getJiggleZone, resolveJiggleZoneKey } from "./jiggleZones.js?v=0.5.14";
+import { getJiggleZone, resolveJiggleZoneKey } from "./jiggleZones.js?v=0.5.15";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 

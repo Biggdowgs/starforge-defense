@@ -3687,3 +3687,192 @@ button.chip.compact-chip { width: auto; display: inline-flex; align-items: cente
 .compact-config { margin: 6px 0; gap: 6px; }
 .collection-panel { padding: 8px 10px; }
 .collection-head h2 { font-size: 14px; }
+
+/* ==================== v0.5.15: IN-BATTLE READABILITY POPUPS ==================== */
+.modal.battle-upgrade-overlay {
+  background: rgba(5, 7, 13, 0.62);
+  backdrop-filter: blur(2px);
+  z-index: 60;
+}
+.battle-upgrade-card {
+  position: relative;
+  max-width: 380px;
+  padding: 14px 14px 12px;
+  border: 1.5px solid rgba(245, 185, 66, 0.55);
+  background: linear-gradient(180deg, #141a2b 0%, #0b0e17 100%);
+  overflow-y: auto;
+}
+.bu-close, .fi-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  line-height: 1;
+}
+.bu-head { display: flex; gap: 10px; align-items: center; padding-right: 32px; }
+.bu-thumb {
+  width: 62px;
+  height: 62px;
+  border-radius: 12px;
+  object-fit: cover;
+  object-position: top;
+  border: 2px solid var(--fc, #38bdf8);
+  flex-shrink: 0;
+}
+.bu-name { font-size: 17px; font-weight: 900; color: #f8fafc; line-height: 1.15; }
+.bu-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.bu-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border);
+  color: #cbd5e1;
+}
+.bu-badge.faction { color: var(--fc, #38bdf8); border-color: var(--fc, #38bdf8); }
+.bu-desc { font-size: 12px; line-height: 1.4; color: #cbd5e1; margin: 9px 0 6px; }
+.bu-section-title {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold-bright, #f5b942);
+  margin: 8px 0 4px;
+}
+.bu-abilities { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.bu-abilities li {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #dbe3ef;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.bu-abilities li.current { border-left: 3px solid #38bdf8; }
+.bu-abilities li.next { border-left: 3px solid #4ade80; background: rgba(74, 222, 128, 0.09); color: #ecfdf5; }
+.bu-abilities li.locked { opacity: 0.55; }
+.bu-levels {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+.bu-lv-col {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.bu-lv-col.next { border-color: rgba(74, 222, 128, 0.6); }
+.bu-lv-title { font-size: 11px; font-weight: 900; color: #f8fafc; margin-bottom: 3px; }
+.bu-lv-col.next .bu-lv-title { color: #4ade80; }
+.bu-arrow { font-size: 18px; color: var(--gold-bright, #f5b942); font-weight: 900; }
+.bu-stat { display: flex; justify-content: space-between; font-size: 11.5px; color: #cbd5e1; padding: 1px 0; }
+.bu-stat b { color: #f8fafc; }
+.bu-deltas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.bu-delta {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+.bu-onboard { font-size: 10.5px; color: #94a3b8; margin-top: 5px; }
+.bu-actions { margin-top: 10px; display: flex; gap: 8px; }
+.bu-upgrade-btn {
+  flex: 1;
+  padding: 11px 10px;
+  border-radius: 11px;
+  border: none;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  color: #1a1205;
+  background: linear-gradient(180deg, #fde047, #f5b942);
+  box-shadow: 0 3px 0 #a16207;
+}
+.bu-upgrade-btn:disabled {
+  cursor: default;
+  color: #94a3b8;
+  background: #1e2433;
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+.bu-sp-note { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 6px; }
+
+.field-inspector {
+  position: relative;
+  flex-shrink: 0;
+  margin: 0 6px 4px;
+  padding: 7px 9px 7px;
+  border-radius: 11px;
+  border: 1.5px solid var(--fc, #38bdf8);
+  background: linear-gradient(180deg, rgba(20, 26, 43, 0.98), rgba(9, 12, 20, 0.98));
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.45);
+  color: #e2e8f0;
+  max-height: 34dvh;
+  overflow-y: auto;
+}
+.field-inspector.hidden { display: none; }
+.fi-close { width: 26px; height: 26px; font-size: 12px; top: 6px; right: 6px; }
+.fi-head { display: flex; gap: 8px; align-items: center; padding-right: 30px; }
+.fi-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  object-fit: cover;
+  object-position: top;
+  border: 2px solid var(--fc, #38bdf8);
+  flex-shrink: 0;
+}
+.fi-name { font-size: 13.5px; font-weight: 900; color: #f8fafc; line-height: 1.1; }
+.fi-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.fi-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border);
+}
+.fi-pill.star { color: #fde047; border-color: rgba(253, 224, 71, 0.5); }
+.fi-pill.faction { color: var(--fc, #38bdf8); border-color: var(--fc, #38bdf8); }
+.fi-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+.fi-stat {
+  text-align: center;
+  border-radius: 7px;
+  padding: 3px 2px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.fi-stat .k { display: block; font-size: 9px; color: #94a3b8; font-weight: 800; }
+.fi-stat .v { display: block; font-size: 12.5px; color: #f8fafc; font-weight: 900; }
+.fi-buffs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.fi-buff {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+.fi-buff.none { background: rgba(255, 255, 255, 0.04); color: #94a3b8; border-color: var(--border); }
+.fi-ability { font-size: 11px; line-height: 1.35; margin-top: 5px; color: #dbe3ef; }
+.fi-ability b { color: var(--gold-bright, #f5b942); }
+.fi-hint { font-size: 9.5px; color: #94a3b8; margin-top: 3px; }
