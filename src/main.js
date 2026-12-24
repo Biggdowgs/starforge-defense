@@ -25,10 +25,10 @@ import {
   TIER_KEYS,
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
-  computeSkillBonuses, UTILITY_COOLDOWNS } from "./data.js?v=0.6.4";
-import { MatchController } from "./engine.js?v=0.6.4";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.4";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.4";
+  computeSkillBonuses, UTILITY_COOLDOWNS } from "./data.js?v=0.6.5";
+import { MatchController } from "./engine.js?v=0.6.5";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.5";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.5";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -38,7 +38,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.4";
+} from "./skillWeb.js?v=0.6.5";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -245,6 +245,12 @@ const hudCmdCd = document.getElementById("hud-cmd-cd");
 const btnBoardSkill = document.getElementById("btn-board-skill");
 const hudBoardCd = document.getElementById("hud-board-cd");
 const statusBanner = document.getElementById("status-banner");
+const bossPreviewStrip = document.getElementById("boss-preview-strip");
+const bossRoundBanner = document.getElementById("boss-round-banner");
+const bossBannerImg = document.getElementById("boss-banner-img");
+const bossBannerKicker = document.getElementById("boss-banner-kicker");
+const bossBannerName = document.getElementById("boss-banner-name");
+const bossBannerDesc = document.getElementById("boss-banner-desc");
 const upgradeBar = document.getElementById("upgrade-bar");
 const btnSpeed = document.getElementById("btn-speed");
 const btnPause = document.getElementById("btn-pause");
@@ -1057,7 +1063,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.4";
+const INFO_ASSET_V = "?v=0.6.5";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1634,6 +1640,46 @@ function syncHud() {
     }
   }
 
+  // v0.6.5: Upcoming Boss preview strip
+  if (bossPreviewStrip && eng.getNextBossInfo) {
+    const bi = eng.getNextBossInfo();
+    if (bi && bi.bossDef) {
+      bossPreviewStrip.classList.remove("hidden");
+      bossPreviewStrip.classList.toggle("is-boss-wave", bi.isBossWave);
+      if (bi.isBossWave) {
+        bossPreviewStrip.innerHTML =
+          '<span class="bp-tag">👑 BOSS ROUND</span><span>' +
+          bi.bossDef.icon + " " + bi.bossDef.name + " — " + bi.bossDef.abilityName +
+          "</span>";
+      } else {
+        const wLbl = bi.wavesUntil === 1 ? "Next Wave" : "in " + bi.wavesUntil + " waves";
+        bossPreviewStrip.innerHTML =
+          '<span class="bp-tag">👑 Boss ' + wLbl + "</span><span>" +
+          bi.bossDef.icon + " " + bi.bossDef.name + " (" + bi.bossDef.abilityName + ")" +
+          "</span>";
+      }
+    } else {
+      bossPreviewStrip.classList.add("hidden");
+    }
+  }
+
+  // v0.6.5: Snappy non-blocking BOSS ROUND banner
+  if (bossRoundBanner) {
+    const bb = eng.bossBanner;
+    if (bb && bb.bossDef) {
+      bossRoundBanner.style.setProperty("--boss-accent", bb.bossDef.color || "#f97316");
+      if (bossBannerImg && bossBannerImg.getAttribute("src") !== bb.bossDef.sprite) {
+        bossBannerImg.src = bb.bossDef.sprite;
+      }
+      if (bossBannerKicker) bossBannerKicker.textContent = "👑 BOSS ROUND • WAVE " + bb.wave;
+      if (bossBannerName) bossBannerName.textContent = bb.bossDef.icon + " " + bb.bossDef.name;
+      if (bossBannerDesc) bossBannerDesc.textContent = bb.bossDef.abilityName + ": " + bb.bossDef.abilityDesc;
+      bossRoundBanner.classList.remove("hidden");
+    } else {
+      bossRoundBanner.classList.add("hidden");
+    }
+  }
+
   if (eng.bannerText) {
     statusBanner.textContent = eng.bannerText;
     statusBanner.classList.remove("hidden");
@@ -1663,10 +1709,12 @@ function showResultModal() {
 
   const won = match.status === "victory";
   const webB = computeWebBonuses(progression.webRanks);
-  const rawGold = match.wave * 50 + eng.kills * 2 + (won ? 280 : 0);
+  const rawGold = match.wave * 50 + eng.kills * 2 + (won ? 280 : 0) + (eng.bossBountyGold || 0);
   const goldEarned = Math.round(rawGold * (1 + (webB.global.goldGain || 0)));
+  const gemsEarned = eng.bossBountyGems || 0;
   const spEarned = Math.max(1, Math.floor(match.wave / 2) + (won ? 3 : 0));
   progression.gold += goldEarned;
+  if (gemsEarned > 0) progression.gems = (typeof progression.gems === "number" ? progression.gems : 250) + gemsEarned;
   progression.skillPoints += spEarned;
   saveProgression();
 
@@ -1683,7 +1731,9 @@ function showResultModal() {
   resultStats.innerHTML =
     '<div class="stat-box"><div class="val">' + match.wave + '</div><div class="lbl">Wave</div></div>' +
     '<div class="stat-box"><div class="val">+' + goldEarned + ' 🪙</div><div class="lbl">Gold</div></div>' +
-    '<div class="stat-box"><div class="val">+' + spEarned + ' ⚡</div><div class="lbl">Skill Pts</div></div>';
+    (gemsEarned > 0
+      ? '<div class="stat-box"><div class="val">+' + gemsEarned + ' 💎</div><div class="lbl">Boss Bounty</div></div>'
+      : '<div class="stat-box"><div class="val">+' + spEarned + ' ⚡</div><div class="lbl">Skill Pts</div></div>');
 
   const entries = Object.entries(eng.damageByChamp).sort((a, b) => b[1] - a[1]);
   const maxDmg = Math.max(1, entries[0] ? entries[0][1] : 1);
@@ -2216,6 +2266,11 @@ canvas.addEventListener("pointerdown", (ev) => {
   }
 
   if (eng.grid[idx]) {
+    if (eng.isTileFrozen && eng.isTileFrozen(idx)) {
+      eng.showBanner("❄️ Frozen Champion — cannot merge until ice thaws!", 1.4);
+      syncHud();
+      return;
+    }
     uiState.dragFromIdx = idx;
     uiState.dragX = pt.x;
     uiState.dragY = pt.y;
@@ -2948,3 +3003,33 @@ function renderPofHome() {
 })();
 
 showScreen("home");
+
+
+// v0.6.5: Clean read/test hook for verification
+window.__STARFORGE_TEST__ = {
+  getMatch: () => match,
+  getRenderer: () => renderer,
+  syncHud: () => syncHud(),
+  forceBossRound: (waveNum = 5, bossId = null) => {
+    if (!match || !match.player) return null;
+    const eng = match.player;
+    if (bossId && Array.isArray(eng.bossOrder)) {
+      const idx = eng.bossOrder.findIndex((b) => b.id === bossId);
+      if (idx >= 0) {
+        const targetSlot = Math.max(0, Math.floor(waveNum / 5 - 1)) % eng.bossOrder.length;
+        const tmp = eng.bossOrder[targetSlot];
+        eng.bossOrder[targetSlot] = eng.bossOrder[idx];
+        eng.bossOrder[idx] = tmp;
+      }
+    }
+    eng.enemies = [];
+    eng.bossTelegraphs = [];
+    eng.tileFreeze.fill(0);
+    eng.tileScorch.fill(0);
+    match.wave = waveNum;
+    eng.startWave(waveNum);
+    eng.update(0.05);
+    syncHud();
+    return eng.getActiveBoss();
+  },
+};

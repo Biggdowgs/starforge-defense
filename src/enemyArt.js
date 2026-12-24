@@ -7,7 +7,7 @@ const INK = '#07090f';
 const HATCH = 'rgba(226,232,240,0.16)';
 
 export function getEnemyKind(e) {
-  if (e.isBoss) return 'boss-' + (e.bossDef ? e.bossDef.id : 'chaos-knight');
+  if (e.isBoss) return 'boss-' + (e.bossDef ? e.bossDef.id : 'king-chomper');
   if (e.isMini) return 'miniboss';
   if (e.isRunner) return 'runner';
   if (e.isTank) return 'tank';
@@ -432,26 +432,38 @@ export function drawEnemyCreature(ctx, e, p, r, time, angle) {
 // ---------------------------------------------------------------------------
 // v0.6.1: Cartoon battle monster & boss cutouts (assets/enemies/*.png)
 // ---------------------------------------------------------------------------
-const MOB_V = '?v=0.6.4';
+const MOB_V = '?v=0.6.5';
 const MOB_SPRITES = {
   imp: 'mob-imp', runner: 'mob-runner', tank: 'mob-tank', swarm: 'mob-swarm', elite: 'mob-elite', boss: 'mob-boss',
+  'boss-king-chomper': 'mob-boss',
+  'boss-glacier-golem': 'boss-glacier',
+  'boss-hexweaver': 'boss-hexweaver',
+  'boss-slime-monarch': 'boss-slime',
 };
 const MOB_IMAGES = {};
 const MOB_VARIANTS = new Map(); // tinted / silhouette caches
 // Sprite box size relative to the enemy draw radius r (content ~90% of the 256px box).
-const MOB_SCALE = { imp: 5.6, runner: 6.0, tank: 5.4, swarm: 5.6, elite: 5.2, boss: 4.4 };
+const MOB_SCALE = {
+  imp: 5.6, runner: 6.0, tank: 5.4, swarm: 5.6, elite: 5.2, boss: 4.4,
+  'boss-king-chomper': 4.5, 'boss-glacier-golem': 4.55, 'boss-hexweaver': 4.55, 'boss-slime-monarch': 4.5,
+};
 const MOB_AURA = {
   imp: '#fb7185', runner: '#22d3ee', tank: '#a78bfa', swarm: '#4ade80', elite: '#c084fc',
 };
 const BOSS_STYLE = {
-  'chaos-knight': { aura: '#a855f7', ring: '#c084fc', tint: 'rgba(168,85,247,0.16)' },
-  'star-eater': { aura: '#ec4899', ring: '#f0abfc', tint: 'rgba(236,72,153,0.16)' },
-  'solar-warden': { aura: '#f59e0b', ring: '#fde047', tint: 'rgba(251,191,36,0.18)' },
+  'king-chomper': { aura: '#f97316', ring: '#fbbf24', tint: null },
+  'glacier-golem': { aura: '#38bdf8', ring: '#bae6fd', tint: null },
+  'hexweaver': { aura: '#a855f7', ring: '#e879f9', tint: null },
+  'slime-monarch': { aura: '#22c55e', ring: '#2dd4bf', tint: null },
 };
 const MOB_BOX = { x0: 12 / 256, y0: 12 / 256, x1: 244 / 256, y1: 244 / 256 };
 
 export function getMobSpriteKey(e) {
-  if (e.isBoss) return 'boss';
+  if (e.isBoss) {
+    const bk = 'boss-' + (e.bossDef ? e.bossDef.id : 'king-chomper');
+    return MOB_SPRITES[bk] ? bk : 'boss';
+  }
+  if (e.isMiniSlime) return 'swarm';
   if (e.isMini) return 'elite';
   if (e.isRunner) return 'runner';
   if (e.isTank) return 'tank';
@@ -517,7 +529,8 @@ export function getMobSpriteTop(e, r) {
   if (!mobReady(MOB_IMAGES[key])) return null;
   const size = getMobSpriteSize(e, r);
   const feet = r * 0.95;
-  return feet - size * (MOB_BOX.y1 - MOB_BOX.y0) - (key === 'boss' || key === 'elite' ? r * 0.15 : 0);
+  const isBossKey = key === 'boss' || key.startsWith('boss-');
+  return feet - size * (MOB_BOX.y1 - MOB_BOX.y0) - (isBossKey || key === 'elite' ? r * 0.15 : 0);
 }
 
 function drawMobSprite(ctx, e, p, r, time, angle) {
@@ -530,16 +543,17 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
   const slowed = e.slowTimer > 0;
   const size = getMobSpriteSize(e, r);
   const feet = p.y + r * 0.95;
-  const bossStyle = key === 'boss' ? (BOSS_STYLE[e.bossDef ? e.bossDef.id : 'chaos-knight'] || BOSS_STYLE['chaos-knight']) : null;
+  const isBossKey = key === 'boss' || key.startsWith('boss-');
+  const bossStyle = isBossKey ? (BOSS_STYLE[e.bossDef ? e.bossDef.id : 'king-chomper'] || BOSS_STYLE['king-chomper']) : null;
   const aura = bossStyle ? bossStyle.aura : (MOB_AURA[key] || '#fb7185');
-  const bold = key === 'boss' || key === 'elite';
+  const bold = isBossKey || key === 'elite';
 
   // Facing: flip horizontally when travelling left.
   const faceLeft = Math.cos(angle) < -0.15;
 
   // March phase (frozen enemies stop bouncing).
   const speedMul = frozen ? 0 : slowed ? 0.55 : 1;
-  let freq = key === 'runner' ? 15 : key === 'tank' ? 6.2 : key === 'swarm' ? 8.5 : key === 'boss' ? 4.6 : key === 'elite' ? 7 : 9.5;
+  let freq = key === 'runner' ? 15 : key === 'tank' ? 6.2 : key === 'swarm' ? 8.5 : isBossKey ? 4.6 : key === 'elite' ? 7 : 9.5;
   const t = time * freq * (speedMul || 0.0001) + phase;
   const step = Math.abs(Math.sin(t));
   let hop = 0, lean = 0, sx = 1, sy = 1, sway = 0;
@@ -556,7 +570,7 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
     hop = step * r * 0.2;
     sx = 1 + 0.05 * Math.cos(t * 2); sy = 1 - 0.05 * Math.cos(t * 2);
     sway = Math.sin(t) * 0.06;
-  } else if (key === 'boss') {
+  } else if (isBossKey) {
     hop = (0.5 + 0.5 * Math.sin(t)) * r * 0.32 + r * 0.12; // commanding float
     sway = Math.sin(t * 0.5) * 0.05;
     sy = 1 + 0.02 * Math.sin(t);
@@ -606,7 +620,7 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
   if (bold) {
     ctx.save();
     ctx.translate(p.x, feet); ctx.scale(1, 0.3);
-    ctx.rotate(time * (key === 'boss' ? 1.2 : -1.6) + phase);
+    ctx.rotate(time * (isBossKey ? 1.2 : -1.6) + phase);
     ctx.lineWidth = 2.2 / 0.3 * 0.3;
     ctx.setLineDash([ringRx * 0.35, ringRx * 0.22]);
     ctx.globalAlpha = 0.75;
@@ -634,9 +648,9 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
   ctx.rotate(lean + sway);
   ctx.scale(sx, sy);
   let src = img;
-  if (bossStyle) src = mobVariant(key, 'tint:' + (e.bossDef ? e.bossDef.id : 'chaos-knight'), bossStyle.tint);
-  if (e.isPressure && key !== 'boss') src = mobVariant(key, 'tint:pressure', 'rgba(232,121,249,0.18)');
-  const floatUp = key === 'boss' || key === 'elite' ? r * 0.15 : 0;
+  if (bossStyle && bossStyle.tint) src = mobVariant(key, 'tint:' + (e.bossDef ? e.bossDef.id : 'king-chomper'), bossStyle.tint);
+  if (e.isPressure && !isBossKey) src = mobVariant(key, 'tint:pressure', 'rgba(232,121,249,0.18)');
+  const floatUp = isBossKey || key === 'elite' ? r * 0.15 : 0;
   ctx.translate(0, -floatUp);
   const dx = -size / 2, dy = -size * MOB_BOX.y1;
   ctx.drawImage(src, dx, dy, size, size);
@@ -648,6 +662,30 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
     ctx.drawImage(mobVariant(key, 'crimson'), dx, dy, size, size);
     ctx.globalAlpha = Math.max(0, hf - 0.35) / 0.65 * 0.55;
     ctx.drawImage(mobVariant(key, 'white'), dx, dy, size, size);
+    ctx.restore();
+  }
+  if (isBossKey && e.bossShieldTimer > 0 && e.shield > 0) {
+    ctx.save();
+    const shR = size * 0.56;
+    const shY = -size * 0.46;
+    const pulseS = 1 + 0.04 * Math.sin(time * 8);
+    const sg = ctx.createRadialGradient(-shR * 0.25, shY - shR * 0.25, shR * 0.1, 0, shY, shR * pulseS);
+    sg.addColorStop(0, 'rgba(236, 254, 255, 0.42)');
+    sg.addColorStop(0.55, 'rgba(45, 212, 191, 0.22)');
+    sg.addColorStop(1, 'rgba(74, 222, 128, 0.52)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(0, shY, shR * pulseS, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2.6;
+    ctx.shadowColor = '#2dd4bf';
+    ctx.shadowBlur = 12;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath();
+    ctx.ellipse(-shR * 0.34, shY - shR * 0.34, shR * 0.18, shR * 0.1, -0.6, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
   if (frozen || slowed) {
@@ -700,4 +738,10 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
     ctx.restore();
   }
   return true;
+}
+
+export function getBossSpriteImage(bossId) {
+  const key = 'boss-' + (bossId || 'king-chomper');
+  const img = MOB_IMAGES[key] || MOB_IMAGES.boss;
+  return mobReady(img) ? img : null;
 }

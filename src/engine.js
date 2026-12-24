@@ -6,6 +6,7 @@ import {
   MODES,
   SP_UPGRADE_COSTS,
   BOSS_TYPES,
+  getBossForWave,
   COOP_PARTNERS,
   PVP_AI_DECKS,
   getActiveDeckSynergies,
@@ -13,9 +14,9 @@ import {
   getKaelisVisualStage,
   computeGlobalCritPct,
   UTILITY_COOLDOWNS,
-} from "./data.js?v=0.6.4";
-import { AIController } from "./ai.js?v=0.6.4";
-import { computeWebBonuses } from "./skillWeb.js?v=0.6.4";
+} from "./data.js?v=0.6.5";
+import { AIController } from "./ai.js?v=0.6.5";
+import { computeWebBonuses } from "./skillWeb.js?v=0.6.5";
 
 export const ROWS = 3;
 export const COLS = 5;
@@ -92,7 +93,7 @@ export function getTileCenter(idx, bounds = SOLO_BOARD_BOUNDS) {
 let nextEntityId = 1;
 
 export class GameEngine {
-  constructor({ deck, boardId, commanderId, modeId, side = 'solo', boardBounds = SOLO_BOARD_BOUNDS, trackPoints = TRACK_POINTS, hooks = {}, cardLevels = {}, skillRanks = {}, webRanks = {}, season = null }) {
+  constructor({ deck, boardId, commanderId, modeId, side = 'solo', boardBounds = SOLO_BOARD_BOUNDS, trackPoints = TRACK_POINTS, hooks = {}, cardLevels = {}, skillRanks = {}, webRanks = {}, season = null, bossOrder = null }) {
     this.deck = [...deck];
     this.boardId = boardId;
     this.commanderId = commanderId;
@@ -128,6 +129,15 @@ export class GameEngine {
     this.modeDef = MODES.find((m) => m.id === modeId) || MODES[0];
 
     this.grid = new Array(ROWS * COLS).fill(null);
+    // v0.6.5: Dedicated Boss Rounds, shuffled 4-boss rotation, tile debuffs & cast telegraphs
+    this.bossOrder = Array.isArray(bossOrder) && bossOrder.length > 0 ? bossOrder : GameEngine.createShuffledBossOrder();
+    this.tileFreeze = new Float32Array(ROWS * COLS);
+    this.tileScorch = new Float32Array(ROWS * COLS);
+    this.bossTelegraphs = [];
+    this.bossBanner = null;
+    this.bossesDefeated = 0;
+    this.bossBountyGold = 0;
+    this.bossBountyGems = 0;
     this.levels = Object.fromEntries(this.deck.map((id) => [id, 1]));
     this.damageByChamp = Object.fromEntries(this.deck.map((id) => [id, 0]));
 
@@ -184,6 +194,41 @@ export class GameEngine {
 
   enemyPos(e) {
     return getTrackPosition(e.t, e.trackPoints || this.trackPoints);
+  }
+
+  static createShuffledBossOrder() {
+    const arr = [...BOSS_TYPES];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  isTileFrozen(idx) {
+    return idx >= 0 && idx < this.tileFreeze.length && this.tileFreeze[idx] > 0;
+  }
+
+  getBossDefForWave(w = this.wave) {
+    return getBossForWave(w, this.bossOrder);
+  }
+
+  getActiveBoss() {
+    for (const e of this.enemies) {
+      if (!e.dead && e.isBoss && e.bossDef) return e;
+    }
+    return null;
+  }
+
+  getNextBossInfo() {
+    const isBossWave = this.wave % 5 === 0;
+    const nextBossWave = isBossWave ? this.wave : Math.ceil(this.wave / 5) * 5;
+    const wavesUntil = isBossWave ? 0 : nextBossWave - this.wave;
+    const activeBoss = this.getActiveBoss();
+    const bossDef = activeBoss ? activeBoss.bossDef : this.getBossDefForWave(nextBossWave);
+    return { nextBossWave, wavesUntil, bossDef, isBossWave, activeBoss };
   }
 
   champPerkRank(id) {
@@ -374,6 +419,7 @@ export class GameEngine {
   }
 
   canMerge(fromIdx, toIdx) {
+    if (this.isTileFrozen(fromIdx) || this.isTileFrozen(toIdx)) return false;
     const action = this.getMergeActionType(fromIdx, toIdx);
     if (!action) return false;
     // v0.6.2: utility actions on cooldown are not mergeable (AI respects this too)
@@ -383,6 +429,7 @@ export class GameEngine {
   }
 
   merge(fromIdx, toIdx) {
+    if (this.isTileFrozen(fromIdx) || this.isTileFrozen(toIdx)) return false;
     const action = this.getMergeActionType(fromIdx, toIdx);
     if (!action) return false;
     const utilKey = this.utilityKeyForAction(action);
@@ -735,6 +782,10 @@ export class GameEngine {
   swapTiles(idxA, idxB) {
     if (this.boardId !== "quantum-core" || this.boardSkillCd > 0) return false;
     if (idxA === idxB || idxA < 0 || idxB < 0) return false;
+    if (this.isTileFrozen(idxA) || this.isTileFrozen(idxB)) {
+      this.showBanner("❄️ Frozen tiles cannot be swapped!", 1.4);
+      return false;
+    }
     const tmp = this.grid[idxA];
     this.grid[idxA] = this.grid[idxB];
     this.grid[idxB] = tmp;
@@ -1023,13 +1074,18 @@ export class GameEngine {
     this.waveSpawned = 0;
     this.spawnAcc = 0;
     const isBossWave = this.wave % 5 === 0;
-    this.waveTotal = isBossWave ? 10 + Math.min(18, this.wave) : 12 + Math.min(24, this.wave * 2);
-    this.spawnInterval = Math.max(0.32, 0.92 - this.wave * 0.025);
+    // v0.6.5: Dedicated Boss Round every 5 waves — Boss marches out immediately with a light 3-mob escort
+    this.waveTotal = isBossWave ? 4 : 12 + Math.min(24, this.wave * 2);
+    this.spawnInterval = isBossWave ? 0.85 : Math.max(0.32, 0.92 - this.wave * 0.025);
 
     if (isBossWave) {
-      const bossType = BOSS_TYPES[Math.floor((this.wave / 5 - 1) % BOSS_TYPES.length)];
-      this.showBanner("⚠️ BOSS WAVE " + this.wave + ": " + bossType.name + " — " + bossType.abilityDesc, 4.0);
+      const bossType = this.getBossDefForWave(this.wave);
+      this.bossBanner = { bossDef: bossType, wave: this.wave, t: 0, dur: 2.7 };
+      this.spawnAcc = this.spawnInterval; // spawn Boss immediately on next tick
+      this.bannerText = "";
+      this.bannerTimer = 0;
     } else {
+      this.bossBanner = null;
       this.showBanner("⚔️ Wave " + this.wave + " incoming!", 1.8);
     }
   }
@@ -1082,13 +1138,13 @@ export class GameEngine {
       spReward = Math.round(spReward * 2.5);
       color = "#eab308";
     } else if (isBoss) {
-      bossDef = BOSS_TYPES[Math.floor((w / 5 - 1) % BOSS_TYPES.length)];
-      maxHp = Math.round(maxHp * (10.5 + w * 0.55));
-      speed *= 0.50;
-      radius = 0.035;
-      spReward = Math.round(100 + w * 12);
+      bossDef = this.getBossDefForWave(w);
+      maxHp = Math.round(maxHp * (11.0 + w * 0.58));
+      speed *= 0.46;
+      radius = 0.036;
+      spReward = Math.round(130 + w * 16);
       color = bossDef.color;
-      if (w >= 15) initShield = Math.round(maxHp * 0.14);
+      if (w >= 15) initShield = Math.round(maxHp * 0.12);
     }
 
     this.enemies.push({
@@ -1112,7 +1168,12 @@ export class GameEngine {
       animPhase: Math.random() * Math.PI * 2,
       hitFlash: 0,
       bossDef,
-      bossTimer: bossDef ? bossDef.abilityInterval * 0.75 : 0,
+      bossTimer: bossDef ? (bossDef.firstCastDelay || 3.5) : 0,
+      bossCastMax: bossDef ? (bossDef.firstCastDelay || 3.5) : 1,
+      bossShieldTimer: 0,
+      bossShieldAmount: 0,
+      pendingTelegraph: null,
+      isMiniSlime: false,
       slowTimer: 0,
       slowFactor: 0,
       freezeTimer: 0,
@@ -1160,6 +1221,14 @@ export class GameEngine {
       this.bannerTimer = Math.max(0, this.bannerTimer - dt);
       if (this.bannerTimer === 0) this.bannerText = "";
     }
+    if (this.bossBanner) {
+      this.bossBanner.t += dt;
+      if (this.bossBanner.t >= this.bossBanner.dur) this.bossBanner = null;
+    }
+    for (let ti = 0; ti < this.tileFreeze.length; ti++) {
+      if (this.tileFreeze[ti] > 0) this.tileFreeze[ti] = Math.max(0, this.tileFreeze[ti] - dt);
+      if (this.tileScorch[ti] > 0) this.tileScorch[ti] = Math.max(0, this.tileScorch[ti] - dt);
+    }
 
     // Wave spawning
     if (!externalWaveControl) {
@@ -1171,7 +1240,7 @@ export class GameEngine {
         if (this.spawnAcc >= this.spawnInterval) {
           this.spawnAcc -= this.spawnInterval;
           this.waveSpawned++;
-          const isBossSpawn = this.wave % 5 === 0 && this.waveSpawned === this.waveTotal;
+          const isBossSpawn = this.wave % 5 === 0 && this.waveSpawned === 1;
           this.spawnEnemy(isBossSpawn);
         }
       } else if (this.enemies.length === 0) {
@@ -1190,7 +1259,7 @@ export class GameEngine {
       if (this.spawnAcc >= this.spawnInterval) {
         this.spawnAcc -= this.spawnInterval;
         this.waveSpawned++;
-        const isBossSpawn = this.wave % 5 === 0 && this.waveSpawned === this.waveTotal;
+        const isBossSpawn = this.wave % 5 === 0 && this.waveSpawned === 1;
         this.spawnEnemy(isBossSpawn);
       }
     }
@@ -1231,17 +1300,41 @@ export class GameEngine {
         e.t += e.speed * (1 - slow) * dt;
       }
 
+      if (e.bossShieldTimer > 0) {
+        e.bossShieldTimer = Math.max(0, e.bossShieldTimer - dt);
+        if (e.bossShieldTimer === 0 && e.bossShieldAmount > 0) {
+          e.shield = Math.max(0, e.shield - e.bossShieldAmount);
+          e.bossShieldAmount = 0;
+        }
+      }
+
       if (e.isBoss && e.bossDef && e.freezeTimer <= 0) {
-        e.bossTimer -= dt;
-        if (e.bossTimer <= 0) {
-          e.bossTimer = e.bossDef.abilityInterval;
-          this.triggerBossAbility(e);
+        if (e.pendingTelegraph) {
+          e.pendingTelegraph.t += dt;
+          if (e.pendingTelegraph.t >= e.pendingTelegraph.dur) {
+            const tele = e.pendingTelegraph;
+            e.pendingTelegraph = null;
+            this.bossTelegraphs = this.bossTelegraphs.filter((x) => x !== tele);
+            this.executeBossAbility(e, tele);
+            e.bossTimer = e.bossDef.abilityInterval;
+            e.bossCastMax = e.bossDef.abilityInterval;
+          }
+        } else {
+          e.bossTimer -= dt;
+          if (e.bossTimer <= 0) {
+            e.bossTimer = 0;
+            this.beginBossTelegraph(e);
+          }
         }
       }
 
       if (e.t >= 1) {
         e.dead = true;
-        const loss = e.isBoss ? 2 : 1;
+        if (e.pendingTelegraph) {
+          this.bossTelegraphs = this.bossTelegraphs.filter((x) => x !== e.pendingTelegraph);
+          e.pendingTelegraph = null;
+        }
+        const loss = e.isBoss ? Math.min(Math.max(1, this.lives), 2) : 1;
         if (this.hooks.onLeak) {
           this.hooks.onLeak(this, loss);
         } else {
@@ -1262,6 +1355,7 @@ export class GameEngine {
     for (let i = 0; i < this.grid.length; i++) {
       const u = this.grid[i];
       if (!u) continue;
+      if (this.tileFreeze[i] > 0) continue; // v0.6.5: Frozen Champions cannot attack or tick abilities
       const def = CHAMPION_MAP[u.id];
       const lv = this.levels[u.id] || 1;
       const stats = this.synergy.unitStats[i] || { speedMult: 1, dmgMult: 1, critChance: 0.08 };
@@ -1394,7 +1488,8 @@ export class GameEngine {
         }
       }
 
-      const unitHaste = globalHaste * stats.speedMult * (u.speedBuffTimer > 0 ? 1.45 : 1.0);
+      const scorchMult = this.tileScorch[i] > 0 ? 0.65 : 1.0;
+      const unitHaste = globalHaste * stats.speedMult * (u.speedBuffTimer > 0 ? 1.45 : 1.0) * scorchMult;
       const starRateBoost = 1 + (u.star - 1) * 0.48;
       u.cd -= dt * def.fireRate * starRateBoost * unitHaste;
       if (u.cd <= 0 && visibleEnemies.length > 0) {
@@ -1881,6 +1976,21 @@ export class GameEngine {
       const spGain = e.spReward * (this.alchemistBuffTimer > 0 ? 2 : 1);
       this.sp += spGain;
 
+      if (e.isBoss) {
+        if (e.pendingTelegraph) {
+          this.bossTelegraphs = this.bossTelegraphs.filter((x) => x !== e.pendingTelegraph);
+          e.pendingTelegraph = null;
+        }
+        this.bossesDefeated++;
+        const goldBounty = 75 + this.wave * 10;
+        const gemBounty = Math.max(1, Math.floor(this.wave / 5));
+        this.bossBountyGold += goldBounty;
+        this.bossBountyGems += gemBounty;
+        this.addRing(ep.x, ep.y, 0.16, "#fde047", 0.65);
+        this.addRing(ep.x, ep.y, 0.11, e.color || "#f97316", 0.5);
+        this.addText(ep.x, ep.y - 0.04, "👑 BOSS SLAIN! +" + spGain + " SP", "#fde047", 1.35);
+      }
+
       if (this.hooks.onKill) this.hooks.onKill(this, e);
 
       if (sourceChampId === "ravelle-nocturne" || sourceChampId === "t-ravelle-nocturne") {
@@ -1946,39 +2056,205 @@ export class GameEngine {
     }
   }
 
-  triggerBossAbility(boss) {
+  pickRandomOccupiedTiles(count, filterFn = null) {
+    const pool = [];
+    for (let i = 0; i < this.grid.length; i++) {
+      if (this.grid[i] && (!filterFn || filterFn(this.grid[i], i))) pool.push(i);
+    }
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    return pool.slice(0, count);
+  }
+
+  beginBossTelegraph(boss) {
+    const def = boss.bossDef;
+    const id = def.id;
+    let targets = [];
+    let mode = id;
+
+    if (id === "king-chomper") {
+      const highStars = this.pickRandomOccupiedTiles(1, (u) => u.star > 1);
+      if (highStars.length > 0) {
+        targets = highStars;
+        mode = "meteor-downgrade";
+      } else {
+        targets = this.pickRandomOccupiedTiles(2);
+        mode = "meteor-scorch";
+      }
+    } else if (id === "glacier-golem") {
+      const freezeCount = this.wave >= 15 ? 3 : 2;
+      targets = this.pickRandomOccupiedTiles(freezeCount, (_u, idx) => this.tileFreeze[idx] <= 0);
+      if (targets.length < freezeCount) {
+        const extra = this.pickRandomOccupiedTiles(freezeCount, (_u, idx) => !targets.includes(idx));
+        targets = targets.concat(extra).slice(0, freezeCount);
+      }
+    } else if (id === "hexweaver") {
+      targets = this.pickRandomOccupiedTiles(2, (_u, idx) => this.tileFreeze[idx] <= 0);
+      if (targets.length === 0) targets = this.pickRandomOccupiedTiles(2);
+    } else if (id === "slime-monarch") {
+      targets = [];
+    }
+
+    const tele = {
+      bossUid: boss.uid,
+      boss,
+      bossId: id,
+      type: def.telegraphType || id,
+      mode,
+      targets,
+      t: 0,
+      dur: def.telegraphDur || 0.9,
+      color: def.color,
+      accent: def.accent || def.color,
+    };
+    boss.pendingTelegraph = tele;
+    this.bossTelegraphs.push(tele);
+    const ep = this.enemyPos(boss);
+    this.addRing(ep.x, ep.y, 0.10, def.accent || def.color, 0.45);
+  }
+
+  spawnMiniSlime(boss, offsetIndex) {
+    const startT = Math.min(0.92, boss.t + 0.022 + offsetIndex * 0.02);
+    const maxHp = Math.max(45, Math.round(boss.maxHp * 0.065));
+    this.enemies.push({
+      uid: nextEntityId++,
+      t: startT,
+      trackPoints: boss.trackPoints || this.trackPoints,
+      hp: maxHp,
+      maxHp,
+      shield: 0,
+      corruptTimer: 0,
+      corruptAmp: 0,
+      speed: boss.speed * 1.95,
+      radius: 0.015,
+      spReward: 12,
+      color: "#4ade80",
+      isBoss: false,
+      isMini: false,
+      isMiniSlime: true,
+      isPressure: false,
+      isRunner: false,
+      isTank: false,
+      animPhase: Math.random() * Math.PI * 2,
+      hitFlash: 0,
+      bossDef: null,
+      bossTimer: 0,
+      bossCastMax: 1,
+      bossShieldTimer: 0,
+      bossShieldAmount: 0,
+      pendingTelegraph: null,
+      slowTimer: 0,
+      slowFactor: 0,
+      freezeTimer: 0,
+      burnTimer: 0,
+      burnDps: 0,
+      venomStacks: 0,
+      venomTimer: 0,
+      venomDps: 0,
+      venomTranscendent: false,
+      crackTimer: 0,
+      crackMult: 0,
+      bleedTimer: 0,
+      bleedDps: 0,
+      acidTimer: 0,
+      neuroTimer: 0,
+      blightCd: 0,
+      thermalCd: 0,
+      shatterCd: 0,
+      bossMeltCd: 0,
+      executedByReaper: false,
+      dead: false,
+    });
+  }
+
+  executeBossAbility(boss, tele) {
     const id = boss.bossDef.id;
     const ep = this.enemyPos(boss);
-    this.addRing(ep.x, ep.y, 0.12, boss.color, 0.6);
+    this.addRing(ep.x, ep.y, 0.13, boss.color, 0.55);
 
-    if (id === "chaos-knight") {
-      const occupied = [];
-      for (let i = 0; i < this.grid.length; i++) if (this.grid[i]) occupied.push(i);
-      for (let i = occupied.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        const a = occupied[i], b = occupied[j];
-        const tmp = this.grid[a];
-        this.grid[a] = this.grid[b];
-        this.grid[b] = tmp;
+    if (id === "king-chomper") {
+      if (tele.mode === "meteor-downgrade") {
+        let hit = false;
+        for (const idx of tele.targets) {
+          const u = this.grid[idx];
+          if (u && u.star > 1) {
+            u.star = Math.max(1, u.star - 1);
+            const p = this.tileCenter(idx);
+            this.addRing(p.x, p.y, 0.09, "#f97316", 0.55);
+            this.addText(p.x, p.y - 0.02, "☄️ -1★!", "#fb923c", 1.0);
+            hit = true;
+          }
+        }
+        if (hit) {
+          this.recomputeSynergies();
+          this.showBanner("🌋 King Chomper's Meteor Stomp downgraded a Champion (-1★)!", 2.2);
+        }
+      } else {
+        let scorched = 0;
+        for (const idx of tele.targets) {
+          if (this.grid[idx]) {
+            this.tileScorch[idx] = Math.max(this.tileScorch[idx], 3.5);
+            const p = this.tileCenter(idx);
+            this.addRing(p.x, p.y, 0.08, "#f97316", 0.5);
+            this.addText(p.x, p.y - 0.02, "🔥 SCORCHED!", "#fbbf24", 0.95);
+            scorched++;
+          }
+        }
+        if (scorched > 0) this.showBanner("🌋 King Chomper scorched " + scorched + " tiles (-35% SPD for 3.5s)!", 2.2);
       }
-      this.recomputeSynergies();
-      this.showBanner("🌀 Chaos Knight shuffled your board!", 2.2);
-    } else if (id === "star-eater") {
-      const targets = [];
-      for (let i = 0; i < this.grid.length; i++) if (this.grid[i] && this.grid[i].star > 1) targets.push(i);
-      if (targets.length > 0) {
-        const idx = targets[Math.floor(Math.random() * targets.length)];
-        this.grid[idx].star--;
+    } else if (id === "glacier-golem") {
+      let frozenCount = 0;
+      for (const idx of tele.targets) {
+        if (this.grid[idx]) {
+          this.tileFreeze[idx] = 4.0;
+          const p = this.tileCenter(idx);
+          this.addRing(p.x, p.y, 0.085, "#38bdf8", 0.55);
+          this.addText(p.x, p.y - 0.02, "❄️ FROZEN!", "#7dd3fc", 1.0);
+          frozenCount++;
+        }
+      }
+      if (frozenCount > 0) this.showBanner("❄️ Glacier Golem froze " + frozenCount + " tiles for 4s!", 2.2);
+    } else if (id === "hexweaver") {
+      let scrambled = 0;
+      for (const idx of tele.targets) {
+        const u = this.grid[idx];
+        if (!u) continue;
+        const nextId = this.rollRandomDeckChampion(u.id);
+        const keepStar = u.star;
+        const replacement = this.createUnit(nextId, keepStar);
+        replacement.spawnAnim = 1.0;
+        this.grid[idx] = replacement;
         const p = this.tileCenter(idx);
-        this.addRing(p.x, p.y, 0.08, "#a855f7", 0.5);
-        this.addText(p.x, p.y, "-1★!", "#f43f5e");
-        this.recomputeSynergies();
-        this.showBanner("👾 Star Eater drained 1★ from a Champion!", 2.2);
+        this.addRing(p.x, p.y, 0.09, "#a855f7", 0.55);
+        this.addText(p.x, p.y - 0.02, "SCRAMBLED!", "#e879f9", 1.0);
+        scrambled++;
       }
-    } else if (id === "solar-warden") {
-      boss.shield += Math.round(boss.maxHp * 0.18);
-      this.addText(ep.x, ep.y - 0.04, "SHIELD!", "#f59e0b");
+      if (scrambled > 0) {
+        this.recomputeSynergies();
+        this.showBanner("🕷️ Hexweaver scrambled " + scrambled + " Champions!", 2.2);
+      }
+    } else if (id === "slime-monarch") {
+      const shieldAmt = Math.round(boss.maxHp * 0.25);
+      // Refresh bubble shield cleanly without stacking unboundedly
+      if (boss.bossShieldAmount > 0) {
+        boss.shield = Math.max(0, boss.shield - boss.bossShieldAmount);
+      }
+      boss.shield += shieldAmt;
+      boss.bossShieldAmount = shieldAmt;
+      boss.bossShieldTimer = 3.0;
+      for (let k = 0; k < 3; k++) this.spawnMiniSlime(boss, k);
+      this.addRing(ep.x, ep.y, 0.12, "#2dd4bf", 0.55);
+      this.addText(ep.x, ep.y - 0.04, "👑 ROYAL SPLIT!", "#4ade80", 1.05);
+      this.showBanner("👑 Slime Monarch raised a Bubble Shield & split 3 Mini-Slimes!", 2.2);
     }
+  }
+
+  triggerBossAbility(boss) {
+    this.beginBossTelegraph(boss);
   }
 
   showBanner(text, dur = 2.0) {
@@ -2016,6 +2292,7 @@ export class MatchController {
     this.pressureSentByAi = 0;
     this.nyxaraStrikes = 0;
     this.nyxaraCoopBoosts = 0;
+    this.bossOrder = GameEngine.createShuffledBossOrder();
 
     if (modeId === "pvp") {
       const aiDeckDef = PVP_AI_DECKS[Math.floor(Math.random() * PVP_AI_DECKS.length)];
@@ -2026,6 +2303,7 @@ export class MatchController {
         commanderId,
         modeId,
         side: "pvp-player",
+        bossOrder: this.bossOrder,
         cardLevels,
         skillRanks,
         webRanks,
@@ -2043,6 +2321,7 @@ export class MatchController {
         commanderId: aiDeckDef.commander,
         modeId,
         side: "pvp-ai",
+        bossOrder: this.bossOrder,
         hooks: {
           onKill: (eng, e) => this.handlePvpKill(eng, e),
           onNyxaraMerge: (eng, star, idx) => this.handlePvpNyxara(eng, star, idx),
@@ -2059,6 +2338,7 @@ export class MatchController {
         commanderId,
         modeId,
         side: "coop-player",
+        bossOrder: this.bossOrder,
         cardLevels,
         skillRanks,
         season,
@@ -2076,6 +2356,7 @@ export class MatchController {
         commanderId: partnerDef.commander,
         modeId,
         side: "coop-ai",
+        bossOrder: this.bossOrder,
         boardBounds: COOP_TOP_BOARD,
         trackPoints: COOP_TOP_TRACK,
         hooks: {
@@ -2086,7 +2367,7 @@ export class MatchController {
       });
       this.aiBrain = new AIController(this.ai, { difficulty: 'hard', role: partnerDef.id, label: this.aiLabel });
     } else {
-      this.player = new GameEngine({ deck, boardId, commanderId, modeId, side: 'solo', cardLevels, skillRanks, webRanks, season });
+      this.player = new GameEngine({ deck, boardId, commanderId, modeId, side: 'solo', cardLevels, skillRanks, webRanks, season, bossOrder: this.bossOrder });
       this.ai = null;
       this.aiBrain = null;
       this.aiLabel = "";

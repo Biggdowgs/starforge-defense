@@ -1,4 +1,4 @@
-export const GAME_VERSION = "v0.6.4";
+export const GAME_VERSION = "v0.6.5";
 
 // v0.6.2: Shared (team-wide) cooldowns for board-utility abilities, so summoning extra copies can't bypass them.
 export const UTILITY_COOLDOWNS = {
@@ -846,17 +846,17 @@ for (const c of CHAMPIONS) {
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.4`;
-  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.4`;
-  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.4`;
-  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.4`;
-  return `assets/champions/${id}_s1.jpg?v=0.6.4`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.5`;
+  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.5`;
+  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.5`;
+  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.5`;
+  return `assets/champions/${id}_s1.jpg?v=0.6.5`;
 }
 
 export function getChampionBattleSprite(id) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return getChampionSprite(id, 1);
-  return `assets/chibis/${id}.png?v=0.6.4`;
+  return `assets/chibis/${id}.png?v=0.6.5`;
 }
 
 export function getKaelisVisualStage(chainSize = 1) {
@@ -1323,27 +1323,74 @@ export const SP_UPGRADE_COSTS = [100, 200, 400, 700];
 
 export const BOSS_TYPES = [
   {
-    id: "chaos-knight",
-    name: "Chaos Knight",
-    color: "#f43f5e",
-    abilityDesc: "Shuffles your board positions every 7s!",
-    abilityInterval: 7.0,
-  },
-  {
-    id: "star-eater",
-    name: "Star Eater",
-    color: "#a855f7",
-    abilityDesc: "Downgrades 1 random unit by 1★ every 8s!",
-    abilityInterval: 8.0,
-  },
-  {
-    id: "solar-warden",
-    name: "Solar Warden",
-    color: "#f59e0b",
-    abilityDesc: "Raises an energy shield every 6.5s!",
+    id: "king-chomper",
+    name: "King Chomper",
+    title: "Lava Dragon",
+    icon: "🌋",
+    sprite: "assets/enemies/mob-boss.png?v=0.6.5",
+    color: "#f97316",
+    accent: "#fbbf24",
+    abilityName: "Meteor Stomp",
+    abilityDesc: "Drops a fiery meteor that downgrades 1 Champion by -1★ (or scorches 2 tiles -35% SPD)!",
     abilityInterval: 6.5,
+    firstCastDelay: 3.5,
+    telegraphDur: 1.0,
+    telegraphType: "meteor",
+  },
+  {
+    id: "glacier-golem",
+    name: "Glacier Golem",
+    title: "Frost Colossus",
+    icon: "❄️",
+    sprite: "assets/enemies/boss-glacier.png?v=0.6.5",
+    color: "#38bdf8",
+    accent: "#bae6fd",
+    abilityName: "Permafrost Lock",
+    abilityDesc: "Freezes 2 random tiles for 4s — frozen Champions cannot attack or merge!",
+    abilityInterval: 6.0,
+    firstCastDelay: 3.5,
+    telegraphDur: 0.9,
+    telegraphType: "frost",
+  },
+  {
+    id: "hexweaver",
+    name: "Hexweaver",
+    title: "Arcane Trickster",
+    icon: "🕷️",
+    sprite: "assets/enemies/boss-hexweaver.png?v=0.6.5",
+    color: "#a855f7",
+    accent: "#e879f9",
+    abilityName: "Chaos Scramble",
+    abilityDesc: "Transforms 2 random Champions into different deck Champions (keeping ★)!",
+    abilityInterval: 6.5,
+    firstCastDelay: 3.5,
+    telegraphDur: 0.9,
+    telegraphType: "hex",
+  },
+  {
+    id: "slime-monarch",
+    name: "Slime Monarch",
+    title: "Royal Ooze",
+    icon: "👑",
+    sprite: "assets/enemies/boss-slime.png?v=0.6.5",
+    color: "#22c55e",
+    accent: "#2dd4bf",
+    abilityName: "Royal Split",
+    abilityDesc: "Raises a 25% bubble shield for 3s & splits off 3 speedy Mini-Slimes!",
+    abilityInterval: 6.0,
+    firstCastDelay: 3.2,
+    telegraphDur: 0.7,
+    telegraphType: "slime",
   },
 ];
+
+export const BOSS_ROSTER = BOSS_TYPES;
+
+export function getBossForWave(wave, bossOrder = null) {
+  const list = Array.isArray(bossOrder) && bossOrder.length > 0 ? bossOrder : BOSS_TYPES;
+  const bossRoundIdx = Math.max(0, Math.floor((Math.max(5, wave) / 5) - 1));
+  return list[bossRoundIdx % list.length];
+}
 
 // ==================== STAR / MERGE TIER PROGRESSION ====================
 // Per-Champion tier perks grounded in the engine's real star mechanics.

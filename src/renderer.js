@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.4";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey } from "./enemyArt.js?v=0.6.4";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.4";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.5";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.5";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.5";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.4";
+} from "./engine.js?v=0.6.5";
 
 const imageCache = new Map();
 
@@ -504,6 +504,7 @@ export class GameRenderer {
     }
 
     this.drawCrossEffects(ctx, match);
+    this.drawBossHudBar(ctx, match);
   }
 
   drawPvp(ctx, match, uiState) {
@@ -567,10 +568,12 @@ export class GameRenderer {
     this.drawBoard(ctx, match.ai, vp, null);
     this.drawLinks(ctx, match.ai, vp);
     this.drawUnits(ctx, match.ai, vp, null);
+    this.drawTileStatusOverlays(ctx, match.ai, vp);
 
     this.drawBoard(ctx, match.player, vp, uiState);
     this.drawLinks(ctx, match.player, vp);
     this.drawUnits(ctx, match.player, vp, uiState);
+    this.drawTileStatusOverlays(ctx, match.player, vp);
 
     // Draw enemies, projectiles & effects from both engines
     this.drawEnemies(ctx, match.ai, vp);
@@ -579,6 +582,8 @@ export class GameRenderer {
     this.drawProjectiles(ctx, match.player, vp);
     this.drawEffects(ctx, match.ai, vp);
     this.drawEffects(ctx, match.player, vp);
+    this.drawBossTelegraphs(ctx, match.ai, vp);
+    this.drawBossTelegraphs(ctx, match.player, vp);
     if (uiState) this.drawDragGhost(ctx, match.player, vp, uiState);
 
     // AI Partner top pill
@@ -607,11 +612,21 @@ export class GameRenderer {
     this.drawBoard(ctx, engine, vp, interactive ? uiState : null);
     this.drawLinks(ctx, engine, vp);
     this.drawUnits(ctx, engine, vp, interactive ? uiState : null);
+    this.drawTileStatusOverlays(ctx, engine, vp);
     this.drawAcidPools(ctx, engine, vp);
     this.drawEnemies(ctx, engine, vp);
     this.drawProjectiles(ctx, engine, vp);
     this.drawEffects(ctx, engine, vp);
+    this.drawBossTelegraphs(ctx, engine, vp);
     if (interactive && uiState) this.drawDragGhost(ctx, engine, vp, uiState);
+  }
+
+  getBoardRectPx(b, vp) {
+    const bx = vp.x + b.left * vp.w;
+    const by = vp.y + b.top * vp.h;
+    const bw = b.width * vp.w;
+    const bh = b.height * vp.h;
+    return { bx, by, bw, bh, cellW: bw / COLS, cellH: bh / ROWS };
   }
 
   vpToPx(nx, ny, vp) {
@@ -1886,6 +1901,355 @@ export class GameRenderer {
       }
       ctx.restore();
     }
+  }
+
+
+  // v0.6.5: Frozen (Glacier Golem) & Scorched (King Chomper) tile overlays
+  drawTileStatusOverlays(ctx, engine, vp) {
+    if (!engine.tileFreeze && !engine.tileScorch) return;
+    const { bx, by, cellW, cellH } = this.getBoardRectPx(engine.boardBounds, vp);
+    const pad = Math.max(2, cellW * 0.06);
+
+    for (let i = 0; i < ROWS * COLS; i++) {
+      const frz = engine.tileFreeze ? engine.tileFreeze[i] : 0;
+      const scr = engine.tileScorch ? engine.tileScorch[i] : 0;
+      if (frz <= 0 && scr <= 0) continue;
+
+      const row = Math.floor(i / COLS);
+      const col = i % COLS;
+      const x = bx + col * cellW + pad;
+      const y = by + row * cellH + pad;
+      const w = cellW - pad * 2;
+      const h = cellH - pad * 2;
+      const cx = x + w * 0.5;
+      const cy = y + h * 0.5;
+
+      if (frz > 0) {
+        ctx.save();
+        // Translucent cartoon ice block
+        const g = ctx.createLinearGradient(x, y, x + w, y + h);
+        g.addColorStop(0, "rgba(224, 242, 254, 0.72)");
+        g.addColorStop(0.5, "rgba(56, 189, 248, 0.44)");
+        g.addColorStop(1, "rgba(14, 116, 144, 0.62)");
+        ctx.fillStyle = g;
+        this.roundRect(ctx, x, y, w, h, 9);
+        ctx.fill();
+
+        // Diagonal glossy ice reflection streak
+        ctx.save();
+        this.roundRect(ctx, x, y, w, h, 9);
+        ctx.clip();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.32)";
+        ctx.beginPath();
+        ctx.moveTo(x - 4, y + h * 0.32);
+        ctx.lineTo(x + w * 0.46, y - 4);
+        ctx.lineTo(x + w * 0.66, y - 4);
+        ctx.lineTo(x - 4, y + h * 0.55);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Crisp frost crystal border
+        ctx.strokeStyle = "#e0f2fe";
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 8;
+        this.roundRect(ctx, x, y, w, h, 9);
+        ctx.stroke();
+
+        // Corner ice crystal shards
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#bae6fd";
+        ctx.strokeStyle = "#0369a1";
+        ctx.lineWidth = 1;
+        const shard = Math.max(5, w * 0.16);
+        const corners = [
+          [x + 2, y + 2, 1, 1],
+          [x + w - 2, y + 2, -1, 1],
+        ];
+        for (const [sx, sy, dx, dy] of corners) {
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + dx * shard, sy);
+          ctx.lineTo(sx + dx * shard * 0.4, sy + dy * shard * 0.85);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Thaw timer pill
+        const lbl = "❄️ " + frz.toFixed(1) + "s";
+        ctx.font = "900 9px sans-serif";
+        const tw = ctx.measureText(lbl).width + 10;
+        ctx.fillStyle = "rgba(7, 26, 46, 0.86)";
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 1.2;
+        this.roundRect(ctx, cx - tw / 2, y + h - 15, tw, 13, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#e0f2fe";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(lbl, cx, y + h - 8.5);
+        ctx.restore();
+      } else if (scr > 0) {
+        ctx.save();
+        const pulse = 0.55 + 0.35 * Math.sin(engine.time * 9 + i);
+        ctx.strokeStyle = "rgba(249, 115, 22, " + pulse.toFixed(2) + ")";
+        ctx.fillStyle = "rgba(249, 115, 22, 0.18)";
+        ctx.lineWidth = 2.2;
+        this.roundRect(ctx, x, y, w, h, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        const lbl = "🔥 " + scr.toFixed(1) + "s";
+        ctx.font = "900 9px sans-serif";
+        const tw = ctx.measureText(lbl).width + 10;
+        ctx.fillStyle = "rgba(45, 14, 7, 0.86)";
+        ctx.strokeStyle = "#fb923c";
+        ctx.lineWidth = 1.1;
+        this.roundRect(ctx, cx - tw / 2, y + h - 15, tw, 13, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fed7aa";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(lbl, cx, y + h - 8.5);
+        ctx.restore();
+      }
+    }
+  }
+
+  // v0.6.5: Visual Boss Ability Cast Telegraphs
+  drawBossTelegraphs(ctx, engine, vp) {
+    if (!engine.bossTelegraphs || engine.bossTelegraphs.length === 0) return;
+    const { bx, by, cellW, cellH } = this.getBoardRectPx(engine.boardBounds, vp);
+
+    for (const tele of engine.bossTelegraphs) {
+      const prog = Math.max(0, Math.min(1, tele.t / Math.max(0.05, tele.dur)));
+      if (tele.type === "slime" && tele.boss && !tele.boss.dead) {
+        const ep = engine.enemyPos(tele.boss);
+        const p = this.vpToPx(ep.x, ep.y, vp);
+        ctx.save();
+        const rad = (14 + prog * 28);
+        ctx.strokeStyle = "#2dd4bf";
+        ctx.fillStyle = "rgba(74, 222, 128, " + (0.28 * (1 - prog * 0.4)).toFixed(2) + ")";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 6, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
+      for (const idx of tele.targets) {
+        const row = Math.floor(idx / COLS);
+        const col = idx % COLS;
+        const cx = bx + (col + 0.5) * cellW;
+        const cy = by + (row + 0.5) * cellH;
+        const r = Math.min(cellW, cellH) * 0.42;
+
+        ctx.save();
+        if (tele.type === "meteor") {
+          // Pulsing fiery target reticle + falling cartoon meteor
+          ctx.strokeStyle = "#fb923c";
+          ctx.fillStyle = "rgba(249, 115, 22, " + (0.18 + 0.24 * prog).toFixed(2) + ")";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * (1.15 - prog * 0.25), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Crosshair ticks
+          ctx.strokeStyle = "#fef08a";
+          ctx.lineWidth = 1.8;
+          for (let k = 0; k < 4; k++) {
+            const a = (Math.PI / 2) * k + prog * 2.2;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * r * 0.45, cy + Math.sin(a) * r * 0.45);
+            ctx.lineTo(cx + Math.cos(a) * r * 1.15, cy + Math.sin(a) * r * 1.15);
+            ctx.stroke();
+          }
+          // Falling cartoon meteor fireball
+          const startX = cx + 28 * (1 - prog);
+          const startY = cy - 72 * (1 - prog);
+          const mg = ctx.createRadialGradient(startX, startY, 1, startX, startY, 10 + prog * 5);
+          mg.addColorStop(0, "#fef08a");
+          mg.addColorStop(0.55, "#f97316");
+          mg.addColorStop(1, "rgba(220, 38, 38, 0)");
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.arc(startX, startY, 10 + prog * 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (tele.type === "frost") {
+          // Spinning icy snowflake crystal ring
+          ctx.translate(cx, cy);
+          ctx.rotate(prog * Math.PI * 1.5);
+          ctx.strokeStyle = "#7dd3fc";
+          ctx.fillStyle = "rgba(56, 189, 248, " + (0.16 + 0.24 * prog).toFixed(2) + ")";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * (1.2 - prog * 0.25), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = "#e0f2fe";
+          ctx.lineWidth = 1.7;
+          for (let k = 0; k < 6; k++) {
+            const a = (Math.PI / 3) * k;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.85);
+            ctx.stroke();
+          }
+        } else if (tele.type === "hex") {
+          // Swirling purple arcane runes
+          ctx.translate(cx, cy);
+          ctx.rotate(-prog * Math.PI * 2);
+          ctx.strokeStyle = "#e879f9";
+          ctx.fillStyle = "rgba(168, 85, 247, " + (0.16 + 0.25 * prog).toFixed(2) + ")";
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.arc(0, 0, r * (1.15 - prog * 0.2), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#f0abfc";
+          for (let k = 0; k < 4; k++) {
+            const a = (Math.PI / 2) * k + prog * 3;
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  formatBossHp(n) {
+    const v = Math.max(0, Math.round(n));
+    if (v >= 1000000) return (v / 1000000).toFixed(2) + "M";
+    if (v >= 1000) return (v / 1000).toFixed(1) + "K";
+    return String(v);
+  }
+
+  // v0.6.5: Live Boss HP, Shield & Ability Cast Progress Bar pinned cleanly above the 5x3 board
+  drawBossHudBar(ctx, match) {
+    if (!match || !match.player) return;
+    let boss = match.player.getActiveBoss ? match.player.getActiveBoss() : null;
+    if (!boss && match.modeId === "coop" && match.ai && match.ai.getActiveBoss) {
+      boss = match.ai.getActiveBoss();
+    }
+    if (!boss || !boss.bossDef) return;
+
+    const def = boss.bossDef;
+    const w = this.width;
+    const barW = Math.min(w - 20, 326);
+    const barH = 44;
+    const x = (w - barW) * 0.5;
+    const y = (match.modeId === "pvp" || match.modeId === "coop") ? 26 : 6;
+
+    ctx.save();
+    // Dark cartoon card backdrop
+    ctx.fillStyle = "rgba(11, 15, 28, 0.92)";
+    ctx.strokeStyle = def.color || "#f97316";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = 10;
+    this.roundRect(ctx, x, y, barW, barH, 11);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.stroke();
+
+    // Boss portrait badge on the left
+    const iconBox = 34;
+    const ix = x + 6;
+    const iy = y + (barH - iconBox) * 0.5;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    this.roundRect(ctx, ix, iy, iconBox, iconBox, 8);
+    ctx.fill();
+    const spriteImg = getBossSpriteImage(def.id);
+    if (spriteImg) {
+      ctx.drawImage(spriteImg, ix + 1, iy + 1, iconBox - 2, iconBox - 2);
+    } else {
+      ctx.font = "18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(def.icon || "👑", ix + iconBox * 0.5, iy + iconBox * 0.5);
+    }
+
+    const contentX = ix + iconBox + 8;
+    const contentW = barW - (contentX - x) - 8;
+
+    // Row 1: Boss Name + HP text
+    ctx.font = "900 11px sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillText((def.icon || "👑") + " " + def.name, contentX, y + 5);
+
+    const hpText = this.formatBossHp(boss.hp) + " / " + this.formatBossHp(boss.maxHp) + (boss.shield > 0 ? " (+" + this.formatBossHp(boss.shield) + ")" : "");
+    ctx.font = "800 10px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillStyle = boss.shield > 0 ? "#5eead4" : "#fde047";
+    ctx.fillText(hpText, contentX + contentW, y + 6);
+
+    // Row 2: HP Bar (+ Shield overlay)
+    const hpY = y + 20;
+    const hpH = 9;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
+    this.roundRect(ctx, contentX, hpY, contentW, hpH, 4.5);
+    ctx.fill();
+
+    const hpPct = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
+    if (hpPct > 0) {
+      const hg = ctx.createLinearGradient(contentX, hpY, contentX + contentW, hpY);
+      hg.addColorStop(0, def.color || "#f43f5e");
+      hg.addColorStop(1, def.accent || "#fbbf24");
+      ctx.fillStyle = hg;
+      this.roundRect(ctx, contentX, hpY, Math.max(6, contentW * hpPct), hpH, 4.5);
+      ctx.fill();
+    }
+    if (boss.shield > 0) {
+      const shPct = Math.max(0.04, Math.min(1, boss.shield / Math.max(1, boss.maxHp)));
+      ctx.fillStyle = "rgba(45, 212, 191, 0.85)";
+      ctx.strokeStyle = "#ccfbf1";
+      ctx.lineWidth = 1;
+      this.roundRect(ctx, contentX, hpY, contentW * shPct, hpH, 4.5);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Row 3: Ability Cast Progress Bar + countdown label
+    const castY = y + 32;
+    const castH = 6;
+    const isCasting = Boolean(boss.pendingTelegraph);
+    const castMax = Math.max(0.1, boss.bossCastMax || def.abilityInterval || 6);
+    const castPct = isCasting
+      ? 1
+      : Math.max(0, Math.min(1, 1 - (boss.bossTimer / castMax)));
+
+    const castBarW = Math.max(40, contentW * 0.44);
+    ctx.fillStyle = "rgba(30, 41, 59, 0.95)";
+    this.roundRect(ctx, contentX, castY + 1, castBarW, castH, 3);
+    ctx.fill();
+    ctx.fillStyle = isCasting ? "#fde047" : (def.accent || "#38bdf8");
+    if (castPct > 0) {
+      this.roundRect(ctx, contentX, castY + 1, Math.max(4, castBarW * castPct), castH, 3);
+      ctx.fill();
+    }
+
+    ctx.font = "800 9px sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = isCasting ? "#fde047" : "#cbd5e1";
+    const castLabel = isCasting
+      ? "⚡ CASTING " + def.abilityName + "!"
+      : "⚡ " + def.abilityName + " in " + Math.max(0.1, boss.bossTimer).toFixed(1) + "s";
+    ctx.fillText(castLabel, contentX + contentW, castY + 4);
+
+    ctx.restore();
   }
 
   drawCrossEffects(ctx, match) {
