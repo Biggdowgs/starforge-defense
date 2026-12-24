@@ -13,8 +13,9 @@ import {
   getKaelisVisualStage,
   computeGlobalCritPct,
   UTILITY_COOLDOWNS,
-} from "./data.js?v=0.6.2";
-import { AIController } from "./ai.js?v=0.6.2";
+} from "./data.js?v=0.6.3";
+import { AIController } from "./ai.js?v=0.6.3";
+import { computeWebBonuses } from "./skillWeb.js?v=0.6.3";
 
 export const ROWS = 3;
 export const COLS = 5;
@@ -91,7 +92,7 @@ export function getTileCenter(idx, bounds = SOLO_BOARD_BOUNDS) {
 let nextEntityId = 1;
 
 export class GameEngine {
-  constructor({ deck, boardId, commanderId, modeId, side = 'solo', boardBounds = SOLO_BOARD_BOUNDS, trackPoints = TRACK_POINTS, hooks = {}, cardLevels = {}, skillRanks = {}, season = null }) {
+  constructor({ deck, boardId, commanderId, modeId, side = 'solo', boardBounds = SOLO_BOARD_BOUNDS, trackPoints = TRACK_POINTS, hooks = {}, cardLevels = {}, skillRanks = {}, webRanks = {}, season = null }) {
     this.deck = [...deck];
     this.boardId = boardId;
     this.commanderId = commanderId;
@@ -101,10 +102,12 @@ export class GameEngine {
     this.trackPoints = trackPoints;
     this.hooks = hooks;
     this.cardLevels = cardLevels || {};
-    this.globalCritPct = computeGlobalCritPct(this.cardLevels);
-    this.globalCritMult = this.globalCritPct / 100;
     this.skillRanks = skillRanks || {};
     this.skillBonuses = computeSkillBonuses(this.skillRanks);
+    this.webRanks = webRanks || {};
+    this.webBonuses = computeWebBonuses(this.webRanks);
+    this.globalCritPct = computeGlobalCritPct(this.cardLevels) + Math.round(((this.webBonuses.global && this.webBonuses.global.critDmg) || 0) * 100);
+    this.globalCritMult = this.globalCritPct / 100;
     this.season = season || null;
     this.blessedSet = new Set(season && season.champions ? season.champions : []);
     // v0.6.2: shared per-Champion-type utility cooldowns (team-wide, so extra copies can't bypass them)
@@ -128,7 +131,7 @@ export class GameEngine {
     this.levels = Object.fromEntries(this.deck.map((id) => [id, 1]));
     this.damageByChamp = Object.fromEntries(this.deck.map((id) => [id, 0]));
 
-    this.sp = 100;
+    this.sp = 100 + Math.round((this.webBonuses.global && this.webBonuses.global.startSp) || 0);
     this.summonCount = 0;
     this.brokerDiscountCharges = 0;
     this.lives = 3;
@@ -181,6 +184,11 @@ export class GameEngine {
 
   enemyPos(e) {
     return getTrackPosition(e.t, e.trackPoints || this.trackPoints);
+  }
+
+  champPerkRank(id) {
+    const cWeb = this.webBonuses && this.webBonuses.byChamp && this.webBonuses.byChamp[id];
+    return cWeb ? (cWeb.perkRank || 0) : 0;
   }
 
   cardLv(id) {
@@ -263,7 +271,8 @@ export class GameEngine {
     this.summonCount++;
     if (this.deck.includes("isolde-solace")) {
       const chaosSpec = (this.skillBonuses.chaos && this.skillBonuses.chaos.specialty) || 0;
-      this.isoldeOvercharge += 1 + chaosSpec * 0.3;
+      const isoPerk = this.champPerkRank("isolde-solace");
+      this.isoldeOvercharge += 1 + chaosSpec * 0.3 + isoPerk * 0.15;
     }
     if (this.brokerDiscountCharges > 0) this.brokerDiscountCharges--;
 
@@ -302,7 +311,9 @@ export class GameEngine {
   startUtilityCooldown(key) {
     const def = UTILITY_COOLDOWNS[key];
     if (!def) return;
-    this.utilityCooldowns[key] = def.cd;
+    const cWeb = (this.webBonuses && this.webBonuses.byChamp && this.webBonuses.byChamp[key]) || null;
+    const cdRed = cWeb ? (cWeb.cdReduce || 0) : 0;
+    this.utilityCooldowns[key] = Math.max(2, def.cd - cdRed);
     delete this.utilityReadyPop[key];
   }
 
@@ -473,7 +484,7 @@ export class GameEngine {
 
     if (mergedId === "mintara-coil") {
       const lv = this.levels["mintara-coil"] || 1;
-      const engSpec = (this.skillBonuses.engineer && this.skillBonuses.engineer.specialty) || 0;
+      const engSpec = ((this.skillBonuses.engineer && this.skillBonuses.engineer.specialty) || 0) + this.champPerkRank("mintara-coil");
       const mcCardLv = this.cardLv("mintara-coil");
       const spBurst = Math.round((40 + a.star * 15) * (lv >= 2 ? 1.3 : 1) * (1 + engSpec * 0.15)) + (mcCardLv >= 6 ? 35 : 0);
       this.sp += spBurst;
@@ -508,7 +519,7 @@ export class GameEngine {
 
     // Magic Skill Tree Tier 3: Merge Resonance
     if (mergedDef && mergedDef.factionId === "magic") {
-      const magicSpec = (this.skillBonuses.magic && this.skillBonuses.magic.specialty) || 0;
+      const magicSpec = ((this.skillBonuses.magic && this.skillBonuses.magic.specialty) || 0) + (mergedId === "ember-scout" ? this.champPerkRank("ember-scout") : 0);
       if (magicSpec > 0) {
         const bonusSp = magicSpec * 15;
         this.sp += bonusSp;
@@ -564,7 +575,7 @@ export class GameEngine {
 
   bankFrostlingAtk(star = 1, reason = "WAVE") {
     const lv = this.levels["frostling"] || 1;
-    const natSpec = (this.skillBonuses.nature && this.skillBonuses.nature.specialty) || 0;
+    const natSpec = ((this.skillBonuses.nature && this.skillBonuses.nature.specialty) || 0) + this.champPerkRank("frostling");
     const frCardLv = this.cardLv("frostling");
     let frMilestoneMult = 1;
     if (reason === "MERGE" && frCardLv >= 6) frMilestoneMult *= 1.40;
@@ -853,10 +864,12 @@ export class GameEngine {
       const c = i % COLS;
       const uDef = CHAMPION_MAP[u.id];
       const fBonus = (uDef && uDef.factionId && this.skillBonuses[uDef.factionId]) || { atk: 0, speed: 0, crit: 0, critDmg: 0, specialty: 0, trans: 0 };
+      const gWeb = (this.webBonuses && this.webBonuses.global) || { atk: 0, speed: 0, crit: 0, critDmg: 0, bossDmg: 0 };
+      const cWeb = (this.webBonuses && this.webBonuses.byChamp && this.webBonuses.byChamp[u.id]) || { atk: 0, speed: 0, crit: 0, critDmg: 0, bossDmg: 0, perkRank: 0 };
       const isBlessed = this.blessedSet.has(u.id);
-      let speedMult = 1.0 + fBonus.speed + petaliaGlobalSpeed + (isBlessed && this.season ? (this.season.speedBonus || 0) : 0);
-      let dmgMult = 1.0 + fBonus.atk + petaliaGlobalAtk + (isBlessed && this.season ? (this.season.atkBonus || 0) : 0) + (uDef && uDef.isTranscendentCard ? fBonus.trans : 0);
-      let critChance = 0.08 + fBonus.crit;
+      let speedMult = 1.0 + fBonus.speed + (gWeb.speed || 0) + (cWeb.speed || 0) + petaliaGlobalSpeed + (isBlessed && this.season ? (this.season.speedBonus || 0) : 0);
+      let dmgMult = 1.0 + fBonus.atk + (gWeb.atk || 0) + (cWeb.atk || 0) + petaliaGlobalAtk + (isBlessed && this.season ? (this.season.atkBonus || 0) : 0) + (uDef && uDef.isTranscendentCard ? fBonus.trans : 0);
+      let critChance = 0.08 + fBonus.crit + (gWeb.crit || 0) + (cWeb.crit || 0);
       let emptyNeighbors = 0;
 
       if (this.boardId === "apex-furnace" && r === 1 && c >= 1 && c <= 3) dmgMult += 0.35;
@@ -981,7 +994,9 @@ export class GameEngine {
         speedMult,
         dmgMult,
         critChance: Math.min(0.88, critChance),
-        critDmgBonus: fBonus.critDmg || 0,
+        critDmgBonus: (fBonus.critDmg || 0) + (cWeb.critDmg || 0),
+        bossDmgBonus: (gWeb.bossDmg || 0) + (cWeb.bossDmg || 0),
+        perkRank: cWeb.perkRank || 0,
         emptyNeighbors,
         kaelisLinked: kChain,
         kaelisChainSize: kChain,
@@ -1519,8 +1534,9 @@ export class GameEngine {
     if (u.id === "t-ravelle-nocturne" && (u.star >= 5 || lv >= 5)) critMult += 0.55;
     if (isCrit) dmg *= critMult;
 
-    if ((u.id === "orbitra-vale" && progLv >= 9 || u.id === "nyxara-blade" && progLv >= 6) && (target.isBoss || target.isMini)) {
-      dmg *= 1.25;
+    if (target.isBoss || target.isMini) {
+      if (stats.bossDmgBonus > 0) dmg *= 1 + stats.bossDmgBonus;
+      if (u.id === "orbitra-vale" && progLv >= 9 || u.id === "nyxara-blade" && progLv >= 6) dmg *= 1.25;
     }
 
     if (u.id === "spark-link") {
@@ -1986,7 +2002,7 @@ export class GameEngine {
 
 // ==================== MATCH CONTROLLER (SOLO / PVP / CO-OP) ====================
 export class MatchController {
-  constructor({ deck, boardId, commanderId, modeId, aiDifficulty = "normal", coopPartnerId = "support", cardLevels = {}, skillRanks = {}, season = null }) {
+  constructor({ deck, boardId, commanderId, modeId, aiDifficulty = "normal", coopPartnerId = "support", cardLevels = {}, skillRanks = {}, webRanks = {}, season = null }) {
     this.modeId = modeId;
     this.aiDifficulty = aiDifficulty;
     this.coopPartnerId = coopPartnerId;
@@ -2012,6 +2028,8 @@ export class MatchController {
         side: "pvp-player",
         cardLevels,
         skillRanks,
+        webRanks,
+        webRanks,
         season,
         hooks: {
           onKill: (eng, e) => this.handlePvpKill(eng, e),
@@ -2068,7 +2086,7 @@ export class MatchController {
       });
       this.aiBrain = new AIController(this.ai, { difficulty: 'hard', role: partnerDef.id, label: this.aiLabel });
     } else {
-      this.player = new GameEngine({ deck, boardId, commanderId, modeId, side: 'solo', cardLevels, skillRanks, season });
+      this.player = new GameEngine({ deck, boardId, commanderId, modeId, side: 'solo', cardLevels, skillRanks, webRanks, season });
       this.ai = null;
       this.aiBrain = null;
       this.aiLabel = "";

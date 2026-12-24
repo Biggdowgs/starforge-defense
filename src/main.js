@@ -25,10 +25,20 @@ import {
   TIER_KEYS,
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
-  computeSkillBonuses, UTILITY_COOLDOWNS } from "./data.js?v=0.6.2";
-import { MatchController } from "./engine.js?v=0.6.2";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.2";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.2";
+  computeSkillBonuses, UTILITY_COOLDOWNS } from "./data.js?v=0.6.3";
+import { MatchController } from "./engine.js?v=0.6.3";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.3";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.3";
+import {
+  SKILL_WEB_NODES,
+  SKILL_WEB_NODE_MAP,
+  ensureDefaultWebRanks,
+  getWebNodeRank,
+  getWebNodeCost,
+  isWebNodeAvailable,
+  computeWebBonuses,
+  createSkillWebView,
+} from "./skillWeb.js?v=0.6.3";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -39,13 +49,19 @@ function loadProgression() {
     const raw = localStorage.getItem(STORAGE_PROGRESSION);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const unlocked = Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0 ? parsed.unlocked : [...STARTER_DECK_IDS];
+      const hasWeb = parsed.webRanks && typeof parsed.webRanks === "object";
+      const webRanks = ensureDefaultWebRanks(hasWeb ? { ...parsed.webRanks } : {}, unlocked);
+      let gold = typeof parsed.gold === "number" ? parsed.gold : 1200;
+      if (!hasWeb && gold < 300) gold += 600;
       return {
         sandbox: parsed.sandbox !== undefined ? Boolean(parsed.sandbox) : true,
-        gold: typeof parsed.gold === "number" ? parsed.gold : 1200,
+        gold,
         skillPoints: typeof parsed.skillPoints === "number" ? parsed.skillPoints : 10,
-        unlocked: Array.isArray(parsed.unlocked) && parsed.unlocked.length > 0 ? parsed.unlocked : [...STARTER_DECK_IDS],
+        unlocked,
         levels: parsed.levels && typeof parsed.levels === "object" ? parsed.levels : {},
         skillRanks: parsed.skillRanks && typeof parsed.skillRanks === "object" ? parsed.skillRanks : {},
+        webRanks,
         seasonIdx: typeof parsed.seasonIdx === "number" ? parsed.seasonIdx % SEASONAL_BLESSINGS.length : 0,
         gems: typeof parsed.gems === "number" ? parsed.gems : 250,
       };
@@ -58,6 +74,7 @@ function loadProgression() {
     unlocked: [...STARTER_DECK_IDS],
     levels: {},
     skillRanks: {},
+    webRanks: ensureDefaultWebRanks({}, STARTER_DECK_IDS),
     seasonIdx: 0,
     gems: 250,
   };
@@ -86,18 +103,36 @@ function getCardUpgradeCost(c, curLv) {
 }
 
 function isChampionUnlocked(c) {
+  if (!c) return false;
   if (progression.sandbox) return true;
-  if (c.isTranscendentCard) return getCardLevel(c.baseId) >= 10;
+  if (c.isTranscendentCard) {
+    return (progression.webRanks["trans:" + c.baseId] || 0) >= 1 || getCardLevel(c.baseId) >= 10;
+  }
   if (c.starter) return true;
-  return progression.unlocked.includes(c.id);
+  return (progression.webRanks["champ:" + c.id] || 0) >= 1 || progression.unlocked.includes(c.id);
+}
+
+function openSkillWebForChampion(c) {
+  const targetNodeId = c.isTranscendentCard ? "trans:" + c.baseId : "champ:" + c.id;
+  showScreen("skills");
+  if (skillWebView && SKILL_WEB_NODE_MAP[targetNodeId]) {
+    requestAnimationFrame(() => skillWebView.focusNode(targetNodeId));
+  }
 }
 
 function unlockBaseChampion(c) {
   if (c.isTranscendentCard || isChampionUnlocked(c)) return false;
-  const cost = c.unlockCost || 250;
-  if (progression.gold < cost) return false;
-  progression.gold -= cost;
+  const node = SKILL_WEB_NODE_MAP["champ:" + c.id];
+  if (node && !isWebNodeAvailable(node, progression.webRanks, progression.sandbox)) {
+    openSkillWebForChampion(c);
+    showDeckToast("🕸️ Unlock connected nodes on the Skill Web first!");
+    return false;
+  }
+  const cost = node ? getWebNodeCost(node, 0, progression.sandbox) : (c.unlockCost || 250);
+  if (!progression.sandbox && progression.gold < cost) return false;
+  if (!progression.sandbox) progression.gold -= cost;
   if (!progression.unlocked.includes(c.id)) progression.unlocked.push(c.id);
+  progression.webRanks["champ:" + c.id] = 1;
   saveProgression();
   return true;
 }
@@ -194,10 +229,6 @@ const btnDeckHome = document.getElementById("btn-deck-home");
 const btnStartMatch = document.getElementById("btn-start-match");
 
 // Skill Tree elements
-const skillBranchesGrid = document.getElementById("skill-branches-grid");
-const skillTreeHint = document.getElementById("skill-tree-hint");
-const btnSkillMaxAll = document.getElementById("btn-skill-max-all");
-const btnSkillReset = document.getElementById("btn-skill-reset");
 
 // Battle elements
 const canvas = document.getElementById("game-canvas");
@@ -250,15 +281,8 @@ function saveBestWave(key, w) {
 }
 
 function getTotalSkillRanks() {
-  let sum = 0;
-  let max = 0;
-  for (const f of FACTIONS) {
-    for (const node of SKILL_TREE[f.id] || []) {
-      sum += progression.skillRanks[node.id] || 0;
-      max += node.maxRank;
-    }
-  }
-  return { sum, max };
+  const b = computeWebBonuses(progression.webRanks);
+  return { sum: b.totalRanks, max: b.maxRanks };
 }
 
 function showDeckToast(msg) {
@@ -306,7 +330,8 @@ function syncHubHeader() {
     btnProgMode.classList.toggle("sandbox", progression.sandbox);
   }
   if (globalCritPill) {
-    const critPct = computeGlobalCritPct(progression.levels);
+    const webB = computeWebBonuses(progression.webRanks);
+    const critPct = computeGlobalCritPct(progression.levels) + Math.round((webB.global.critDmg || 0) * 100);
     globalCritPill.textContent = "💥 Crit " + critPct + "%";
   }
   if (goldPill) {
@@ -476,153 +501,88 @@ if (homeHeroStage) {
   });
 }
 
-// ==================== 5-BRANCH SKILL TREE RENDER ====================
-function isSkillNodeUnlocked(factionId, tier) {
-  if (tier <= 1 || progression.sandbox) return true;
-  const prev = (SKILL_TREE[factionId] || []).find((n) => n.tier === tier - 1);
-  return prev ? (progression.skillRanks[prev.id] || 0) >= 1 : true;
-}
+// ==================== v0.6.3: RADIAL SPIDER-WEB SKILL TREE ====================
+let skillWebView = null;
 
-
-// ==================== v0.5.13: ACCOUNT-WIDE GLOBAL BOOSTS PANEL ====================
-function renderGlobalBoosts() {
-  const panel = document.getElementById("global-boosts-panel");
-  if (!panel) return;
-  const critPct = computeGlobalCritPct(progression.levels);
-  const totalLevels = CHAMPIONS.reduce((s, c) => s + (getCardLevel(c.id) - 1), 0);
-  const bonuses = computeSkillBonuses(progression.skillRanks);
-  const season = getActiveSeason();
-  const pct = (v) => "+" + Math.round(v * 100) + "%";
-
-  const factionRows = FACTIONS.map((f) => {
-    const b = bonuses[f.id] || {};
-    const parts = [];
-    if (b.atk) parts.push(pct(b.atk) + " ATK");
-    if (b.speed) parts.push(pct(b.speed) + " Speed");
-    if (b.crit) parts.push(pct(b.crit) + " Crit");
-    if (b.critDmg) parts.push(pct(b.critDmg) + " Crit DMG");
-    if (b.specialty) parts.push("Specialty ×" + b.specialty);
-    if (b.trans) parts.push(pct(b.trans) + " Transcendent");
-    const ranks = (SKILL_TREE[f.id] || []).reduce((s, n) => s + (progression.skillRanks[n.id] || 0), 0);
-    return (
-      '<div class="gb-faction-row' + (parts.length ? " active" : "") + '" style="--fac-col:' + f.color + ';">' +
-      '<span class="gb-faction-name">' + f.icon + " " + f.name + "</span>" +
-      '<span class="gb-faction-bonus">' + (parts.length ? parts.join(" • ") : "No ranks yet") + "</span>" +
-      '<span class="gb-faction-ranks">' + ranks + " ranks</span>" +
-      "</div>"
-    );
-  }).join("");
-
-  const blessed = season.champions.map((id) => (CHAMPION_MAP[id] ? CHAMPION_MAP[id].name : id)).join(" & ");
-  const { sum, max } = getTotalSkillRanks();
-
-  panel.innerHTML =
-    '<div class="panel-header compact-head"><h2>🌐 Account-Wide Global Boosts</h2>' +
-    '<span class="hint">Overall boosts that power up your whole account — not tied to one specific Champion.</span></div>' +
-    '<div class="gb-grid">' +
-    '<div class="gb-card gb-crit"><span class="gb-ico">💥</span><div><span class="gb-lbl">Global Crit Damage</span>' +
-    '<strong class="gb-val">' + critPct + "%</strong>" +
-    '<span class="gb-sub">Base ' + BASE_GLOBAL_CRIT_PCT + "% + " + GLOBAL_CRIT_PER_LEVEL + "% per Champion level (" + totalLevels + " levels across roster)</span></div></div>" +
-    '<div class="gb-card gb-season"><span class="gb-ico">' + season.icon + '</span><div><span class="gb-lbl">Active Seasonal Blessing</span>' +
-    '<strong class="gb-val">' + season.name + "</strong>" +
-    '<span class="gb-sub">🌸 ' + blessed + ": " + season.perkText + "</span></div></div>" +
-    "</div>" +
-    '<div class="gb-skill-block"><div class="gb-skill-head"><span>🌳 Faction Skill Tree Bonuses</span><span class="gb-faction-ranks">' + sum + "/" + max + " ranks</span></div>" +
-    '<div class="gb-faction-list">' + factionRows + "</div></div>";
+function initSkillWeb() {
+  if (skillWebView || !skillTreeScreen) return;
+  skillWebView = createSkillWebView(skillTreeScreen, {
+    getState: () => ({
+      webRanks: progression.webRanks,
+      sandbox: progression.sandbox,
+      gold: progression.gold,
+    }),
+    onUpgradeNode: (node) => {
+      const rank = getWebNodeRank(node, progression.webRanks);
+      if (rank >= node.maxRank) return false;
+      if (!isWebNodeAvailable(node, progression.webRanks, progression.sandbox)) return false;
+      const cost = getWebNodeCost(node, rank, progression.sandbox);
+      if (!progression.sandbox && progression.gold < cost) return false;
+      if (!progression.sandbox) progression.gold -= cost;
+      progression.webRanks[node.id] = rank + 1;
+      if (node.kind === "champion" && !progression.unlocked.includes(node.champId)) {
+        progression.unlocked.push(node.champId);
+        showDeckToast("🎉 Unlocked " + node.name + " on the Skill Web!");
+      } else if (node.kind === "transcendent") {
+        showDeckToast("👑 Awakened " + node.name + "!");
+      }
+      saveProgression();
+      syncHubHeader();
+      return true;
+    },
+    onUnlockAllSandbox: () => {
+      if (!progression.sandbox) return;
+      for (const node of SKILL_WEB_NODES) {
+        progression.webRanks[node.id] = node.maxRank;
+        if (node.kind === "champion" && !progression.unlocked.includes(node.champId)) {
+          progression.unlocked.push(node.champId);
+        }
+      }
+      saveProgression();
+      syncHubHeader();
+      showDeckToast("✨ All Skill Web nodes & Champions unlocked (Sandbox)!");
+    },
+    onResetWeb: () => {
+      let refunded = 0;
+      for (const node of SKILL_WEB_NODES) {
+        const cur = getWebNodeRank(node, progression.webRanks);
+        if (node.id === "core-hub") {
+          for (let r = 1; r < cur; r++) refunded += getWebNodeCost(node, r, false);
+          progression.webRanks[node.id] = 1;
+        } else if (node.isStarter) {
+          progression.webRanks[node.id] = 1;
+        } else if (cur > 0) {
+          for (let r = 0; r < cur; r++) refunded += getWebNodeCost(node, r, false);
+          delete progression.webRanks[node.id];
+        }
+      }
+      progression.unlocked = [...STARTER_DECK_IDS];
+      if (!progression.sandbox) progression.gold += refunded;
+      // Keep Active Deck valid in Progression mode
+      if (!progression.sandbox) {
+        loadoutState.deck = loadoutState.deck.filter((id) => isChampionUnlocked(CHAMPION_MAP[id]));
+        for (const sid of STARTER_DECK_IDS) {
+          if (loadoutState.deck.length >= 5) break;
+          if (!loadoutState.deck.includes(sid)) loadoutState.deck.push(sid);
+        }
+      }
+      saveProgression();
+      syncHubHeader();
+      showDeckToast(progression.sandbox ? "↻ Skill Web reset!" : "↻ Skill Web reset! Refunded 🪙 " + refunded.toLocaleString());
+    },
+    onViewInDeck: (champId) => {
+      showScreen("deck");
+      const c = CHAMPION_MAP[champId];
+      if (c) openChampionModal(c);
+    },
+  });
 }
 
 function renderSkillTree() {
   syncHubHeader();
-  renderGlobalBoosts();
-  const { sum, max } = getTotalSkillRanks();
-  skillTreeHint.textContent = progression.sandbox
-    ? "Sandbox ON — click any node freely to test full Skill Tree builds (" + sum + "/" + max + " ranks active)!"
-    : "Available Skill Points: " + progression.skillPoints + " SP — earn more SP by clearing waves in Solo, Co-op & PvP!";
-
-  btnSkillMaxAll.style.display = progression.sandbox ? "" : "none";
-  skillBranchesGrid.innerHTML = "";
-
-  for (const faction of FACTIONS) {
-    const col = document.createElement("div");
-    col.className = "skill-branch-col";
-    col.style.borderColor = faction.color + "55";
-    col.innerHTML =
-      '<div class="skill-branch-head">' +
-      '<h3 style="color:' + faction.color + ';">' + faction.icon + " " + faction.name + "</h3>" +
-      "<p>" + faction.tagline + "</p>" +
-      "</div>";
-
-    const nodes = SKILL_TREE[faction.id] || [];
-    nodes.forEach((node, idx) => {
-      if (idx > 0) {
-        const prevRank = progression.skillRanks[nodes[idx - 1].id] || 0;
-        const conn = document.createElement("div");
-        conn.className = "skill-node-connector" + (prevRank > 0 ? " lit" : "");
-        col.appendChild(conn);
-      }
-      const rank = progression.skillRanks[node.id] || 0;
-      const unlocked = isSkillNodeUnlocked(faction.id, node.tier);
-      const maxed = rank >= node.maxRank;
-      const canAfford = progression.sandbox || progression.skillPoints >= node.cost;
-
-      const btn = document.createElement("button");
-      btn.className =
-        "skill-node-card" +
-        (maxed ? " maxed" : unlocked && rank > 0 ? " unlocked" : "") +
-        (!unlocked ? " locked" : "");
-      btn.disabled = !unlocked || maxed || !canAfford;
-      btn.innerHTML =
-        '<div class="skill-node-top">' +
-        '<span class="skill-node-name">' + node.icon + " " + node.name + "</span>" +
-        '<span class="skill-node-rank">' + rank + "/" + node.maxRank + "</span>" +
-        "</div>" +
-        '<div class="skill-node-desc">' + node.desc + "</div>" +
-        '<div class="skill-node-cost">' +
-        (maxed ? "✦ MAXED" : !unlocked ? "🔒 Unlock Tier " + (node.tier - 1) + " first" : progression.sandbox ? "Free in Sandbox (+1)" : "Cost: " + node.cost + " SP") +
-        "</div>";
-
-      btn.addEventListener("click", () => {
-        if (!unlocked || maxed) return;
-        if (!progression.sandbox) {
-          if (progression.skillPoints < node.cost) return;
-          progression.skillPoints -= node.cost;
-        }
-        progression.skillRanks[node.id] = rank + 1;
-        saveProgression();
-        renderSkillTree();
-      });
-      col.appendChild(btn);
-    });
-
-    skillBranchesGrid.appendChild(col);
-  }
+  initSkillWeb();
+  if (skillWebView) skillWebView.render();
 }
-
-btnSkillMaxAll.addEventListener("click", () => {
-  if (!progression.sandbox) return;
-  for (const f of FACTIONS) {
-    for (const node of SKILL_TREE[f.id] || []) {
-      progression.skillRanks[node.id] = node.maxRank;
-    }
-  }
-  saveProgression();
-  renderSkillTree();
-});
-
-btnSkillReset.addEventListener("click", () => {
-  let refunded = 0;
-  for (const f of FACTIONS) {
-    for (const node of SKILL_TREE[f.id] || []) {
-      const r = progression.skillRanks[node.id] || 0;
-      refunded += r * node.cost;
-      delete progression.skillRanks[node.id];
-    }
-  }
-  if (!progression.sandbox) progression.skillPoints += refunded;
-  saveProgression();
-  renderSkillTree();
-});
-
 
 // ==================== v0.5.13: DECK COLLECTION + DECK BUILDER ====================
 const deckSwapBannerEl = document.getElementById("deck-swap-banner");
@@ -630,7 +590,7 @@ const deckSwapBannerEl = document.getElementById("deck-swap-banner");
 let pendingSwapId = null;
 
 function deckActionLabel(c) {
-  if (!isChampionUnlocked(c)) return c.isTranscendentCard ? "🔒 Locked" : "🪙 Unlock";
+  if (!isChampionUnlocked(c)) return "🕸️ Skill Web";
   if (loadoutState.deck.includes(c.id)) return "✓ In Deck";
   if (pendingSwapId === c.id) return "⇄ Pick slot";
   return loadoutState.deck.length < 5 ? "+ Add" : "⇄ Swap";
@@ -639,11 +599,7 @@ function deckActionLabel(c) {
 // Adds / removes / starts a swap for Champion c. Returns true if the deck changed.
 function toggleDeckMembership(c) {
   if (!isChampionUnlocked(c)) {
-    if (!c.isTranscendentCard && unlockBaseChampion(c)) {
-      showDeckToast("🎉 Unlocked " + c.name + "!");
-      return true;
-    }
-    openChampionModal(c);
+    openSkillWebForChampion(c);
     return false;
   }
   if (loadoutState.deck.includes(c.id)) {
@@ -851,9 +807,7 @@ function renderLoadout() {
     const thumbStage = 7;
     let lockTag = "";
     if (!unlocked) {
-      lockTag = c.isTranscendentCard
-        ? '<span class="lock-badge">🔒 ' + CHAMPION_MAP[c.baseId].name.split(" ")[0] + " Lv.10</span>"
-        : '<span class="lock-badge">🔒 🪙 ' + (c.unlockCost || 250) + "</span>";
+      lockTag = '<span class="lock-badge">🕸️ Unlock on Skill Web</span>';
     }
 
     card.innerHTML =
@@ -997,7 +951,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.2";
+const INFO_ASSET_V = "?v=0.6.3";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1030,8 +984,11 @@ function getInfoPortrait(c, tier) {
 
 function computeTierStats(c, tier, cardLv) {
   const star = tier.statStar;
-  let atk = c.baseDamage * (1 + Math.max(0, cardLv - 1) * 0.03) * (1 + (star - 1) * 0.32);
-  let rate = c.fireRate * (1 + (star - 1) * 0.48);
+  const webB = computeWebBonuses(progression.webRanks);
+  const gWeb = webB.global || {};
+  const cWeb = (webB.byChamp && webB.byChamp[c.id]) || {};
+  let atk = c.baseDamage * (1 + Math.max(0, cardLv - 1) * 0.03) * (1 + (star - 1) * 0.32) * (1 + (gWeb.atk || 0) + (cWeb.atk || 0));
+  let rate = c.fireRate * (1 + (star - 1) * 0.48) * (1 + (gWeb.speed || 0) + (cWeb.speed || 0));
   if (isKaelisGearChamp(c)) {
     const g = KAELIS_GEAR_TIERS.find((x) => x.key === tier.key) || KAELIS_GEAR_TIERS[0];
     atk *= 1 + Math.max(0, g.gears - 1) * 0.30;
@@ -1348,10 +1305,8 @@ function openChampionModal(c, initialStar = null) {
     const eq = actionsEl.querySelector("#btn-info-equip");
     eq.addEventListener("click", () => {
       if (!unlocked) {
-        if (!c.isTranscendentCard && unlockBaseChampion(c)) {
-          renderLoadout();
-          openChampionModal(c, tier.key);
-        }
+        closeChampModal();
+        openSkillWebForChampion(c);
         return;
       }
       toggleDeckMembership(c);
@@ -1488,6 +1443,7 @@ function startBattle(forcedModeId = null) {
     coopPartnerId: loadoutState.coopPartnerId,
     cardLevels: progression.levels,
     skillRanks: progression.skillRanks,
+    webRanks: progression.webRanks,
     season,
   });
 
@@ -1600,7 +1556,9 @@ function showResultModal() {
   if (match.modeId === "coop") saveBestWave(STORAGE_BEST_COOP, match.wave);
 
   const won = match.status === "victory";
-  const goldEarned = match.wave * 50 + eng.kills * 2 + (won ? 280 : 0);
+  const webB = computeWebBonuses(progression.webRanks);
+  const rawGold = match.wave * 50 + eng.kills * 2 + (won ? 280 : 0);
+  const goldEarned = Math.round(rawGold * (1 + (webB.global.goldGain || 0)));
   const spEarned = Math.max(1, Math.floor(match.wave / 2) + (won ? 3 : 0));
   progression.gold += goldEarned;
   progression.skillPoints += spEarned;
