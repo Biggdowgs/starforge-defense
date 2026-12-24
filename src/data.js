@@ -1,4 +1,12 @@
-export const GAME_VERSION = "v0.6.1";
+export const GAME_VERSION = "v0.6.2";
+
+// v0.6.2: Shared (team-wide) cooldowns for board-utility abilities, so summoning extra copies can't bypass them.
+export const UTILITY_COOLDOWNS = {
+  "coin-sprite": { cd: 18, label: "Coin Sprite", action: "safe-up" },
+  "iron-striker": { cd: 12, label: "Star Swap", action: "swap-star" },
+  "mimelle-jinx": { cd: 8, label: "Mimic Copy", action: "copy" },
+  "spark-link": { cd: 6, label: "Switch", action: "switch" },
+};
 
 // Starforge Defense — Core Game Data
 // 5 Factions (Magic, Nature, Engineer, Order, Chaos) × (4 Base + 1 Transcendent) = 25 Champions
@@ -112,7 +120,7 @@ export const CHAMPIONS = [
     color: "#f472b6",
     baseDamage: 16,
     fireRate: 1.0,
-    summary: "Wildcard shapeshifter: drag Mimelle onto ANY same-★ Champion to transform into an exact copy!",
+    summary: "Wildcard shapeshifter: drag Mimelle onto ANY same-★ Champion to transform into an exact copy! (8s CD)",
     starNotes: "Copies any same-★ ally (except Mimelle) • 5★+ copies start with a 6s haste burst.",
     perks: [
       "Lv.1: Drag onto any same-★ ally to copy it with zero RNG",
@@ -343,7 +351,7 @@ export const CHAMPIONS = [
     color: "#ffd166",
     baseDamage: 20,
     fireRate: 1.15,
-    summary: "Position tactician: drag Spark Link onto ANY same-★ ally to swap tile positions + grant both a 3s +35% attack-speed burst!",
+    summary: "Position tactician: drag Spark Link onto ANY same-★ ally to swap tile positions + grant both a 3s +35% attack-speed burst! (6s CD)",
     starNotes: "Snap Kaelis chains, Yinelle rows, or Lunessa adjacency into place • Also fires chain lightning!",
     perks: [
       "Lv.1: Drag onto same-★ ally to swap tiles + 3s +35% speed burst",
@@ -502,7 +510,7 @@ export const CHAMPIONS = [
     color: "#f5b942",
     baseDamage: 12,
     fireRate: 0.85,
-    summary: "Starter Order upgrader: drag onto ANY same-★ ally to add +1★ WITHOUT randomizing what Champion it is, plus +30 SP! Also ticks SP.",
+    summary: "Starter Order upgrader: drag onto ANY same-★ ally to add +1★ WITHOUT randomizing what Champion it is, plus +30 SP! Also ticks SP. (18s CD)",
     starNotes: "Eliminates merge RNG on Kaelis, Solenne, or Lunessa • Passive SP tick while waiting on board.",
     perks: [
       "Lv.1: Drag onto same-★ ally for safe +1★ (no RNG!) + 30 SP; passive SP tick",
@@ -573,7 +581,7 @@ export const CHAMPIONS = [
     color: "#e07a5f",
     baseDamage: 44,
     fireRate: 0.68,
-    summary: "Starter Chaos tactician: drag onto ANY ally — even different Star ranks — to SWAP their Star counts! Also fires heavy anti-Boss shells.",
+    summary: "Starter Chaos tactician: drag onto ANY ally — even different Star ranks — to SWAP their Star counts! Also fires heavy anti-Boss shells. (12s CD)",
     starNotes: "Transfer a 6★/7★ off a support straight onto Kaelis or Solenne • Deals 2× damage to Bosses + cracks armor!",
     perks: [
       "Lv.1: Drag onto ANY ally to swap Star levels! Also 2.0× Boss shell damage",
@@ -838,17 +846,17 @@ for (const c of CHAMPIONS) {
 export function getChampionSprite(id, star = 1) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return "";
-  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.1`;
-  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.1`;
-  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.1`;
-  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.1`;
-  return `assets/champions/${id}_s1.jpg?v=0.6.1`;
+  if (champ.isTranscendentCard) return `assets/champions/${champ.baseId}_sT.jpg?v=0.6.2`;
+  if (star >= 6) return `assets/champions/${id}_s7.jpg?v=0.6.2`;
+  if (star >= 4) return `assets/champions/${id}_s5.jpg?v=0.6.2`;
+  if (star >= 2) return `assets/champions/${id}_s3.jpg?v=0.6.2`;
+  return `assets/champions/${id}_s1.jpg?v=0.6.2`;
 }
 
 export function getChampionBattleSprite(id) {
   const champ = CHAMPION_MAP[id];
   if (!champ) return getChampionSprite(id, 1);
-  return `assets/chibis/${id}.png?v=0.6.1`;
+  return `assets/chibis/${id}.png?v=0.6.2`;
 }
 
 export function getKaelisVisualStage(chainSize = 1) {

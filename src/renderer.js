@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.1";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey } from "./enemyArt.js?v=0.6.1";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.1";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.2";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey } from "./enemyArt.js?v=0.6.2";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.2";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.1";
+} from "./engine.js?v=0.6.2";
 
 const imageCache = new Map();
 
@@ -1067,6 +1067,8 @@ export class GameRenderer {
 
   drawSingleUnit(ctx, engine, u, cx, cy, maxW, maxH, tileIdx) {
     const def = CHAMPION_MAP[u.id];
+    // v0.6.2: tiny shake when a utility ability is attempted while on cooldown
+    if (tileIdx >= 0 && u.cdShake > 0) cx += Math.sin(u.cdShake * 70) * 3.2 * Math.min(1, u.cdShake / 0.2);
     const uStats = tileIdx >= 0 && engine.synergy.unitStats ? engine.synergy.unitStats[tileIdx] : null;
     const isBaseKaelis = u.id === "kaelis-gearhart";
     const kaelisChain = (isBaseKaelis || u.id === "t-kaelis-gearhart") ? (uStats ? uStats.kaelisChainSize || 1 : 1) : 0;
@@ -1416,6 +1418,96 @@ export class GameRenderer {
       ctx.textBaseline = "middle";
       ctx.fillText(starTxt, pcx, pcy + 0.5);
       ctx.restore();
+    }
+
+    // v0.6.2: Utility ability cooldown — dark radial sweep over the pedestal + glossy "⏳ Ns" pill badge
+    if (tileIdx >= 0 && UTILITY_COOLDOWNS[u.id] && engine.getUtilityCd) {
+      const cdMax = UTILITY_COOLDOWNS[u.id].cd;
+      const cdLeft = engine.getUtilityCd(u.id);
+      const gyC = cy + feetY;
+      const rxC = cellW * 0.39;
+      const ryC = rxC * 0.36;
+      if (cdLeft > 0) {
+        const frac = Math.max(0, Math.min(1, cdLeft / cdMax)); // remaining portion
+        ctx.save();
+        // Dark translucent radial sweep covering the remaining cooldown on the pedestal top
+        ctx.beginPath();
+        ctx.moveTo(cx, gyC);
+        ctx.ellipse(cx, gyC, rxC * 0.98, ryC * 0.98, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac, false);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(7, 9, 15, 0.62)";
+        ctx.fill();
+        // Glossy progress ring around the pedestal rim (elapsed portion glows)
+        ctx.beginPath();
+        ctx.ellipse(cx, gyC, rxC, ryC, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(cx, gyC, rxC, ryC, 0, -Math.PI / 2 + Math.PI * 2 * frac, -Math.PI / 2 + Math.PI * 2, false);
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 2.8;
+        ctx.shadowColor = "#f59e0b";
+        ctx.shadowBlur = 6;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+
+        // Countdown pill at the top of the tile
+        ctx.save();
+        const label = "\u23f3 " + Math.ceil(cdLeft) + "s";
+        ctx.font = "900 " + Math.max(8, Math.round(cellW * 0.2)) + "px sans-serif";
+        const lw = ctx.measureText(label).width;
+        const bw = lw + Math.max(8, cellW * 0.16);
+        const bh = Math.max(11, cellH * 0.2);
+        const bcx = cx;
+        const bcy = cy - cellH * 0.5 + bh * 0.45;
+        const pill = ctx.createLinearGradient(0, bcy - bh / 2, 0, bcy + bh / 2);
+        pill.addColorStop(0, "rgba(51, 65, 85, 0.96)");
+        pill.addColorStop(0.5, "rgba(15, 23, 42, 0.96)");
+        pill.addColorStop(1, "rgba(2, 6, 23, 0.96)");
+        this.roundRect(ctx, bcx - bw / 2, bcy - bh / 2, bw, bh, bh / 2);
+        ctx.fillStyle = pill;
+        ctx.fill();
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        // tiny glossy highlight
+        ctx.beginPath();
+        ctx.moveTo(bcx - bw * 0.32, bcy - bh * 0.22);
+        ctx.lineTo(bcx + bw * 0.32, bcy - bh * 0.22);
+        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = "#fef3c7";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, bcx, bcy + 0.6);
+        ctx.restore();
+      } else if (engine.utilityReadyPop && engine.utilityReadyPop[u.id] > 0) {
+        // Bright ready-sparkle pop right as the cooldown finishes
+        const rp = engine.utilityReadyPop[u.id] / 0.7; // 1 -> 0
+        const prog = 1 - rp;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, rp * 1.4);
+        ctx.beginPath();
+        ctx.ellipse(cx, gyC, rxC * (1 + prog * 0.35), ryC * (1 + prog * 0.35), 0, 0, Math.PI * 2);
+        ctx.strokeStyle = "#86efac";
+        ctx.lineWidth = 2.6;
+        ctx.shadowColor = "#4ade80";
+        ctx.shadowBlur = 10;
+        ctx.stroke();
+        const sxp = cx + rxC * 0.8;
+        const syp = cy - cellH * 0.32 - prog * 6;
+        const ss = Math.max(4, cellW * 0.16) * (0.6 + 0.6 * Math.sin(Math.min(1, prog * 1.6) * Math.PI));
+        ctx.fillStyle = "#fef9c3";
+        ctx.beginPath();
+        ctx.moveTo(sxp, syp - ss); ctx.quadraticCurveTo(sxp, syp, sxp + ss, syp);
+        ctx.quadraticCurveTo(sxp, syp, sxp, syp + ss); ctx.quadraticCurveTo(sxp, syp, sxp - ss, syp);
+        ctx.quadraticCurveTo(sxp, syp, sxp, syp - ss);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     // Crisp muzzle flash / cast burst ring & sparks at the launch edge toward attackAngle!

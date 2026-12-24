@@ -12,8 +12,9 @@ import {
   computeSkillBonuses,
   getKaelisVisualStage,
   computeGlobalCritPct,
-} from "./data.js?v=0.6.1";
-import { AIController } from "./ai.js?v=0.6.1";
+  UTILITY_COOLDOWNS,
+} from "./data.js?v=0.6.2";
+import { AIController } from "./ai.js?v=0.6.2";
 
 export const ROWS = 3;
 export const COLS = 5;
@@ -106,6 +107,9 @@ export class GameEngine {
     this.skillBonuses = computeSkillBonuses(this.skillRanks);
     this.season = season || null;
     this.blessedSet = new Set(season && season.champions ? season.champions : []);
+    // v0.6.2: shared per-Champion-type utility cooldowns (team-wide, so extra copies can't bypass them)
+    this.utilityCooldowns = {};
+    this.utilityReadyPop = {};
     this.frostlingBankedAtk = 0;
     this.isoldeOvercharge = 0;
     this.peakKaelisChain = 0;
@@ -273,6 +277,72 @@ export class GameEngine {
     return true;
   }
 
+
+  // v0.6.2: Utility ability cooldowns -------------------------------------------------
+  getUtilityCd(id) {
+    return (this.utilityCooldowns && this.utilityCooldowns[id]) || 0;
+  }
+
+  // Returns the cooldown key for a utility action, or null for normal merges.
+  utilityKeyForAction(action) {
+    if (action === "safe-up") return "coin-sprite";
+    if (action === "swap-star") return "iron-striker";
+    if (action === "copy") return "mimelle-jinx";
+    if (action === "switch") return "spark-link";
+    return null;
+  }
+
+  utilityCooldownFor(fromIdx, toIdx) {
+    const key = this.utilityKeyForAction(this.getMergeActionType(fromIdx, toIdx));
+    if (!key) return null;
+    const def = UTILITY_COOLDOWNS[key];
+    return { key, label: def.label, cd: def.cd, remaining: this.getUtilityCd(key) };
+  }
+
+  startUtilityCooldown(key) {
+    const def = UTILITY_COOLDOWNS[key];
+    if (!def) return;
+    this.utilityCooldowns[key] = def.cd;
+    delete this.utilityReadyPop[key];
+  }
+
+  // Called when a player tries a utility action that is still cooling down. Nothing is consumed or swapped.
+  notifyUtilityBlocked(fromIdx, toIdx) {
+    const info = this.utilityCooldownFor(fromIdx, toIdx);
+    if (!info || info.remaining <= 0) return false;
+    const secs = Math.max(1, Math.ceil(info.remaining));
+    const pos = this.tileCenter(fromIdx);
+    this.addText(pos.x, pos.y - 0.035, "\u23f3 " + info.label + " ready in " + secs + "s", "#fde68a", 1.25);
+    const a = this.grid[fromIdx];
+    if (a) a.cdShake = 0.32;
+    return true;
+  }
+
+  tickUtilityCooldowns(dt) {
+    if (!this.utilityCooldowns) return;
+    for (const key of Object.keys(this.utilityCooldowns)) {
+      const prev = this.utilityCooldowns[key];
+      if (prev <= 0) continue;
+      const next = Math.max(0, prev - dt);
+      this.utilityCooldowns[key] = next;
+      if (next === 0) {
+        this.utilityReadyPop[key] = 0.7;
+        for (let i = 0; i < this.grid.length; i++) {
+          const u = this.grid[i];
+          if (u && u.id === key) {
+            const p = this.tileCenter(i);
+            this.addRing(p.x, p.y, 0.06, "#86efac", 0.5);
+          }
+        }
+      }
+    }
+    for (const key of Object.keys(this.utilityReadyPop)) {
+      this.utilityReadyPop[key] -= dt;
+      if (this.utilityReadyPop[key] <= 0) delete this.utilityReadyPop[key];
+    }
+    for (const u of this.grid) if (u && u.cdShake > 0) u.cdShake = Math.max(0, u.cdShake - dt);
+  }
+
   getMergeActionType(fromIdx, toIdx) {
     if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return null;
     const a = this.grid[fromIdx];
@@ -293,12 +363,19 @@ export class GameEngine {
   }
 
   canMerge(fromIdx, toIdx) {
-    return this.getMergeActionType(fromIdx, toIdx) !== null;
+    const action = this.getMergeActionType(fromIdx, toIdx);
+    if (!action) return false;
+    // v0.6.2: utility actions on cooldown are not mergeable (AI respects this too)
+    const key = this.utilityKeyForAction(action);
+    if (key && this.getUtilityCd(key) > 0) return false;
+    return true;
   }
 
   merge(fromIdx, toIdx) {
     const action = this.getMergeActionType(fromIdx, toIdx);
     if (!action) return false;
+    const utilKey = this.utilityKeyForAction(action);
+    if (utilKey && this.getUtilityCd(utilKey) > 0) return false;
     const a = this.grid[fromIdx];
     const b = this.grid[toIdx];
     const pos = this.tileCenter(toIdx);
@@ -322,6 +399,7 @@ export class GameEngine {
       this.addRing(pos.x, pos.y, 0.08, "#e07a5f", 0.45);
       this.addRing(fromPos.x, fromPos.y, 0.065, "#c084fc", 0.4);
       this.addText(pos.x, pos.y - 0.02, "⇄ STAR SWAP!", "#f472b6", 0.9);
+      this.startUtilityCooldown("iron-striker");
       this.recomputeSynergies();
       return true;
     }
@@ -337,6 +415,7 @@ export class GameEngine {
       this.addRing(pos.x, pos.y, 0.075, "#22d3ee", 0.42);
       this.addRing(fromPos.x, fromPos.y, 0.075, "#ffd166", 0.42);
       this.addText(pos.x, pos.y - 0.02, "⇄ SWITCH +35% SPD!", "#22d3ee", 0.85);
+      this.startUtilityCooldown("spark-link");
       this.recomputeSynergies();
       return true;
     }
@@ -354,6 +433,7 @@ export class GameEngine {
       this.grid[fromIdx] = null;
       this.addRing(pos.x, pos.y, 0.085, "#f5b942", 0.5);
       this.addText(pos.x, pos.y - 0.02, "⬆ +1★ SAFE UP! +" + spGain + " SP", "#fde047", 0.95);
+      this.startUtilityCooldown("coin-sprite");
       this.recomputeSynergies();
       return true;
     }
@@ -375,6 +455,7 @@ export class GameEngine {
       }
       this.addRing(pos.x, pos.y, 0.075, "#f472b6", 0.45);
       this.addText(pos.x, pos.y, "COPIED!", "#f472b6");
+      this.startUtilityCooldown("mimelle-jinx");
       this.recomputeSynergies();
       return true;
     }
@@ -1059,6 +1140,7 @@ export class GameEngine {
     if (this.alchemistBuffTimer > 0) this.alchemistBuffTimer = Math.max(0, this.alchemistBuffTimer - dt);
     if (this.overchargerBuffTimer > 0) this.overchargerBuffTimer = Math.max(0, this.overchargerBuffTimer - dt);
     if (this.mintaraHasteTimer > 0) this.mintaraHasteTimer = Math.max(0, this.mintaraHasteTimer - dt);
+    this.tickUtilityCooldowns(dt);
     if (this.bannerTimer > 0) {
       this.bannerTimer = Math.max(0, this.bannerTimer - dt);
       if (this.bannerTimer === 0) this.bannerText = "";

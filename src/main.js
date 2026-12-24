@@ -25,11 +25,10 @@ import {
   TIER_KEYS,
   KAELIS_GEAR_TIERS,
   TRANSCENDENT_TIER_TEXT,
-  computeSkillBonuses,
-} from "./data.js?v=0.6.1";
-import { MatchController } from "./engine.js?v=0.6.1";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.1";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.1";
+  computeSkillBonuses, UTILITY_COOLDOWNS } from "./data.js?v=0.6.2";
+import { MatchController } from "./engine.js?v=0.6.2";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.2";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.2";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -998,7 +997,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.1";
+const INFO_ASSET_V = "?v=0.6.2";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1966,6 +1965,11 @@ function unitSpecialStat(u, eng, lv, stats) {
   if (id === "yinelle-harmony") return { k: "☯️ Row+Col Harmony", v: stats.yinelleHarmony ? "Active" : "Inactive" };
   if (id === "aurelia-verdant" || id === "t-aurelia-verdant") return { k: "🌱 Growth Timer", v: fmtNum(u.timer || 0, 1) + "s" };
   if (id === "orbitra-vale") return { k: "🛰️ Orbit Hits / Pulse", v: "≤ " + u.star };
+  // v0.6.2: live utility-ability cooldown status
+  if (UTILITY_COOLDOWNS[id] && eng.getUtilityCd) {
+    const cdLeft = eng.getUtilityCd(id);
+    return cdLeft > 0 ? { k: "⏳ Ability CD", v: cdLeft.toFixed(1) + "s" } : { k: "✨ Ability", v: "Ready ✦" };
+  }
   return { k: "🎯 Shots Fired", v: String(u.shots || 0) };
 }
 
@@ -2133,6 +2137,12 @@ canvas.addEventListener("pointerdown", (ev) => {
     return;
   }
 
+  // v0.6.2: utility ability still cooling down -> brief feedback, nothing is consumed or swapped
+  if (uiState.selectedIdx >= 0 && uiState.selectedIdx !== idx && !eng.canMerge(uiState.selectedIdx, idx) && eng.notifyUtilityBlocked(uiState.selectedIdx, idx)) {
+    syncHud();
+    return;
+  }
+
   if (uiState.selectedIdx >= 0 && uiState.selectedIdx !== idx && eng.canMerge(uiState.selectedIdx, idx)) {
     eng.merge(uiState.selectedIdx, idx);
     uiState.selectedIdx = -1;
@@ -2179,7 +2189,10 @@ canvas.addEventListener("pointerup", (ev) => {
   const fromIdx = uiState.dragFromIdx;
   uiState.dragFromIdx = -1;
 
-  if (dropIdx >= 0 && dropIdx !== fromIdx && eng.canMerge(fromIdx, dropIdx)) {
+  if (dropIdx >= 0 && dropIdx !== fromIdx && !eng.canMerge(fromIdx, dropIdx) && eng.notifyUtilityBlocked(fromIdx, dropIdx)) {
+    // v0.6.2: blocked by a utility cooldown — show feedback and keep the unit where it was
+    syncHud();
+  } else if (dropIdx >= 0 && dropIdx !== fromIdx && eng.canMerge(fromIdx, dropIdx)) {
     eng.merge(fromIdx, dropIdx);
     uiState.selectedIdx = -1;
     hideFieldInspector();
