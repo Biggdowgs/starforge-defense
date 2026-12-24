@@ -1,5 +1,5 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite } from "./data.js?v=0.5.7";
-import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.7";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.8";
+import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.8";
 import {
   ROWS,
   COLS,
@@ -13,7 +13,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.5.7";
+} from "./engine.js?v=0.5.8";
 
 const imageCache = new Map();
 
@@ -31,6 +31,7 @@ function getImage(src) {
 export function preloadDeckSprites(deck) {
   const stars = [1, 3, 5, 7];
   for (const id of deck) {
+    getImage(getChampionBattleSprite(id));
     for (const s of stars) getImage(getChampionSprite(id, s));
     if (CHAMPION_MAP[id] && CHAMPION_MAP[id].transcendent) getImage(getChampionSprite(id, 6));
   }
@@ -482,63 +483,130 @@ export class GameRenderer {
     const isTrans = Boolean(def.isTranscendentCard);
     const tModes = TRANSCENDENT_MODES[u.id];
     const tModeDef = tModes ? tModes.find((m) => m.id === u.tMode) : null;
-    const cardW = Math.min(maxW, maxH * 0.86);
-    const cardH = Math.min(maxH, cardW / 0.86);
-    const x = cx - cardW / 2;
-    const y = cy - cardH / 2;
+
+    // 1:1 square tile framing tailored for our custom spicy chibi battle sprites
+    const side = Math.min(maxW, maxH);
+    const cardW = side;
+    const cardH = side;
+
+    // Plants on Fire-style lively chibi animation + damped spring-bounce & jiggle physics
+    const idlePhase = u.idlePhase || (tileIdx >= 0 ? tileIdx * 0.9 : 0);
+    const breathWave = tileIdx >= 0 ? Math.sin(engine.time * 4.4 + idlePhase) : 0;
+    const idleBob = breathWave * 1.8;
+    // Rhythmic volume-preserving idle breathing squash-and-stretch
+    const idleScaleY = 1 + breathWave * 0.032;
+    const idleScaleX = 1 / idleScaleY;
+
+    const anim = tileIdx >= 0 ? Math.max(0, Math.min(1, u.attackAnim || 0)) : 0;
+    const jiggle = tileIdx >= 0 ? Math.max(0, Math.min(1, u.jiggleTimer || 0)) : 0;
+    const spawn = tileIdx >= 0 ? Math.max(0, Math.min(1, u.spawnAnim || 0)) : 0;
+    const ang = u.attackAngle !== undefined ? u.attackAngle : -Math.PI / 2;
+
+    // Directional lunge toward target on attack
+    const snap = anim > 0 ? Math.sin(Math.pow(anim, 0.65) * Math.PI) : 0;
+    const lungeDist = 6.5 * snap;
+    const lungeX = Math.cos(ang) * lungeDist;
+    const lungeY = Math.sin(ang) * lungeDist;
+
+    // Elastic damped harmonic spring recoil jiggle (inverse scaleX/scaleY + subtle elastic shear)
+    let jiggleScaleX = 1;
+    let jiggleScaleY = 1;
+    let skewX = 0;
+    if (jiggle > 0) {
+      const jp = 1 - jiggle; // 0 -> 1 over 0.42s
+      const spring = 0.16 * Math.sin(jp * 18) * Math.exp(-jp * 5);
+      jiggleScaleX = 1 + spring;
+      jiggleScaleY = 1 / jiggleScaleX;
+      const aimDir = Math.cos(ang) >= 0 ? 1 : -1;
+      skewX = aimDir * 0.11 * Math.sin(jp * 18 + 0.5) * Math.exp(-jp * 5.2);
+    }
+
+    // Juicy summon / merge landing pop (elastic drop + bounce-jiggle settle)
+    let spawnScaleX = 1;
+    let spawnScaleY = 1;
+    let spawnY = 0;
+    if (spawn > 0) {
+      const sp = 1 - spawn; // 0 -> 1 over 0.48s
+      const pop = 0.24 * Math.sin(sp * 18) * Math.exp(-sp * 5);
+      const drop = Math.max(0, 1 - sp * 4.2);
+      spawnY = -12 * drop * drop;
+      spawnScaleY = 1 - pop;
+      spawnScaleX = 1 / Math.max(0.72, spawnScaleY);
+      skewX += 0.07 * Math.sin(sp * 18) * Math.exp(-sp * 5.5);
+    }
+
+    const scaleX = idleScaleX * jiggleScaleX * spawnScaleX;
+    const scaleY = idleScaleY * jiggleScaleY * spawnScaleY;
+    const tilt = Math.cos(ang) * 0.12 * snap;
+
+    const acx = cx + lungeX;
+    const acy = cy + idleBob + lungeY + spawnY;
+    const x = -cardW / 2;
+    const y = -cardH / 2;
 
     ctx.save();
+    ctx.translate(acx, acy);
+    if (tilt !== 0) ctx.rotate(tilt);
+    if (skewX !== 0) ctx.transform(1, 0, skewX, 1, 0, 0);
+    if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
+
     if (kaelisOverdrive) {
       const hue = (engine.time * 160) % 360;
       ctx.shadowColor = "hsl(" + Math.round(hue) + ", 95%, 65%)";
       ctx.shadowBlur = 16;
     } else if (isTrans) {
       const pulse = 0.55 + 0.45 * Math.sin(engine.time * 5);
-      ctx.shadowColor = tModeDef ? tModeDef.color : '#e879f9';
+      ctx.shadowColor = tModeDef ? tModeDef.color : "#e879f9";
       ctx.shadowBlur = 11 + pulse * 8;
     } else if (isBaseKaelis && kaelisChain >= 3) {
       ctx.shadowColor = kaelisChain >= 5 ? "#f472b6" : "#facc15";
       ctx.shadowBlur = 10;
     } else if ((u.id === "solenne-pyra" || u.id === "t-solenne-pyra") && engine.synergy.solenneActive) {
-      ctx.shadowColor = '#fb923c';
+      ctx.shadowColor = "#fb923c";
       ctx.shadowBlur = 12;
     } else if (u.id === "lunessa-moon" && engine.synergy.lunessaActive) {
-      ctx.shadowColor = '#c084fc';
+      ctx.shadowColor = "#c084fc";
       ctx.shadowBlur = 12;
+    } else if (snap > 0.15) {
+      ctx.shadowColor = def.color || "#fde047";
+      ctx.shadowBlur = 10 * snap;
     }
 
-    this.roundRect(ctx, x, y, cardW, cardH, 6);
+    this.roundRect(ctx, x, y, cardW, cardH, 7);
     ctx.save();
     ctx.clip();
-    // Kaelis Gearhart live board portrait is driven PURELY by connected Gear count (chainSize), NOT Star level!
     const spriteStage = isBaseKaelis && uStats && uStats.kaelisVisualStage ? uStats.kaelisVisualStage : u.star;
-    const img = getImage(getChampionSprite(u.id, spriteStage));
+    const chibiImg = getImage(getChampionBattleSprite(u.id));
+    const img = chibiImg || getImage(getChampionSprite(u.id, spriteStage));
     if (img) {
-      const iw = img.naturalWidth || img.width || 240;
-      const ih = img.naturalHeight || img.height || 460;
+      const iw = img.naturalWidth || img.width || 256;
+      const ih = img.naturalHeight || img.height || 256;
       const targetAspect = cardW / cardH;
       const srcAspect = iw / ih;
       let sx = 0, sy = 0, sw = iw, sh = ih;
-      if (srcAspect < targetAspect) {
-        // Tall 240x460 portrait on a squarer board tile: show upper-to-mid glamour cleanly (face + escalating outfit)
-        sh = Math.min(ih, iw / targetAspect);
-        sy = Math.min(ih - sh, ih * 0.04);
-      } else {
-        sw = Math.min(iw, ih * targetAspect);
-        sx = (iw - sw) / 2;
+      if (Math.abs(srcAspect - targetAspect) > 0.05) {
+        if (srcAspect < targetAspect) {
+          sh = Math.min(ih, iw / targetAspect);
+          sy = Math.min(ih - sh, ih * 0.04);
+        } else {
+          sw = Math.min(iw, ih * targetAspect);
+          sx = (iw - sw) / 2;
+        }
       }
       ctx.drawImage(img, sx, sy, sw, sh, x, y, cardW, cardH);
+    } else {
+      ctx.fillStyle = def.color;
+      ctx.fillRect(x, y, cardW, cardH);
     }
-    else { ctx.fillStyle = def.color; ctx.fillRect(x, y, cardW, cardH); }
 
-    const grad = ctx.createLinearGradient(x, y + cardH * 0.6, x, y + cardH);
+    const grad = ctx.createLinearGradient(x, y + cardH * 0.68, x, y + cardH);
     grad.addColorStop(0, "rgba(7,9,15,0)");
-    grad.addColorStop(1, "rgba(7,9,15,0.92)");
+    grad.addColorStop(1, "rgba(7,9,15,0.88)");
     ctx.fillStyle = grad;
-    ctx.fillRect(x, y + cardH * 0.6, cardW, cardH * 0.4);
+    ctx.fillRect(x, y + cardH * 0.68, cardW, cardH * 0.32);
     ctx.restore();
 
-    this.roundRect(ctx, x, y, cardW, cardH, 6);
+    this.roundRect(ctx, x, y, cardW, cardH, 7);
     if (isTrans) {
       const borderGrad = ctx.createLinearGradient(x, y, x + cardW, y + cardH);
       borderGrad.addColorStop(0, "#e879f9");
@@ -547,8 +615,8 @@ export class GameRenderer {
       ctx.strokeStyle = borderGrad;
       ctx.lineWidth = 2.4;
     } else {
-      ctx.strokeStyle = def.rarity === 'legendary' ? '#f5b942' : def.rarity === 'rare' ? '#34d399' : '#7dd3fc';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = def.rarity === "legendary" ? "#f5b942" : def.rarity === "rare" ? "#34d399" : "#7dd3fc";
+      ctx.lineWidth = 1.6;
     }
     ctx.stroke();
     ctx.shadowBlur = 0;
@@ -575,8 +643,12 @@ export class GameRenderer {
     ctx.font = "900 " + Math.max(8, Math.floor(cardW * 0.24)) + "px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "rgba(7,9,15,0.9)";
+    const starTxt = isTrans ? "✦" + u.star + "★" : u.star + "★";
+    ctx.strokeText(starTxt, 0, y + cardH - 1.5);
     ctx.fillStyle = isTrans ? "#f0abfc" : "#fde047";
-    ctx.fillText(isTrans ? "✦" + u.star + "★" : u.star + "★", cx, y + cardH - 1.5);
+    ctx.fillText(starTxt, 0, y + cardH - 1.5);
 
     if ((u.id === "aurelia-verdant" && u.star < 7) || u.id === "t-aurelia-verdant") {
       const lv = engine.levels[u.id] || 1;
@@ -615,14 +687,51 @@ export class GameRenderer {
     if (u.id === "orbitra-vale" && tileIdx >= 0) {
       const orbitR = Math.min(cardW, cardH) * 0.6;
       for (let k = 0; k < u.star; k++) {
-        const ang = u.orbitAngle + (k * Math.PI * 2) / u.star;
+        const orbAng = u.orbitAngle + (k * Math.PI * 2) / u.star;
         ctx.beginPath();
-        ctx.arc(cx + Math.cos(ang) * orbitR, cy + Math.sin(ang) * orbitR, 3, 0, Math.PI * 2);
+        ctx.arc(Math.cos(orbAng) * orbitR, Math.sin(orbAng) * orbitR, 3, 0, Math.PI * 2);
         ctx.fillStyle = "#22d3ee";
         ctx.fill();
       }
     }
     ctx.restore();
+
+    // Crisp muzzle flash / cast burst ring & sparks at the launch edge toward attackAngle!
+    if (anim > 0.35 && tileIdx >= 0) {
+      const mProgress = (1 - anim) / 0.65;
+      const mAlpha = Math.max(0, 1 - mProgress * 1.1);
+      const mx = acx + Math.cos(ang) * (cardW * 0.44);
+      const my = acy + Math.sin(ang) * (cardH * 0.44);
+      const flashCol = isTrans ? "#f0abfc" : (def.color || "#fde047");
+      ctx.save();
+      ctx.globalAlpha = mAlpha;
+      // Expanding cast ring
+      ctx.beginPath();
+      ctx.arc(mx, my, 4 + mProgress * 11, 0, Math.PI * 2);
+      ctx.strokeStyle = flashCol;
+      ctx.lineWidth = 2.0 * (1 - mProgress * 0.6);
+      ctx.stroke();
+      // White-gold muzzle core
+      ctx.beginPath();
+      ctx.arc(mx, my, Math.max(1.8, 5.2 * (1 - mProgress * 0.7)), 0, Math.PI * 2);
+      ctx.fillStyle = "#fffbeb";
+      ctx.shadowColor = flashCol;
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      // 4 directional sparks fanning around attackAngle
+      for (let sp = -1.5; sp <= 1.5; sp += 1) {
+        const sAng = ang + sp * 0.38;
+        const r1 = 3 + mProgress * 6;
+        const r2 = 7 + mProgress * 13;
+        ctx.beginPath();
+        ctx.moveTo(mx + Math.cos(sAng) * r1, my + Math.sin(sAng) * r1);
+        ctx.lineTo(mx + Math.cos(sAng) * r2, my + Math.sin(sAng) * r2);
+        ctx.strokeStyle = sp % 2 === 0 ? "#ffffff" : flashCol;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   drawEnemies(ctx, engine, vp) {
@@ -646,6 +755,25 @@ export class GameRenderer {
       const angle = Math.atan2(dy, dx);
 
       drawEnemyCreature(ctx, e, p, r, engine.time, angle);
+      if (e.hitFlash > 0) {
+        const hf = Math.min(1, e.hitFlash / 0.13);
+        ctx.save();
+        ctx.globalAlpha = hf * 0.85;
+        const fg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 1.35);
+        fg.addColorStop(0, "#ffffff");
+        fg.addColorStop(0.55, "#fef08a");
+        fg.addColorStop(1, "rgba(254, 240, 138, 0)");
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 1.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * (0.85 + (1 - hf) * 0.6), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       const top = p.y - r * (e.isBoss ? 2.6 : e.isMini ? 2.1 : 1.9);
       const bw = Math.max(20, r * (e.isBoss ? 2.6 : 2.3));
@@ -679,10 +807,115 @@ export class GameRenderer {
   drawProjectiles(ctx, engine, vp) {
     for (const proj of engine.projectiles) {
       const p = this.vpToPx(proj.x, proj.y, vp);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, Math.max(2.5, proj.size * 0.85), 0, Math.PI * 2);
-      ctx.fillStyle = proj.color;
-      ctx.fill();
+      const sz = Math.max(3.6, proj.size * 0.95);
+      const ang = proj.angle || 0;
+      const faction = proj.faction || "magic";
+      const baseCol = proj.color || "#fde047";
+
+      ctx.save();
+      // Glowing motion trail
+      if (proj.trail && proj.trail.length > 0) {
+        const pts = proj.trail.map((pt) => this.vpToPx(pt.x, pt.y, vp));
+        pts.push(p);
+        for (let k = 0; k < pts.length - 1; k++) {
+          const tAlpha = ((k + 1) / pts.length) * 0.55;
+          ctx.beginPath();
+          ctx.moveTo(pts[k].x, pts[k].y);
+          ctx.lineTo(pts[k + 1].x, pts[k + 1].y);
+          ctx.strokeStyle = proj.isTrans ? "#f0abfc" : baseCol;
+          ctx.globalAlpha = tAlpha;
+          ctx.lineWidth = Math.max(1.2, sz * ((k + 1) / pts.length) * 0.85);
+          ctx.lineCap = "round";
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.translate(p.x, p.y);
+      ctx.shadowColor = proj.isTrans ? "#f0abfc" : baseCol;
+      ctx.shadowBlur = 9;
+
+      if (faction === "engineer") {
+        // Spinning golden gear with amber core
+        ctx.rotate((proj.age || 0) * 14 + ang);
+        const outerR = sz * 1.18;
+        const innerR = sz * 0.72;
+        const teeth = 6;
+        ctx.beginPath();
+        for (let i = 0; i < teeth * 2; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const a = (i * Math.PI) / teeth;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#f59e0b";
+        ctx.fill();
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 0.34, 0, Math.PI * 2);
+        ctx.fillStyle = "#fffbeb";
+        ctx.fill();
+      } else if (faction === "magic") {
+        // Blazing solar fireball / arcane lance
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(sz * 1.35, 0);
+        ctx.quadraticCurveTo(0, -sz * 0.95, -sz * 1.45, 0);
+        ctx.quadraticCurveTo(0, sz * 0.95, sz * 1.35, 0);
+        ctx.closePath();
+        ctx.fillStyle = baseCol;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sz * 0.25, 0, sz * 0.52, 0, Math.PI * 2);
+        ctx.fillStyle = "#fef9c3";
+        ctx.fill();
+      } else if (faction === "nature") {
+        // Crystalline frost shard / emerald thorn dart
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(sz * 1.55, 0);
+        ctx.lineTo(0, -sz * 0.72);
+        ctx.lineTo(-sz * 1.2, 0);
+        ctx.lineTo(0, sz * 0.72);
+        ctx.closePath();
+        ctx.fillStyle = baseCol;
+        ctx.fill();
+        ctx.strokeStyle = "#ecfdf5";
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+      } else if (faction === "order") {
+        // Gleaming crescent moonlight blade / golden 4-point star-disc
+        ctx.rotate((proj.age || 0) * 10 + ang);
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? sz * 1.35 : sz * 0.45;
+          const a = (i * Math.PI) / 4;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#fde047";
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+      } else {
+        // Chaos: jagged violet-crimson slash arc / dark lightning spear
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.arc(-sz * 0.35, 0, sz * 1.15, -Math.PI * 0.46, Math.PI * 0.46);
+        ctx.arc(-sz * 0.75, 0, sz * 0.9, Math.PI * 0.42, -Math.PI * 0.42, true);
+        ctx.closePath();
+        ctx.fillStyle = "#f43f5e";
+        ctx.fill();
+        ctx.strokeStyle = "#e879f9";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 

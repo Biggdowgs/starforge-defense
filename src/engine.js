@@ -12,8 +12,8 @@ import {
   computeSkillBonuses,
   getKaelisVisualStage,
   computeGlobalCritPct,
-} from "./data.js?v=0.5.7";
-import { AIController } from "./ai.js?v=0.5.7";
+} from "./data.js?v=0.5.8";
+import { AIController } from "./ai.js?v=0.5.8";
 
 export const ROWS = 3;
 export const COLS = 5;
@@ -228,6 +228,11 @@ export class GameEngine {
       heatStacks: 0,
       speedBuffTimer: 0,
       orbitAngle: Math.random() * Math.PI * 2,
+      attackAnim: 0,
+      attackAngle: -Math.PI / 2,
+      jiggleTimer: 0,
+      spawnAnim: 1.0,
+      idlePhase: Math.random() * Math.PI * 2,
       orbitPulseCd: 0.4,
     };
     if (unit.star > this.peakStar) this.peakStar = unit.star;
@@ -1165,6 +1170,9 @@ export class GameEngine {
       const stats = this.synergy.unitStats[i] || { speedMult: 1, dmgMult: 1, critChance: 0.08 };
 
       if (u.speedBuffTimer > 0) u.speedBuffTimer = Math.max(0, u.speedBuffTimer - dt);
+      if (u.attackAnim > 0) u.attackAnim = Math.max(0, u.attackAnim - dt / 0.22);
+      if (u.jiggleTimer > 0) u.jiggleTimer = Math.max(0, u.jiggleTimer - dt / 0.42);
+      if (u.spawnAnim > 0) u.spawnAnim = Math.max(0, u.spawnAnim - dt / 0.48);
 
       if (u.id === "coin-sprite") {
         const interval = (7.5 - (u.star >= 7 ? 1.5 : u.star >= 5 ? 1.0 : u.star >= 3 ? 0.5 : 0)) * (lv >= 3 ? 0.9 : 1);
@@ -1308,11 +1316,16 @@ export class GameEngine {
       const dx = tp.x - proj.x;
       const dy = tp.y - proj.y;
       const dist = Math.hypot(dx, dy);
+      proj.age = (proj.age || 0) + dt;
+      if (dist > 1e-6) proj.angle = Math.atan2(dy, dx);
       const step = proj.speed * dt;
       if (dist <= step + 0.015) {
         proj.done = true;
         proj.onHit(proj.target, tp);
       } else {
+        if (!proj.trail) proj.trail = [];
+        proj.trail.push({ x: proj.x, y: proj.y });
+        if (proj.trail.length > 6) proj.trail.shift();
         proj.x += (dx / dist) * step;
         proj.y += (dy / dist) * step;
       }
@@ -1356,6 +1369,10 @@ export class GameEngine {
     const target = this.getLeadEnemies(1, visibleEnemies)[0];
     if (!target) return;
 
+    const tp0 = this.enemyPos(target);
+    u.attackAnim = 1.0;
+    u.jiggleTimer = 1.0;
+    u.attackAngle = Math.atan2(tp0.y - p.y, tp0.x - p.x);
     u.shots++;
     const progLv = this.cardLv(u.id);
     let progMult = 1 + Math.max(0, progLv - 1) * 0.03;
@@ -1477,7 +1494,13 @@ export class GameEngine {
       y: p.y,
       speed: 1.65,
       color: def.color,
-      size: u.star >= 5 ? 5.5 : 4,
+      faction: (def.faction || "magic").toLowerCase(),
+      champId: u.id,
+      isTrans: Boolean(def.isTranscendentCard),
+      angle: u.attackAngle,
+      age: 0,
+      trail: [{ x: p.x, y: p.y }],
+      size: u.star >= 5 ? 5.8 : 4.4,
       target,
       done: false,
       onHit: (e, ep) => {
@@ -1736,7 +1759,7 @@ export class GameEngine {
     }
 
     e.hp -= dmg;
-    if (!isDot) e.hitFlash = 0.09;
+    if (!isDot) e.hitFlash = 0.13;
     if (sourceChampId && this.damageByChamp[sourceChampId] !== undefined) {
       this.damageByChamp[sourceChampId] += dmg;
     }
