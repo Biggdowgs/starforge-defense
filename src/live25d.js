@@ -1,4 +1,4 @@
-// Starforge Defense v0.5.11 — Localized WebGL Soft-Body Mesh Physics
+// Starforge Defense v0.5.12 — Localized WebGL Soft-Body Mesh Physics
 // True Nikke / Destiny Child style fragment-shader UV soft-body deformation:
 // each of the 25 Champions has custom anatomical bust, hair, hip, and face-guard
 // zones in jiggleZones.js. Phone tilt (deviceorientation), shake/motion
@@ -6,7 +6,7 @@
 // left-bust, right-bust, hair, and hip damped springs while her face, eyes,
 // background, and frame remain 100% steady and distortion-free.
 
-import { getJiggleZone } from "./jiggleZones.js?v=0.5.11";
+import { getJiggleZone } from "./jiggleZones.js?v=0.5.12";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -223,20 +223,48 @@ void main() {
   // Hard anchor 3: bust deformation never creeps into neck / chin (y < 0.28)
   float bustMask = edgeMask * faceMask * smoothstep(0.27, 0.34, uv.y);
 
-  // Left & Right bust soft-body Gaussian fields
-  float gBL = gauss(uv, u_bustL.xy, u_bustL.z) * u_bustL.w * bustMask;
-  float gBR = gauss(uv, u_bustR.xy, u_bustR.z) * u_bustR.w * bustMask;
+  // v0.5.12: SEPARATE left & right breast lobes.
+  // Work in aspect-corrected portrait space and build the sternum axis between the two lobe centers.
+  vec2 pA  = vec2(uv.x, uv.y * u_invAspect);
+  vec2 cLA = vec2(u_bustL.x, u_bustL.y * u_invAspect);
+  vec2 cRA = vec2(u_bustR.x, u_bustR.y * u_invAspect);
+  vec2 axis = cRA - cLA;
+  float sep = max(0.02, length(axis));
+  axis /= sep;
+  vec2 midA = 0.5 * (cLA + cRA);
+  float halfSep = 0.5 * sep;
+  // t = -1 at the left lobe center, 0 on the sternum/cleavage midline, +1 at the right lobe center
+  float t = dot(pA - midA, axis) / halfSep;
 
-  // Gentle breathing chest lift (vertical only, subtle volume expansion)
+  // Raw Gaussian lobes (tight radii from jiggleZones.js)
+  float gLraw = gauss(uv, u_bustL.xy, u_bustL.z) * u_bustL.w;
+  float gRraw = gauss(uv, u_bustR.xy, u_bustR.z) * u_bustR.w;
+
+  // Cleavage-split: each lobe fades out as it crosses the sternum toward the other breast,
+  // so the lobes never sum into a fake central peak.
+  float splitL = 1.0 - smoothstep(-0.30, 0.40, t);
+  float splitR = smoothstep(-0.40, 0.30, t);
+
+  // Sternum / cleavage bridge anchor: perpendicular band through the midpoint,
+  // ~88% damped right on the midline, fully free by ~55% of the way to each lobe center.
+  float sternum = mix(0.12, 1.0, smoothstep(0.0, 0.55, abs(t)));
+
+  float gBL = gLraw * splitL * sternum * bustMask;
+  float gBR = gRraw * splitR * sternum * bustMask;
+
+  // Gentle breathing chest lift (vertical only, subtle volume expansion), per lobe, sternum anchored
   vec2 breathLift = vec2(0.0, -u_breath * 0.0055);
   vec2 dBustL = (u_bustDispL + breathLift) * gBL;
   vec2 dBustR = (u_bustDispR + breathLift) * gBR;
 
-  // Subtle volumetric squash/bulge when bust moves vertically (realistic tissue feel)
-  vec2 relL = vec2(uv.x - u_bustL.x, (uv.y - u_bustL.y) * u_invAspect);
-  vec2 relR = vec2(uv.x - u_bustR.x, (uv.y - u_bustR.y) * u_invAspect);
-  dBustL += relL * (u_bustDispL.y * 0.45 + u_breath * 0.012) * gBL;
-  dBustR += relR * (u_bustDispR.y * 0.45 + u_breath * 0.012) * gBR;
+  // Subtle volumetric squash/bulge per lobe (vertical bounce + lateral swing), radiating
+  // from that breast's own center so each breast swells/compresses independently
+  vec2 relL = pA - cLA;
+  vec2 relR = pA - cRA;
+  float sqL = u_bustDispL.y * 0.45 + u_breath * 0.012 + abs(u_bustDispL.x) * 0.22;
+  float sqR = u_bustDispR.y * 0.45 + u_breath * 0.012 + abs(u_bustDispR.x) * 0.22;
+  dBustL += relL * sqL * gBL;
+  dBustR += relR * sqR * gBR;
 
   // Hair soft-body sway (2 independent anchors, face strictly locked)
   float hairMask = edgeMask * faceMask;
@@ -542,11 +570,16 @@ class LiveStage {
   impulse(ix = 0, iy = 0) {
     const st = this.s;
     const w = (this.zone.bust && this.zone.bust.weight) || 1.15;
-    // Left & right busts get slightly offset impulse for organic realism
-    st.vblx = clamp(st.vblx + ix * 0.95 * w, -18, 18);
-    st.vbly = clamp(st.vbly + iy * 1.05 * w, -20, 20);
-    st.vbrx = clamp(st.vbrx + ix * 0.88 * w, -18, 18);
-    st.vbry = clamp(st.vbry + iy * 0.96 * w, -20, 20);
+    // v0.5.12: each breast swings on its own pendulum arc. Lateral motion (ix) adds a subtle
+    // outward/inward swing away from / toward the sternum plus a small downward dip, mirrored
+    // per side, so the two breasts never shift as one rigid block.
+    const lat = Math.abs(ix);
+    const swing = 0.20;
+    const dip = 0.16;
+    st.vblx = clamp(st.vblx + (ix * 1.00 - lat * swing) * w, -18, 18);
+    st.vbly = clamp(st.vbly + (iy * 1.08 + lat * dip) * w, -20, 20);
+    st.vbrx = clamp(st.vbrx + (ix * 0.86 + lat * swing) * w, -18, 18);
+    st.vbry = clamp(st.vbry + (iy * 0.94 + lat * dip * 0.8) * w, -20, 20);
     // Hair lags slightly and sways wider horizontally
     st.vhx  = clamp(st.vhx  + ix * 1.15, -18, 18);
     st.vhy  = clamp(st.vhy  + iy * 0.72, -16, 16);
@@ -568,21 +601,28 @@ class LiveStage {
     const dH0 = z.hair && z.hair[0] ? dist(z.hair[0]) : 1;
     const dH1 = z.hair && z.hair[1] ? dist(z.hair[1]) : 1;
 
-    // Proximity weights: tapping directly on a bust gives a strong localized bounce!
-    const wL = Math.exp(-(dL * dL) / 0.055);
-    const wR = Math.exp(-(dR * dR) / 0.055);
+    // Proximity weights sized to each lobe's own tightened radius, so a poke on one breast
+    // is clearly attributed to that breast.
+    const rL = (z.bust.left.r || 0.08) * 0.95;
+    const rR = (z.bust.right.r || 0.08) * 0.95;
+    const wL = Math.exp(-(dL * dL) / (2 * rL * rL));
+    const wR = Math.exp(-(dR * dR) / (2 * rR * rR));
     const wH = Math.max(Math.exp(-(dH0 * dH0) / 0.08), Math.exp(-(dH1 * dH1) / 0.08));
 
     const pushX = dx !== 0 ? dx : (u < 0.5 ? 2.4 : -2.4);
     const pushY = dy !== 0 ? dy : 6.8;
 
-    // Even a tap elsewhere gives a gentle base impulse, while a direct bust tap is super juicy
-    const boostL = 0.45 + wL * 1.45 + wR * 0.35;
-    const boostR = 0.45 + wR * 1.45 + wL * 0.35;
-    st.vblx = clamp(st.vblx + pushX * boostL, -20, 20);
+    // v0.5.12: poking the left breast primarily bounces the LEFT breast (and vice versa);
+    // the other breast only gets a small sympathetic ripple (~12%).
+    const symp = 0.12;
+    const boostL = 0.15 + wL * 1.95 + wR * symp;
+    const boostR = 0.15 + wR * 1.95 + wL * symp;
+    // Poked lobe also gets a tiny outward push away from the sternum
+    const outL = wL * 0.9, outR = wR * 0.9;
+    st.vblx = clamp(st.vblx + pushX * boostL - outL, -20, 20);
     st.vbly = clamp(st.vbly + pushY * boostL, -22, 22);
-    st.vbrx = clamp(st.vbrx + pushX * boostR * 0.92, -20, 20);
-    st.vbry = clamp(st.vbry + pushY * boostR * 0.94, -22, 22);
+    st.vbrx = clamp(st.vbrx + pushX * boostR + outR, -20, 20);
+    st.vbry = clamp(st.vbry + pushY * boostR * 0.97, -22, 22);
 
     const boostH = 0.40 + wH * 1.35;
     st.vhx  = clamp(st.vhx + pushX * 1.15 * boostH, -18, 18);
@@ -714,17 +754,19 @@ class LiveStage {
     const bz = this.zone.bust || { stiffness: 46, damping: 4.6 };
     const kL = bz.stiffness || 46;
     const cL = bz.damping || 4.6;
-    // Slight right-bust frequency offset for realistic asynchronous soft-body motion
-    const kR = kL * 0.93;
-    const cR = cL * 0.96;
+    // v0.5.12: right bust ~16% lower natural frequency (k scales with freq^2: 0.84^2 ~= 0.706)
+    // so left & right bounce noticeably out of phase instead of in lockstep.
+    const kR = kL * 0.706;
+    const cR = cL * 0.84;
 
     this.t += dt;
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
-      // Gentle elastic coupling between left & right bust
-      const coupleX = (st.brx - st.blx) * 4.0;
-      const coupleY = (st.bry - st.bly) * 4.0;
+      // Minimal elastic coupling (~12% of spring stiffness) between left & right bust
+      const kc = kL * 0.12;
+      const coupleX = (st.brx - st.blx) * kc;
+      const coupleY = (st.bry - st.bly) * kc;
 
       // Left bust spring
       st.vblx += (-kL * st.blx - cL * st.vblx + coupleX) * h;

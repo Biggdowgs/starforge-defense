@@ -3419,7 +3419,7 @@ button.skill-node-card.maxed:disabled { cursor: default; opacity: 1; }
   .hero-stage-wrap.live-spring .hero-sheen { transition: none; }
 }
 
-/* ==================== v0.5.11: Localized WebGL Soft-Body Mesh ==================== */
+/* ==================== v0.5.12: Localized WebGL Soft-Body Mesh ==================== */
 .live-mesh-hidden {
   opacity: 0 !important;
   animation: none !important;
