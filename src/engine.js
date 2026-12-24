@@ -668,6 +668,10 @@ export class GameEngine {
       isBoss,
       isMini,
       isPressure,
+      isRunner,
+      isTank,
+      animPhase: Math.random() * Math.PI * 2,
+      hitFlash: 0,
       bossDef,
       bossTimer: bossDef ? bossDef.abilityInterval * 0.75 : 0,
       slowTimer: 0,
@@ -762,6 +766,7 @@ export class GameEngine {
       if (e.dead) continue;
 
       if (e.crackTimer > 0) e.crackTimer -= dt;
+      if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.slowTimer > 0) e.slowTimer -= dt;
 
       if (e.freezeTimer > 0) {
@@ -1147,6 +1152,7 @@ export class GameEngine {
     }
 
     e.hp -= dmg;
+    if (!isDot) e.hitFlash = 0.09;
     if (sourceChampId && this.damageByChamp[sourceChampId] !== undefined) {
       this.damageByChamp[sourceChampId] += dmg;
     }

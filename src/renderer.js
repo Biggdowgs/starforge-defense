@@ -1,4 +1,5 @@
 import { CHAMPION_MAP, getChampionSprite } from "./data.js";
+import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js";
 import {
   ROWS,
   COLS,
@@ -438,47 +439,54 @@ export class GameRenderer {
   drawEnemies(ctx, engine, vp) {
     const scale = Math.min(vp.w, vp.h);
     for (const e of engine.enemies) {
+      const track = e.trackPoints || engine.trackPoints;
       const np = engine.enemyPos(e);
       const p = this.vpToPx(np.x, np.y, vp);
-      const r = Math.max(5.5, e.radius * scale);
+      const base = Math.max(5.5, e.radius * scale);
+      const kind = getEnemyKind(e);
+      const r = e.isBoss ? base * 1.55 : e.isMini ? base * 1.25 : kind === 'tank' ? base * 1.1 : base;
 
-      ctx.save();
-      if (e.isBoss) {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r + 4 + Math.sin(engine.time * 6) * 1.5, 0, Math.PI * 2);
-        ctx.strokeStyle = e.color;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
+      const ahead = getTrackPosition(Math.min(1, e.t + 0.012), track);
+      let dx = ahead.x - np.x;
+      let dy = ahead.y - np.y;
+      if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) {
+        const behind = getTrackPosition(Math.max(0, e.t - 0.012), track);
+        dx = np.x - behind.x;
+        dy = np.y - behind.y;
       }
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = e.freezeTimer > 0 ? '#7dd3fc' : e.color;
-      ctx.fill();
-      ctx.strokeStyle = e.crackTimer > 0 ? "#fde047" : e.isPressure ? "#f0abfc" : "#0b0e17";
-      ctx.lineWidth = e.crackTimer > 0 || e.isPressure ? 2 : 1.3;
-      ctx.stroke();
+      const angle = Math.atan2(dy, dx);
 
-      if (e.shield > 0) {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r + 2.5, 0, Math.PI * 2);
-        ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-      }
+      drawEnemyCreature(ctx, e, p, r, engine.time, angle);
 
-      const bw = Math.max(18, r * 2.3);
-      const bh = e.isBoss ? 4.5 : 3;
+      const top = p.y - r * (e.isBoss ? 2.6 : e.isMini ? 2.1 : 1.9);
+      const bw = Math.max(20, r * (e.isBoss ? 2.6 : 2.3));
+      const bh = e.isBoss ? 5 : 3.5;
       const bx = p.x - bw / 2;
-      const by = p.y - r - 6;
-      ctx.fillStyle = "rgba(0,0,0,0.75)";
-      ctx.fillRect(bx, by, bw, bh);
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.8)';
+      this.roundRect(ctx, bx - 1, top - 1, bw + 2, bh + 2, 2);
+      ctx.fill();
       const hpPct = Math.max(0, Math.min(1, e.hp / e.maxHp));
-      ctx.fillStyle = e.isBoss ? "#f43f5e" : "#22c55e";
-      ctx.fillRect(bx, by, bw * hpPct, bh);
+      ctx.fillStyle = e.isBoss ? '#f43f5e' : hpPct < 0.35 ? '#fb923c' : '#22c55e';
+      ctx.fillRect(bx, top, bw * hpPct, bh);
+      if (e.shield > 0) {
+        const shPct = Math.min(1, e.shield / e.maxHp);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(bx, top + bh + 1, bw * shPct, 2);
+      }
+      if (e.isBoss && e.bossDef) {
+        ctx.font = '900 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(7,9,15,0.9)';
+        ctx.strokeText(e.bossDef.name, p.x, top - 2);
+        ctx.fillStyle = e.color;
+        ctx.fillText(e.bossDef.name, p.x, top - 2);
+      }
       ctx.restore();
     }
   }
-
   drawProjectiles(ctx, engine, vp) {
     for (const proj of engine.projectiles) {
       const p = this.vpToPx(proj.x, proj.y, vp);
