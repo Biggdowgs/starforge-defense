@@ -1,5 +1,5 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.8";
-import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.8";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.5.9";
+import { drawEnemyCreature, getEnemyKind } from "./enemyArt.js?v=0.5.9";
 import {
   ROWS,
   COLS,
@@ -13,7 +13,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.5.8";
+} from "./engine.js?v=0.5.9";
 
 const imageCache = new Map();
 

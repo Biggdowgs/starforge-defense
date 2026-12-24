@@ -20,9 +20,10 @@ import {
   getChampionSynergyPartners,
   computeGlobalCritPct,
   GLOBAL_CRIT_PER_LEVEL,
-} from "./data.js?v=0.5.8";
-import { MatchController } from "./engine.js?v=0.5.8";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.8";
+} from "./data.js?v=0.5.9";
+import { MatchController } from "./engine.js?v=0.5.9";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.5.9";
+import { attachLiveStage, popLiveStage, initMotionSensors } from "./live25d.js?v=0.5.9";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -148,36 +149,8 @@ const globalCritPill = document.getElementById("global-crit-pill");
 const goldPill = document.getElementById("gold-pill");
 const spTreePill = document.getElementById("sp-tree-pill");
 
-// Home Screen elements
+// Home Screen elements (2.5D tilt/jiggle now driven by src/live25d.js)
 const homeHeroStage = document.getElementById("home-hero-stage");
-if (homeHeroStage) {
-  let heroDragging = false;
-  const tiltHero = (ev) => {
-    const rect = homeHeroStage.getBoundingClientRect();
-    const nx = (ev.clientX - rect.left) / rect.width - 0.5;
-    const ny = (ev.clientY - rect.top) / rect.height - 0.5;
-    homeHeroStage.style.transform =
-      "perspective(780px) rotateY(" + (nx * 18).toFixed(1) + "deg) rotateX(" + (-ny * 14).toFixed(1) + "deg)";
-  };
-  homeHeroStage.addEventListener("pointerdown", (ev) => {
-    heroDragging = true;
-    homeHeroStage.classList.add("is-dragging");
-    tiltHero(ev);
-  });
-  homeHeroStage.addEventListener("pointermove", (ev) => {
-    if (!heroDragging && ev.pointerType !== "mouse") return;
-    if (ev.pointerType === "mouse") homeHeroStage.classList.add("is-dragging");
-    tiltHero(ev);
-  });
-  const resetHero = () => {
-    heroDragging = false;
-    homeHeroStage.classList.remove("is-dragging");
-    homeHeroStage.style.transform = "";
-  };
-  homeHeroStage.addEventListener("pointerup", resetHero);
-  homeHeroStage.addEventListener("pointercancel", resetHero);
-  homeHeroStage.addEventListener("pointerleave", resetHero);
-}
 const homeHeroImg = document.getElementById("home-hero-img");
 const homeHeroFaction = document.getElementById("home-hero-faction");
 const homeHeroRole = document.getElementById("home-hero-role");
@@ -370,6 +343,7 @@ function renderHome() {
       void homeHeroStage.offsetWidth;
       homeHeroStage.classList.add("hero-swap");
     }
+    popLiveStage(homeHeroStage, 1.0);
   }
   homeHeroImg.alt = hero.name;
   homeHeroFaction.textContent = fDef.icon + " " + fDef.name;
@@ -464,22 +438,27 @@ function renderHome() {
   if (homeGlobalCrit) homeGlobalCrit.textContent = computeGlobalCritPct(progression.levels) + "%";
 }
 
-// 2.5D interactive tilt on Home Hero Showcase
+// 2.5D Live spring physics on Home Hero Showcase (v0.5.9)
+// Tapping the portrait jiggles her on the Home Screen; the nameplate / Details badge opens Character Info.
 if (homeHeroStage) {
-  homeHeroStage.addEventListener("pointermove", (ev) => {
-    const rect = homeHeroStage.getBoundingClientRect();
-    const nx = (ev.clientX - rect.left) / rect.width - 0.5;
-    const ny = (ev.clientY - rect.top) / rect.height - 0.5;
-    homeHeroStage.style.transform =
-      "perspective(700px) rotateY(" + (nx * 14).toFixed(1) + "deg) rotateX(" + (-ny * 12).toFixed(1) + "deg)";
-  });
-  homeHeroStage.addEventListener("pointerleave", () => {
-    homeHeroStage.style.transform = "";
-  });
-  homeHeroStage.addEventListener("click", () => {
+  attachLiveStage(homeHeroStage, homeHeroImg);
+  initMotionSensors();
+  const openFeaturedHero = () => {
     const heroId = homeFeaturedId || loadoutState.deck[0] || STARTER_DECK_IDS[0];
     const hero = CHAMPION_MAP[heroId];
     if (hero) openChampionModal(hero);
+  };
+  const heroDetailsTargets = [document.getElementById("home-hero-caption"), document.getElementById("home-hero-details")];
+  heroDetailsTargets.forEach((el) => {
+    if (!el) return;
+    el.setAttribute("data-no-jiggle", "1");
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openFeaturedHero();
+    });
+  });
+  homeHeroStage.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") openFeaturedHero();
   });
 }
 
@@ -1055,32 +1034,8 @@ function openChampionModal(c, initialStar = null) {
 
   startStageParticles(backCanvas, frontCanvas, getParticleTheme(c, isTrans && tModes ? tModes[0].color : null));
 
-  let isStageDragging = false;
-  const tiltStage = (ev) => {
-    const rect = stageCard.getBoundingClientRect();
-    const nx = (ev.clientX - rect.left) / rect.width - 0.5;
-    const ny = (ev.clientY - rect.top) / rect.height - 0.5;
-    stageCard.style.transform =
-      "perspective(780px) rotateY(" + (nx * 20).toFixed(1) + "deg) rotateX(" + (-ny * 16).toFixed(1) + "deg)";
-  };
-  stageCard.addEventListener("pointerdown", (ev) => {
-    isStageDragging = true;
-    stageCard.classList.add("is-dragging");
-    tiltStage(ev);
-  });
-  stageCard.addEventListener("pointermove", (ev) => {
-    if (!isStageDragging && ev.pointerType !== "mouse") return;
-    if (ev.pointerType === "mouse") stageCard.classList.add("is-dragging");
-    tiltStage(ev);
-  });
-  const endStageDrag = () => {
-    isStageDragging = false;
-    stageCard.classList.remove("is-dragging");
-    stageCard.style.transform = "";
-  };
-  stageCard.addEventListener("pointerup", endStageDrag);
-  stageCard.addEventListener("pointercancel", endStageDrag);
-  stageCard.addEventListener("pointerleave", endStageDrag);
+  // v0.5.9: live spring physics (tilt + phone-motion/tap/drag jiggle) replaces the old static tilt
+  if (stageCard && stageImg) attachLiveStage(stageCard, stageImg);
 
   champModalBody.querySelectorAll(".stage-pill-btn[data-star]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1089,6 +1044,7 @@ function openChampionModal(c, initialStar = null) {
       stageBadge.textContent = c.id === "kaelis-gearhart" ? btn.textContent + " Art" : previewStar + "★ Glamour";
       champModalBody.querySelectorAll(".stage-pill-btn[data-star]").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
+      popLiveStage(stageCard, 1.0);
     });
   });
 
@@ -1104,6 +1060,7 @@ function openChampionModal(c, initialStar = null) {
       champModalBody.querySelectorAll(".stage-pill-btn[data-mode-idx]").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       startStageParticles(backCanvas, frontCanvas, getParticleTheme(c, m.color));
+      popLiveStage(stageCard, 0.9);
     });
   });
 

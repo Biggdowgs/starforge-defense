@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0e17" />
   <link rel="icon" href="data:," />
   <title>Starforge Defense — RD2 Tactical Gacha Tower Defense</title>
-  <link rel="stylesheet" href="styles.css?v=0.5.8" />
+  <link rel="stylesheet" href="styles.css?v=0.5.9" />
 </head>
 <body>
   <div id="app">
@@ -15,7 +15,7 @@
       <div class="brand">
         <div class="brand-emblem">✦</div>
         <div>
-          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.8</span></div>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.5.9</span></div>
           <p class="subtitle">RD2 Tactical Synergy • 5 Factions • Transcendents</p>
         </div>
       </div>
@@ -184,7 +184,7 @@
           <div class="panel hero-showcase-panel">
             <div class="hero-aura-halo" aria-hidden="true"></div>
             <div class="hero-energy-ring" aria-hidden="true"></div>
-            <div class="hero-stage-wrap" id="home-hero-stage" title="Tap for Champion details">
+            <div class="hero-stage-wrap" id="home-hero-stage" title="Tap or tilt to jiggle • tap her name for Champion details">
               <div class="hero-glow"></div>
               <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg" alt="Featured Champion" />
               <div class="hero-sheen"></div>
@@ -192,7 +192,8 @@
                 <span class="hero-faction-pill" id="home-hero-faction">⚙️ Engineer</span>
                 <span class="hero-lv-badge" id="home-hero-level">★ Lv.1</span>
               </div>
-              <div class="hero-caption">
+              <div class="hero-caption" id="home-hero-caption" title="Open Champion details">
+                <button type="button" class="hero-details-btn" id="home-hero-details" aria-label="Open Champion details">ℹ️</button>
                 <div class="hero-name" id="home-hero-name">Kaelis Gearhart</div>
                 <div class="hero-chip-row">
                   <span class="hero-role-pill" id="home-hero-role">Linked Gear Carry</span>
@@ -201,6 +202,7 @@
               </div>
             </div>
             <div class="hero-thumb-rail" id="home-hero-thumbs" aria-label="Switch featured Champion"></div>
+            <button type="button" class="motion-pill" id="home-motion-pill" hidden title="Enable phone-tilt motion">📱 Motion</button>
           </div>
 
           <div class="home-right-col">
@@ -592,6 +594,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=0.5.8"></script>
+  <script type="module" src="src/main.js?v=0.5.9"></script>
 </body>
 </html>
