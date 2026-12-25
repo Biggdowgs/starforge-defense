@@ -35,10 +35,10 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.6.11";
-import { MatchController } from "./engine.js?v=0.6.11";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.11";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.11";
+  supportSkillInfo } from "./data.js?v=0.6.12";
+import { MatchController } from "./engine.js?v=0.6.12";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.12";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.12";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -48,7 +48,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.11";
+} from "./skillWeb.js?v=0.6.12";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -1079,7 +1079,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.11";
+const INFO_ASSET_V = "?v=0.6.12";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1574,6 +1574,7 @@ function startBattle(forcedModeId = null) {
 
   const season = getActiveSeason();
   showScreen("battle");
+  playBattleLaunchFlourish(); // v0.6.12: quick non-blocking "DEFEND!" launch flourish
   resultModal.classList.add("hidden");
   resultShown = false;
   paused = false;
@@ -3377,6 +3378,8 @@ function renderStageHome() {
   if (modeName) modeName.textContent = st.modeIcon + " " + st.mode + " • " + st.info;
 
   const boss = BOSS_TYPES[st.bossIdx % BOSS_TYPES.length] || BOSS_TYPES[0];
+  const dio = document.getElementById("stage-diorama");
+  if (dio) dio.dataset.boss = boss.id; // v0.6.12: per-Boss ambient idle FX
   const img = document.getElementById("stage-boss-img");
   if (img && img.getAttribute("src") !== boss.sprite) {
     img.src = boss.sprite;
@@ -3519,3 +3522,21 @@ window.__STARFORGE_TEST__ = {
     return eng.getActiveBoss();
   },
 };
+
+
+// ==================== v0.6.12: BATTLE-START LAUNCH FLOURISH ====================
+let battleFlourishTimer = 0;
+function playBattleLaunchFlourish() {
+  const fl = document.getElementById("battle-launch-flourish");
+  if (!fl) return;
+  const squad = document.getElementById("blf-squad");
+  if (squad) {
+    squad.innerHTML = loadoutState.deck.filter((id) => CHAMPION_MAP[id]).slice(0, 5)
+      .map((id, i) => '<img style="--i:' + i + '" src="' + getChampionSprite(id, 7) + '" alt="" />').join("");
+  }
+  fl.hidden = true;
+  void fl.offsetWidth;
+  fl.hidden = false;
+  clearTimeout(battleFlourishTimer);
+  battleFlourishTimer = setTimeout(() => { fl.hidden = true; }, 680);
+}

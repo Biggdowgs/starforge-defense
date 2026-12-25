@@ -1,6 +1,6 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.11";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.11";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.11";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.12";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.12";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.12";
 import {
   ROWS,
   COLS,
@@ -14,7 +14,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.11";
+} from "./engine.js?v=0.6.12";
 
 const imageCache = new Map();
 
@@ -380,6 +380,10 @@ export class GameRenderer {
       c.restore();
     };
 
+    // v0.6.12: remember scenery anchors so the live overlay can sway / twinkle them
+    const scenery = [];
+    const rec = (kind, x, y, sz, col) => { scenery.push({ kind, x, y, sz: sz || 8, col: col || "#ffffff" }); };
+
     // Helper: 2.5D Glowing Crystal Cluster
     const drawCrystal = (x, y, sz, mainCol, lightCol) => {
       c.save();
@@ -455,36 +459,55 @@ export class GameRenderer {
     if (!isSplit) {
       // Corner & perimeter trees (well outside the zoomed-out track)
       drawTree(w * 0.065, h * 0.065, 16 * s);
+      rec("Tree", w * 0.065, h * 0.065, 16 * s);
       drawTree(w * 0.935, h * 0.065, 15 * s);
+      rec("Tree", w * 0.935, h * 0.065, 15 * s);
       drawTree(w * 0.055, h * 0.91, 15 * s);
+      rec("Tree", w * 0.055, h * 0.91, 15 * s);
       drawTree(w * 0.945, h * 0.90, 16 * s);
+      rec("Tree", w * 0.945, h * 0.90, 16 * s);
 
       // Top scenic border bushes & stepping stones
       drawBush(w * 0.24, h * 0.042, 11 * s, "#f472b6");
+      rec("Bush", w * 0.24, h * 0.042, 11 * s, "#f472b6");
       drawBush(w * 0.76, h * 0.042, 11 * s, "#fde047");
+      rec("Bush", w * 0.76, h * 0.042, 11 * s, "#fde047");
       drawStone(w * 0.43, h * 0.045, 9 * s, 5 * s);
       drawStone(w * 0.56, h * 0.042, 7 * s, 4 * s, "#cbd5e1");
 
       // Outer left & right flank bushes & crystals
       drawBush(w * 0.036, h * 0.42, 10 * s, "#38bdf8");
+      rec("Bush", w * 0.036, h * 0.42, 10 * s, "#38bdf8");
       drawBush(w * 0.964, h * 0.44, 10 * s, "#fb7185");
+      rec("Bush", w * 0.964, h * 0.44, 10 * s, "#fb7185");
       drawCrystal(w * 0.045, h * 0.68, 9 * s, "#06b6d4", "#a5f3fc");
+      rec("Crystal", w * 0.045, h * 0.68, 9 * s, "#06b6d4", "#a5f3fc");
       drawCrystal(w * 0.955, h * 0.68, 9 * s, "#a855f7", "#e9d5ff");
+      rec("Crystal", w * 0.955, h * 0.68, 9 * s, "#a855f7", "#e9d5ff");
 
       // Bottom scenic meadow border
       drawBush(w * 0.22, h * 0.955, 11 * s, "#fde047");
+      rec("Bush", w * 0.22, h * 0.955, 11 * s, "#fde047");
       drawBush(w * 0.78, h * 0.955, 11 * s, "#f472b6");
+      rec("Bush", w * 0.78, h * 0.955, 11 * s, "#f472b6");
       drawStone(w * 0.46, h * 0.952, 10 * s, 5.2 * s);
       drawStone(w * 0.57, h * 0.958, 7 * s, 4 * s, "#cbd5e1");
       drawCrystal(w * 0.34, h * 0.948, 7.5 * s, "#f59e0b", "#fef08a");
+      rec("Crystal", w * 0.34, h * 0.948, 7.5 * s, "#f59e0b", "#fef08a");
 
       // Scattered wildflowers
       drawFlowers(w * 0.14, h * 0.055, "#ffffff");
+      rec("Flowers", w * 0.14, h * 0.055, "#ffffff");
       drawFlowers(w * 0.85, h * 0.055, "#f472b6");
+      rec("Flowers", w * 0.85, h * 0.055, "#f472b6");
       drawFlowers(w * 0.04, h * 0.26, "#fde047");
+      rec("Flowers", w * 0.04, h * 0.26, "#fde047");
       drawFlowers(w * 0.96, h * 0.27, "#ffffff");
+      rec("Flowers", w * 0.96, h * 0.27, "#ffffff");
       drawFlowers(w * 0.14, h * 0.94, "#38bdf8");
+      rec("Flowers", w * 0.14, h * 0.94, "#38bdf8");
       drawFlowers(w * 0.86, h * 0.94, "#fde047");
+      rec("Flowers", w * 0.86, h * 0.94, "#fde047");
 
       // v0.6.4: Extra sunlit meadow diorama details above & below the square 5x3 arena in Solo mode
       if (modeId !== "coop") {
@@ -495,40 +518,158 @@ export class GameRenderer {
         if (topRoom > 58) {
           const ty = topRoom * 0.56;
           drawTree(w * 0.18, ty, 15 * s);
+          rec("Tree", w * 0.18, ty, 15 * s);
           drawTree(w * 0.82, ty, 14 * s);
+          rec("Tree", w * 0.82, ty, 14 * s);
           drawBush(w * 0.36, ty + 6 * s, 10 * s, "#fde047");
+          rec("Bush", w * 0.36, ty + 6 * s, 10 * s, "#fde047");
           drawBush(w * 0.64, ty + 4 * s, 10.5 * s, "#f472b6");
+          rec("Bush", w * 0.64, ty + 4 * s, 10.5 * s, "#f472b6");
           drawStone(w * 0.50, ty + 8 * s, 11 * s, 5.5 * s, "#cbd5e1");
           drawCrystal(w * 0.29, ty - 2 * s, 7.5 * s, "#06b6d4", "#a5f3fc");
+          rec("Crystal", w * 0.29, ty - 2 * s, 7.5 * s, "#06b6d4", "#a5f3fc");
           drawFlowers(w * 0.43, ty - 2 * s, "#ffffff");
+          rec("Flowers", w * 0.43, ty - 2 * s, "#ffffff");
           drawFlowers(w * 0.72, ty + 10 * s, "#fde047");
+          rec("Flowers", w * 0.72, ty + 10 * s, "#fde047");
         }
         if (botRoom > 58) {
           const by2 = botTop + botRoom * 0.48;
           drawTree(w * 0.16, by2, 14.5 * s);
+          rec("Tree", w * 0.16, by2, 14.5 * s);
           drawTree(w * 0.84, by2, 15 * s);
+          rec("Tree", w * 0.84, by2, 15 * s);
           drawBush(w * 0.35, by2 - 2 * s, 10.5 * s, "#38bdf8");
+          rec("Bush", w * 0.35, by2 - 2 * s, 10.5 * s, "#38bdf8");
           drawBush(w * 0.65, by2, 10 * s, "#fde047");
+          rec("Bush", w * 0.65, by2, 10 * s, "#fde047");
           drawStone(w * 0.50, by2 - 4 * s, 11 * s, 5.5 * s);
           drawCrystal(w * 0.73, by2 + 6 * s, 7.5 * s, "#a855f7", "#e9d5ff");
+          rec("Crystal", w * 0.73, by2 + 6 * s, 7.5 * s, "#a855f7", "#e9d5ff");
           drawFlowers(w * 0.26, by2 + 6 * s, "#f472b6");
+          rec("Flowers", w * 0.26, by2 + 6 * s, "#f472b6");
           drawFlowers(w * 0.57, by2 + 8 * s, "#ffffff");
+          rec("Flowers", w * 0.57, by2 + 8 * s, "#ffffff");
         }
       }
     } else {
       // Compact corner scenery for PvP split-screen
       drawBush(w * 0.035, h * 0.08, 9 * s, "#fde047");
+      rec("Bush", w * 0.035, h * 0.08, 9 * s, "#fde047");
       drawBush(w * 0.965, h * 0.08, 9 * s, "#f472b6");
+      rec("Bush", w * 0.965, h * 0.08, 9 * s, "#f472b6");
       drawBush(w * 0.035, h * 0.94, 10 * s, "#38bdf8");
+      rec("Bush", w * 0.035, h * 0.94, 10 * s, "#38bdf8");
       drawBush(w * 0.965, h * 0.94, 10 * s, "#fde047");
+      rec("Bush", w * 0.965, h * 0.94, 10 * s, "#fde047");
       drawCrystal(w * 0.035, h * 0.54, 7.5 * s, "#06b6d4", "#a5f3fc");
+      rec("Crystal", w * 0.035, h * 0.54, 7.5 * s, "#06b6d4", "#a5f3fc");
       drawCrystal(w * 0.965, h * 0.54, 7.5 * s, "#a855f7", "#e9d5ff");
+      rec("Crystal", w * 0.965, h * 0.54, 7.5 * s, "#a855f7", "#e9d5ff");
     }
     c.restore();
 
     this._bgCanvas = off;
     this._bgCacheKey = key;
+    this._scenery = scenery;
+    this._sceneryMode = modeId || "solo";
     return off;
+  }
+
+  // v0.6.12: lightweight animated overlay on top of the cached meadow background
+  drawLivingScenery(ctx, match) {
+    const list = this._scenery || [];
+    const t = performance.now() / 1000;
+    const w = this.width, h = this.height;
+    ctx.save();
+    for (let k = 0; k < list.length; k++) {
+      const it = list[k];
+      const ph = k * 1.37;
+      if (it.kind === "Tree") {
+        // swaying leaf clusters riding on the cached canopy
+        const sway = Math.sin(t * 1.5 + ph);
+        const r = it.sz;
+        ctx.save();
+        ctx.translate(it.x, it.y + r * 0.55);
+        ctx.rotate(sway * 0.07);
+        ctx.translate(-it.x, -(it.y + r * 0.55));
+        ctx.fillStyle = "rgba(134, 239, 172, 0.55)";
+        ctx.beginPath();
+        ctx.ellipse(it.x - r * 0.42 + sway * 1.2, it.y - r * 0.18, r * 0.26, r * 0.16, -0.5 + sway * 0.2, 0, Math.PI * 2);
+        ctx.ellipse(it.x + r * 0.40 + sway * 1.2, it.y - r * 0.05, r * 0.24, r * 0.15, 0.5 + sway * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(220, 252, 231, 0.6)";
+        ctx.beginPath();
+        ctx.ellipse(it.x - r * 0.12 + sway * 1.6, it.y - r * 0.5, r * 0.2, r * 0.12, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (it.kind === "Bush") {
+        const sway = Math.sin(t * 1.9 + ph);
+        ctx.save();
+        ctx.translate(it.x, it.y + it.sz * 0.6);
+        ctx.rotate(sway * 0.09);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+        ctx.beginPath();
+        ctx.ellipse(sway * 1.0, -it.sz * 0.75, it.sz * 0.42, it.sz * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (it.kind === "Flowers") {
+        const bob = Math.sin(t * 2.3 + ph);
+        const col = typeof it.sz === "string" ? it.sz : "#ffffff";
+        const pts = [[0, 0], [6, 3], [-5, 4]];
+        for (let q = 0; q < pts.length; q++) {
+          const [dx, dy] = pts[q];
+          const b = Math.sin(t * 2.3 + ph + q * 0.9);
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.9;
+          ctx.beginPath();
+          ctx.arc(it.x + dx + b * 1.3, it.y + dy - Math.max(0, b) * 1.2, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(it.x + dx + b * 1.3, it.y + dy - Math.max(0, b) * 1.2, 1.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        void bob;
+      } else if (it.kind === "Crystal") {
+        // soft twinkle
+        const tw = 0.5 + 0.5 * Math.sin(t * 3.2 + ph);
+        const sz = it.sz;
+        ctx.globalAlpha = 0.25 + 0.65 * tw;
+        const g = ctx.createRadialGradient(it.x, it.y - sz * 0.3, 0, it.x, it.y - sz * 0.3, sz * 1.5);
+        g.addColorStop(0, "rgba(255,255,255,0.85)");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(it.x, it.y - sz * 0.3, sz * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        const ss = sz * (0.25 + 0.45 * tw);
+        const sx = it.x + sz * 0.1, sy = it.y - sz * 0.75;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - ss * 1.6); ctx.quadraticCurveTo(sx, sy, sx + ss, sy);
+        ctx.quadraticCurveTo(sx, sy, sx, sy + ss * 1.6); ctx.quadraticCurveTo(sx, sy, sx - ss, sy);
+        ctx.quadraticCurveTo(sx, sy, sx, sy - ss * 1.6);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+    // drifting golden meadow motes
+    for (let k = 0; k < 10; k++) {
+      const sp = 0.035 + (k % 4) * 0.012;
+      const fx = ((k * 0.173 + t * sp) % 1.1) - 0.05;
+      const fy = 0.08 + ((k * 0.37) % 0.86) + Math.sin(t * 0.9 + k) * 0.025;
+      const a = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.4 + k * 1.9));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "#fef9c3";
+      ctx.beginPath();
+      ctx.arc(fx * w, fy * h, 1.6 + (k % 3) * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    void match;
   }
 
   draw(match, uiState) {
@@ -545,6 +686,7 @@ export class GameRenderer {
     // Draw cached 2.5D cartoon meadow & diorama scenery
     const bgCanvas = this.ensureBgCache(match.modeId);
     ctx.drawImage(bgCanvas, 0, 0, w, h);
+    this.drawLivingScenery(ctx, match); // v0.6.12: swaying leaves, bobbing flowers, twinkling crystals & drifting motes
 
     if (match.modeId === "pvp") {
       this.drawPvp(ctx, match, uiState);
@@ -747,8 +889,7 @@ export class GameRenderer {
     ctx.setLineDash([]);
 
     // Cartoon directional chevron arrows marching along each segment
-    ctx.strokeStyle = "rgba(146, 64, 14, 0.46)";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     const chevSpacing = 36;
     const chevShift = (time * 20) % chevSpacing;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -764,9 +905,14 @@ export class GameRenderer {
       for (let d = 14 + chevShift; d < segLen - 14; d += chevSpacing) {
         const cx = ax + ux * d;
         const cy = ay + uy * d;
+        // v0.6.12: march-pulse — each chevron brightens in a wave travelling along the path
+        const wave = 0.5 + 0.5 * Math.sin(time * 5.5 - (i * 3 + d / chevSpacing) * 1.1);
+        ctx.strokeStyle = "rgba(146, 64, 14, " + (0.32 + 0.5 * wave).toFixed(3) + ")";
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(ang);
+        const cs = 0.9 + 0.25 * wave;
+        ctx.scale(cs, cs);
         ctx.beginPath();
         ctx.moveTo(-3.5, -3.5);
         ctx.lineTo(2.5, 0);
@@ -1201,13 +1347,14 @@ export class GameRenderer {
     const facCol = (def && def.color) || "#f5b942";
 
     // v0.6.1: Crisp cartoon squash-and-stretch (all-ages mascot bounce)
-    const idlePhase = u.idlePhase || (tileIdx >= 0 ? tileIdx * 0.9 : 0);
-    const breathWave = tileIdx >= 0 ? Math.sin(engine.time * 4.2 + idlePhase) : 0;
-    // Bouncy cheerful idle bob + volume-preserving breathing squash-and-stretch
-    // v0.6.11: gentle idle breathing (subtle, not a bounce) so the throw reads clearly
-    const idleBob = -Math.max(0, breathWave) * 1.1;
-    const idleScaleY = 1 + breathWave * 0.024;
-    const idleScaleX = 1 / idleScaleY;
+    // v0.6.12: deterministic per-tile phase (golden-ratio stagger + side offset) so no two tiles move in lockstep
+    const idlePhase = (u.idlePhase || 0) + (tileIdx >= 0 ? tileIdx * 2.39996 + (engine.isAI ? 1.1 : 0) : 0);
+    const idleAlive = tileIdx >= 0 && !(engine.tileFreeze && engine.tileFreeze[tileIdx] > 0);
+    const breathWave = idleAlive ? Math.sin(engine.time * 3.3 + idlePhase) : 0;
+    // v0.6.12: lively cartoon breathing squash-and-stretch (~+-4.5%)
+    const idleBob = -Math.max(0, breathWave) * 1.6;
+    const idleScaleY = 1 + breathWave * 0.045;
+    const idleScaleX = 1 - breathWave * 0.038;
 
     const anim = tileIdx >= 0 ? Math.max(0, Math.min(1, u.attackAnim || 0)) : 0;
     const bounceTimer = tileIdx >= 0 ? Math.max(0, Math.min(1, u.jiggleTimer || 0)) : 0;
@@ -1339,15 +1486,37 @@ export class GameRenderer {
       springRot = sp.sx * 0.075;
     }
 
-    const scaleX = idleScaleX * recoilScaleX * spawnScaleX * springScaleX * throwSX;
-    const scaleY = idleScaleY * recoilScaleY * spawnScaleY * springScaleY * throwSY;
+    // v0.6.12: rhythmic idle sway + periodic eager mini-hop (paused while frozen / mid-throw)
+    let idleSway = 0;
+    let eagerHop = 0;
+    let eagerSquash = 0;
+    const idleFree = tileIdx >= 0 && !frozenTile && !throwing && spawn <= 0;
+    if (idleFree) {
+      const isBoxer = u.id === "iron-striker";
+      idleSway = Math.sin(engine.time * (isBoxer ? 4.6 : 1.65) + idlePhase * 1.31) * (isBoxer ? 0.07 : 0.055);
+      const hopPeriod = 3.2 + (((tileIdx * 7 + (engine.isAI ? 3 : 0)) % 14) / 10); // 3.2s - 4.5s
+      const hopT = (engine.time + idlePhase * 0.61) % hopPeriod;
+      if (hopT < 0.46) {
+        const hp = hopT / 0.46;
+        if (hp < 0.18) {
+          eagerSquash = Math.sin((hp / 0.18) * Math.PI) * 0.06; // anticipation crouch
+        } else if (hp < 0.82) {
+          eagerHop = Math.sin(((hp - 0.18) / 0.64) * Math.PI) * 5.2;
+        } else {
+          eagerSquash = Math.sin(((hp - 0.82) / 0.18) * Math.PI) * 0.07; // landing squash
+        }
+      }
+    }
+
+    const scaleX = idleScaleX * recoilScaleX * spawnScaleX * springScaleX * throwSX * (1 + eagerSquash);
+    const scaleY = idleScaleY * recoilScaleY * spawnScaleY * springScaleY * throwSY * (1 - eagerSquash);
     const totalSkewX = skewX + springSkewX;
-    const tilt = throwRot + springRot;
+    const tilt = throwRot + springRot + idleSway;
     // Resting facing lean: units keep looking toward their last target after the throw settles
     const restLean = tileIdx >= 0 && !frozenTile && u.aimAngle !== undefined && !throwing ? facing * 0.045 : 0;
 
     const acx = cx + lungeX;
-    const acy = cy + idleBob + lungeY + spawnY;
+    const acy = cy + idleBob + lungeY + spawnY - eagerHop;
     const x = -cardW / 2;
     const y = -cardH / 2;
 
@@ -1548,6 +1717,11 @@ export class GameRenderer {
     }
     ctx.restore();
 
+    // v0.6.12: signature faction idle prop twirling beside the Champion's hand
+    if (tileIdx >= 0 && !frozenTile && !throwing) {
+      this.drawIdleProp(ctx, engine, u, def, cx, cy, cellW, cellH, feetY, spriteSize, idlePhase, facing);
+    }
+
     // Compact star pill badge at the front-bottom edge of the pedestal (never covers her body)
     if (tileIdx >= 0) {
       ctx.save();
@@ -1746,6 +1920,316 @@ export class GameRenderer {
         ctx.restore();
       }
     }
+  }
+
+
+  // v0.6.12: crisp, cute, dark-outlined signature idle prop beside each Champion (the "fidgeting" feel)
+  drawIdleProp(ctx, engine, u, def, cx, cy, cellW, cellH, feetY, spriteSize, phase, facing) {
+    const t = engine.time;
+    const id = u.id;
+    const fac = (def && def.factionId) || "engineer";
+    const side = facing < 0 ? -1 : 1; // prop sits on the side the Champion faces
+    const size = Math.max(8, Math.min(11, cellW * 0.2));
+    const R = size * 0.5;
+    const bob = Math.sin(t * 3.1 + phase) * size * 0.22;
+    const px = cx + side * cellW * 0.37;
+    const py = cy + feetY - spriteSize * 0.40 + bob;
+    const INK = "#0f172a";
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    const gear = (r, rot, fill, teethFill) => {
+      ctx.save();
+      ctx.rotate(rot);
+      ctx.beginPath();
+      const teeth = 8;
+      for (let k = 0; k < teeth * 2; k++) {
+        const a = (k * Math.PI) / teeth;
+        const rr = k % 2 === 0 ? r : r * 0.74;
+        const a2 = a + Math.PI / teeth;
+        if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        ctx.lineTo(Math.cos(a2) * rr, Math.sin(a2) * rr);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.2;
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2);
+      ctx.fillStyle = teethFill;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+    const star = (r, fill, rot) => {
+      ctx.save();
+      ctx.rotate(rot);
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = -Math.PI / 2 + (k * Math.PI) / 5;
+        const rr = k % 2 === 0 ? r : r * 0.46;
+        if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.1;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+    const sparkle = (x, y, s, col) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.beginPath();
+      ctx.moveTo(0, -s); ctx.quadraticCurveTo(0, 0, s, 0); ctx.quadraticCurveTo(0, 0, 0, s);
+      ctx.quadraticCurveTo(0, 0, -s, 0); ctx.quadraticCurveTo(0, 0, 0, -s);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.restore();
+    };
+
+    if (fac === "engineer") {
+      // Clockwork gear ticking / spinning (stepped tick for a clockwork feel)
+      const tick = Math.floor(t * 6 + phase) * (Math.PI / 12) + (t * 0.6);
+      gear(R * 1.05, tick, "#fbbf24", "#fffbeb");
+      ctx.save();
+      ctx.rotate(tick);
+      ctx.strokeStyle = "rgba(255,255,255,0.7)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.55, -2.4, -1.2); ctx.stroke();
+      ctx.restore();
+      if (id === "spark-link" || id === "mintara-coil") {
+        // little electric spark crackle
+        const fl = Math.sin(t * 22 + phase);
+        if (fl > -0.2) {
+          ctx.beginPath();
+          ctx.moveTo(R * 1.1, -R * 1.3);
+          ctx.lineTo(R * 0.55, -R * 0.35);
+          ctx.lineTo(R * 1.25, -R * 0.2);
+          ctx.lineTo(R * 0.6, R * 0.9);
+          ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.stroke();
+          ctx.strokeStyle = "#67e8f9"; ctx.lineWidth = 1.3; ctx.stroke();
+        }
+      }
+    } else if (fac === "magic") {
+      if (id === "mimelle-jinx" || id === "cassia-combo") {
+        // orbiting glowing arcane star twirling around the hand
+        const a = t * 3.2 + phase;
+        const ox = Math.cos(a) * R * 0.9;
+        const oy = Math.sin(a) * R * 0.55;
+        ctx.strokeStyle = "rgba(216, 180, 254, 0.55)";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.ellipse(0, 0, R * 0.9, R * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.save(); ctx.translate(ox, oy); star(R * 0.95, "#c084fc", t * 4 + phase); ctx.restore();
+      } else {
+        // flickering cartoon fireball bobbing beside the hand
+        const fl = 1 + 0.12 * Math.sin(t * 14 + phase) + 0.06 * Math.sin(t * 23 + phase * 2);
+        ctx.save();
+        ctx.scale(fl, 1 / fl * 1.0 + 0.0);
+        ctx.rotate(Math.sin(t * 5 + phase) * 0.18);
+        // outer flame
+        ctx.beginPath();
+        ctx.moveTo(0, -R * 1.55);
+        ctx.quadraticCurveTo(R * 1.15, -R * 0.55, R * 0.95, R * 0.25);
+        ctx.quadraticCurveTo(R * 0.8, R * 1.1, 0, R * 1.05);
+        ctx.quadraticCurveTo(-R * 0.8, R * 1.1, -R * 0.95, R * 0.25);
+        ctx.quadraticCurveTo(-R * 1.15, -R * 0.55, 0, -R * 1.55);
+        ctx.closePath();
+        ctx.fillStyle = "#f97316";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.fill(); ctx.stroke();
+        // inner flame
+        ctx.beginPath();
+        ctx.moveTo(0, -R * 0.55);
+        ctx.quadraticCurveTo(R * 0.6, R * 0.05, 0, R * 0.72);
+        ctx.quadraticCurveTo(-R * 0.6, R * 0.05, 0, -R * 0.55);
+        ctx.fillStyle = "#fef08a";
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (fac === "nature") {
+      if (id === "brinelle-frost" || id === "frostling") {
+        // twirling ice crystal / snowball
+        ctx.save();
+        ctx.rotate(t * 2.4 + phase);
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3;
+          const x = Math.cos(a) * R * 1.15, y = Math.sin(a) * R * 1.15;
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#bae6fd";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1;
+        for (let k = 0; k < 3; k++) {
+          const a = (k * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.moveTo(-Math.cos(a) * R * 0.8, -Math.sin(a) * R * 0.8);
+          ctx.lineTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8);
+          ctx.stroke();
+        }
+        ctx.restore();
+        const tw = 0.5 + 0.5 * Math.sin(t * 6 + phase);
+        sparkle(R * 1.3, -R * 1.1, R * 0.55 * tw + 0.6, "#f0f9ff");
+      } else {
+        // swirling glowing leaf / petal dancing beside them
+        const sw = Math.sin(t * 3.4 + phase);
+        ctx.save();
+        ctx.translate(sw * R * 0.5, Math.cos(t * 2.2 + phase) * R * 0.3);
+        ctx.rotate(sw * 0.9 + t * 0.8);
+        ctx.scale(Math.cos(t * 3.4 + phase) * 0.6 + 0.4 > 0 ? 1 : 1, 1);
+        const petal = id === "petalia-lume";
+        ctx.beginPath();
+        ctx.moveTo(0, -R * 1.25);
+        ctx.quadraticCurveTo(R * 0.95, -R * 0.2, 0, R * 1.15);
+        ctx.quadraticCurveTo(-R * 0.95, -R * 0.2, 0, -R * 1.25);
+        ctx.closePath();
+        ctx.fillStyle = petal ? "#f9a8d4" : "#4ade80";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, -R * 0.9); ctx.lineTo(0, R * 1.0);
+        ctx.strokeStyle = petal ? "#fdf2f8" : "#dcfce7";
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (fac === "order") {
+      if (id === "coin-sprite") {
+        // shiny golden coin flipping & juggling up and down
+        const jug = Math.abs(Math.sin(t * 4.2 + phase));
+        ctx.save();
+        ctx.translate(0, -jug * R * 1.6);
+        const flip = Math.cos(t * 7 + phase);
+        ctx.scale(Math.max(0.18, Math.abs(flip)), 1);
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 1.05, 0, Math.PI * 2);
+        ctx.fillStyle = flip >= 0 ? "#facc15" : "#f59e0b";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2 / Math.max(0.3, Math.abs(flip));
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 0.6, 0, Math.PI * 2);
+        ctx.strokeStyle = "#a16207";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+        sparkle(R * 1.1, -R * 1.9 * jug - R * 0.2, R * 0.45, "#fffbeb");
+      } else {
+        // glowing sun / moon crescent glint orbiting
+        const a = t * 2.2 + phase;
+        const ox = Math.cos(a) * R * 0.7;
+        const oy = Math.sin(a) * R * 0.45;
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(t * 1.3 + phase);
+        if (id === "lunessa-moon") {
+          // crescent moon: outer disc arc + inner cut arc
+          ctx.beginPath();
+          ctx.arc(0, 0, R * 1.1, Math.PI * 0.42, Math.PI * 1.58, false);
+          ctx.arc(R * 0.42, 0, R * 0.82, Math.PI * 1.42, Math.PI * 0.58, true);
+          ctx.closePath();
+          ctx.fillStyle = "#e0e7ff";
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.2;
+          ctx.fill(); ctx.stroke();
+        } else {
+          // sun glint
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.4;
+          for (let k = 0; k < 8; k++) {
+            const ra = (k * Math.PI) / 4;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ra) * R * 0.95, Math.sin(ra) * R * 0.95);
+            ctx.lineTo(Math.cos(ra) * R * 1.45, Math.sin(ra) * R * 1.45);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 1.2;
+          for (let k = 0; k < 8; k++) {
+            const ra = (k * Math.PI) / 4;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ra) * R * 0.95, Math.sin(ra) * R * 0.95);
+            ctx.lineTo(Math.cos(ra) * R * 1.45, Math.sin(ra) * R * 1.45);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.arc(0, 0, R * 0.8, 0, Math.PI * 2);
+          ctx.fillStyle = "#facc15";
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.2;
+          ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+        const tw = 0.5 + 0.5 * Math.sin(t * 5 + phase);
+        sparkle(-R * 1.4, R * 1.0, R * 0.5 * tw + 0.5, "#fffbeb");
+      }
+    } else {
+      // Chaos: shadow dagger / crescent blade twirled back-and-forth; Iron Striker spins a mini iron bolt
+      if (id === "iron-striker") {
+        ctx.save();
+        ctx.rotate(t * 5 + phase);
+        ctx.fillStyle = "#94a3b8";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-R * 0.35, -R * 1.2); ctx.lineTo(R * 0.35, -R * 1.2); ctx.lineTo(R * 0.35, R * 0.7); ctx.lineTo(0, R * 1.35); ctx.lineTo(-R * 0.35, R * 0.7);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(-R * 0.55, -R * 1.35, R * 1.1, R * 0.4);
+        ctx.strokeRect(-R * 0.55, -R * 1.35, R * 1.1, R * 0.4);
+        ctx.restore();
+      } else {
+        const twirl = Math.sin(t * 4.0 + phase) * 1.15;
+        ctx.save();
+        ctx.rotate(twirl - side * 0.3);
+        // dagger blade
+        ctx.beginPath();
+        ctx.moveTo(0, -R * 1.6);
+        ctx.quadraticCurveTo(R * 0.55, -R * 0.4, R * 0.28, R * 0.55);
+        ctx.lineTo(-R * 0.28, R * 0.55);
+        ctx.quadraticCurveTo(-R * 0.55, -R * 0.4, 0, -R * 1.6);
+        ctx.closePath();
+        ctx.fillStyle = id === "isolde-solace" ? "#a78bfa" : "#8b5cf6";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.fill(); ctx.stroke();
+        // edge highlight
+        ctx.beginPath();
+        ctx.moveTo(0, -R * 1.3); ctx.lineTo(0, R * 0.4);
+        ctx.strokeStyle = "#ede9fe"; ctx.lineWidth = 0.9; ctx.stroke();
+        // guard + grip
+        ctx.fillStyle = "#fbbf24";
+        ctx.strokeStyle = INK; ctx.lineWidth = 1;
+        ctx.fillRect(-R * 0.7, R * 0.5, R * 1.4, R * 0.32);
+        ctx.strokeRect(-R * 0.7, R * 0.5, R * 1.4, R * 0.32);
+        ctx.fillStyle = "#4c1d95";
+        ctx.fillRect(-R * 0.18, R * 0.82, R * 0.36, R * 0.6);
+        ctx.strokeRect(-R * 0.18, R * 0.82, R * 0.36, R * 0.6);
+        ctx.restore();
+        // twirl motion arc
+        ctx.strokeStyle = "rgba(196, 181, 253, 0.55)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 1.9, -Math.PI * 0.85, -Math.PI * 0.15);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    if (typeof window !== "undefined") window.__livingProps = (window.__livingProps || 0) + 1;
   }
 
   drawEnemies(ctx, engine, vp) {

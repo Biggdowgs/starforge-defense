@@ -432,7 +432,7 @@ export function drawEnemyCreature(ctx, e, p, r, time, angle) {
 // ---------------------------------------------------------------------------
 // v0.6.1: Cartoon battle monster & boss cutouts (assets/enemies/*.png)
 // ---------------------------------------------------------------------------
-const MOB_V = '?v=0.6.11';
+const MOB_V = '?v=0.6.12';
 const MOB_SPRITES = {
   imp: 'mob-imp', runner: 'mob-runner', tank: 'mob-tank', swarm: 'mob-swarm', elite: 'mob-elite', boss: 'mob-boss',
   'boss-king-chomper': 'mob-boss',
@@ -584,6 +584,14 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
     sx = 1 - 0.04 * s; sy = 1 + 0.04 * s;
   }
   if (frozen) { hop = 0; lean = 0; sway = 0; sx = 1; sy = 1; }
+  // v0.6.12: livelier cartoon waddle — stronger side-to-side tilt + footfall squash
+  if (!frozen) {
+    const land = 1 - step; // 1 at footfall
+    if (!isBossKey) sway += Math.sin(t) * (key === 'tank' ? 0.05 : 0.07);
+    sx += land * (isBossKey ? 0.05 : 0.06);
+    sy -= land * (isBossKey ? 0.045 : 0.055);
+    if (isBossKey) hop *= 1.15;
+  }
 
   // Hit flash: crisp white/crimson flash + recoil squish.
   const hf = e.hitFlash > 0 ? Math.min(1, e.hitFlash / 0.13) : 0;
@@ -695,6 +703,46 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
     ctx.restore();
   }
   ctx.restore();
+
+  // v0.6.12: step dust puffs behind marching monsters (drawn over the track, beside the body) + heavy stomp rings under Bosses
+  if (!frozen) {
+    const stepIdx = Math.floor(t / Math.PI);
+    const puffAge = (t / Math.PI) - stepIdx; // 0 -> 1 between footfalls
+    const back = (faceLeft ? 1 : -1);
+    if (isBossKey) {
+      if (puffAge < 0.7) {
+        const k = puffAge / 0.7;
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * 0.7;
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 2.2 * (1 - k) + 0.6;
+        ctx.beginPath();
+        ctx.ellipse(p.x, feet + r * 0.05, size * (0.32 + 0.34 * k), size * (0.09 + 0.1 * k), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(214, 196, 160, 0.8)';
+        for (const sd of [-1, 1]) {
+          ctx.beginPath();
+          ctx.arc(p.x + sd * size * (0.46 + 0.2 * k), feet - k * r * 0.25, r * 0.16 * (1 - k * 0.5), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    } else if (puffAge < 0.85) {
+      const k = puffAge / 0.85;
+      const fast = key === 'runner' ? 1.35 : 1;
+      ctx.save();
+      ctx.globalAlpha = (1 - k) * 0.85;
+      ctx.fillStyle = key === 'runner' ? '#fef3c7' : '#efe3c4';
+      ctx.strokeStyle = 'rgba(120, 83, 40, 0.55)';
+      ctx.lineWidth = 1;
+      const bx = p.x + back * size * (0.40 + 0.24 * k * fast);
+      const by = feet - k * r * 0.35;
+      const pr = r * (0.17 + 0.2 * k) * fast;
+      ctx.beginPath(); ctx.arc(bx, by, pr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(bx + back * pr * 0.9, by + pr * 0.35, pr * 0.65, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   // Status overlays kept around the feet / sides so faces stay visible.
   const topY = feet - hop - floatUp - size * (MOB_BOX.y1 - MOB_BOX.y0);

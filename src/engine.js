@@ -24,9 +24,9 @@ import {
   supportSkillMult,
   bestStarOnBoard,
   scaledUtilityCooldown,
-} from "./data.js?v=0.6.11";
-import { AIController } from "./ai.js?v=0.6.11";
-import { computeWebBonuses } from "./skillWeb.js?v=0.6.11";
+} from "./data.js?v=0.6.12";
+import { AIController } from "./ai.js?v=0.6.12";
+import { computeWebBonuses } from "./skillWeb.js?v=0.6.12";
 
 export const ROWS = 3;
 export const COLS = 5;
