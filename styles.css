@@ -6798,3 +6798,16 @@ body.home-active #home-screen .pof-rail-right { right: 4px; }
   75% { translate: 0 -4px; rotate: 0.2deg; scale: 0.99 1.018; }
 }
 
+
+/* v0.6.12: boost King Chomper embers & Slime Monarch bubbles so they read clearly on phones */
+.stage-diorama[data-boss="king-chomper"] .dio-boss-fx i {
+  width: 9px; height: 9px;
+  border: 1.5px solid rgba(124, 45, 18, 0.85);
+  box-shadow: 0 0 8px 2px rgba(249, 115, 22, 0.9);
+}
+.stage-diorama[data-boss="king-chomper"] .dio-boss-fx i:nth-child(2n) { width: 7px; height: 7px; }
+.stage-diorama[data-boss="slime-monarch"] .dio-boss-fx i {
+  width: calc(11px + (var(--i) * 5 % 9) * 1px); height: calc(11px + (var(--i) * 5 % 9) * 1px);
+  border: 2px solid rgba(21, 128, 61, 0.85);
+  box-shadow: 0 0 5px rgba(163, 230, 53, 0.7);
+}
