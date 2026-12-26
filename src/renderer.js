@@ -1,7 +1,8 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.14";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.14";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.14";
-import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.6.14";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.15";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.15";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.15";
+import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.6.15";
+import { drawKaelisBattle3D } from "./rig3d.js?v=0.6.15";
 import {
   ROWS,
   COLS,
@@ -15,7 +16,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.14";
+} from "./engine.js?v=0.6.15";
 
 const imageCache = new Map();
 
@@ -1638,8 +1639,19 @@ export class GameRenderer {
       ctx.shadowBlur = 10 * snap;
     }
 
-    // v0.6.14: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
-    const drewSheet = drawSpriteSheetFrame(ctx, u.id, 0, feetY, spriteSize, engine.time, {
+    // v0.6.15: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
+    // v0.6.15: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
+    let drew3d = false;
+    if (isBaseKaelis) {
+      drew3d = drawKaelisBattle3D(ctx, 0, feetY, spriteSize, engine.time, {
+        phaseOffset: idlePhase / (Math.PI * 2),
+        aimAngle: ang,
+        throwProgress: throwing ? tt : -1,
+        frozen: frozenTile,
+        key: (engine.isAI ? "ai" : "p") + ":" + tileIdx + ":" + (u.uid !== undefined ? u.uid : ""),
+      });
+    }
+    const drewSheet = drew3d || drawSpriteSheetFrame(ctx, u.id, 0, feetY, spriteSize, engine.time, {
       phaseOffset: idlePhase / (Math.PI * 2),
       fps: 5.2,
       frozen: frozenTile,

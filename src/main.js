@@ -35,11 +35,12 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.6.14";
-import { MatchController } from "./engine.js?v=0.6.14";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.14";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.14";
-import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.6.14";
+  supportSkillInfo } from "./data.js?v=0.6.15";
+import { MatchController } from "./engine.js?v=0.6.15";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.15";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.15";
+import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.6.15";
+import { mountKaelisStage, isRig3DAvailable } from "./rig3d.js?v=0.6.15";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -49,7 +50,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.14";
+} from "./skillWeb.js?v=0.6.15";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -985,7 +986,12 @@ let homeSheetRaf = 0;
 let homeSheetActive = false;
 let currentHomeBossId = "king-chomper";
 
+let modal3dStage = null;
 function stopModalPuppet() {
+  if (modal3dStage) {
+    modal3dStage.destroy();
+    modal3dStage = null;
+  }
   if (modalSheetRaf) {
     cancelAnimationFrame(modalSheetRaf);
     modalSheetRaf = 0;
@@ -1177,7 +1183,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.14";
+const INFO_ASSET_V = "?v=0.6.15";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1323,6 +1329,64 @@ function renderTierProgression(c, tier) {
   );
 }
 
+
+// ==================== v0.6.15: COMBAT STRIP (ATK / ATK INTERVAL / TARGET) + BOARD SYNERGY ====================
+const BOARD_SYNERGY = {
+  "solenne-pyra": "Solar Overdrive ignites at exactly 1, 4, or 7 Solenne copies — pair with splash-friendly slows.",
+  "mimelle-jinx": "Drag onto ANY same-★ Champion to become an exact copy — duplicate your strongest carry.",
+  "cassia-combo": "Every Cassia merge raises the global Combo counter, multiplying ALL Cassia shots on the board.",
+  "ember-scout": "Merging Ember Scout spawns a free random 1★ Champion + refunds SP — fuels merges for every ally.",
+  "t-solenne-pyra": "Rolls Flare (AoE splash) or Lance (boss beam); Solar Overdrive still keys off Solenne copies.",
+  "sylvara-thorn": "Marks enemies with Corruption so they take bonus damage from ALL Champions on the board.",
+  "petalia-lume": "Board-wide attack-speed aura for every ally, with an extra bonus to adjacent allies.",
+  "brinelle-frost": "Blizzards freeze and clump waves so splash and AoE carries hit more enemies at once.",
+  "frostling": "Banks bonus ATK onto your highest-★ Champion each wave clear and merge — feed your main carry.",
+  "t-sylvara-thorn": "Massive Corruption for the whole team, plus Acid pools or Neurotoxin crit amp.",
+  "kaelis-gearhart": "Links with adjacent Kaelis units — more connected Gears boost ATK & Speed.",
+  "spark-link": "Drag onto ANY same-★ ally to swap tiles — snap Kaelis chains and Lunessa adjacency into place.",
+  "mintara-coil": "Generates SP over time and grants team haste when merged — funds upgrades for every carry.",
+  "orbitra-vale": "Orbiting spheres shred % current HP of nearby enemies — best beside slow and freeze allies.",
+  "t-kaelis-gearhart": "Links with other T-Kaelis; rolls Speed Core or Power Core to supercharge the Gear chain.",
+  "aurelia-verdant": "Auto-evolves into a random deck Champion over time, climbing the board toward 6★ and 7★.",
+  "lunessa-moon": "Massively boosts adjacent allies' speed & crit — place your carry right beside her.",
+  "yinelle-harmony": "A full row boosts her DMG and a full column boosts her Speed; both trigger Harmony Overdrive.",
+  "coin-sprite": "Drag onto ANY same-★ ally to add +1★ without changing it — safely upgrade your key carry.",
+  "t-aurelia-verdant": "Faster auto star-jumps with Double-Jump or Siphon; even at 7★ she radiates SP.",
+  "ravelle-nocturne": "Permanently gains ATK on every elimination — snowballs beside allies that clump or slow waves.",
+  "iron-striker": "Drag onto ANY ally to swap Star counts — move high ★ onto your strongest carry.",
+  "isolde-solace": "Multiplies her ATK, including Frostling's banked ATK, and gains Overcharge when you spend SP.",
+  "nyxara-blade": "Merging strikes PvP foes, boosts your Co-op partner, or executes Boss HP and boosts your board.",
+  "t-ravelle-nocturne": "Rolls Reaper (execute low-HP foes) or Berserker (speed & crit per kill) — kill-scaling carry.",
+};
+
+function championTargetLabel(c, tier) {
+  const id = c.id;
+  const star = tier ? tier.statStar : 1;
+  if (id === "orbitra-vale") return "Nearby";
+  if (id === "t-solenne-pyra") return "Front Line • Boss";
+  if (id === "coin-sprite") return "Front Line";
+  if ((id === "aurelia-verdant" || id === "t-aurelia-verdant") && tier && tier.key !== "T" && star < 7 && tier.key !== "7") return "Front Line";
+  if (id === "mintara-coil" && star < 5) return "Support Aura";
+  return "Front Line";
+}
+
+function renderCombatStrip(c, tier, cardLv) {
+  const tiers = getInfoTiers(c);
+  const isT = tier.key === "T";
+  const st = computeTierStats(c, isT ? tiers[tiers.length - 1] : tier, cardLv);
+  const interval = st.rate > 0 ? 1 / st.rate : 0;
+  const target = championTargetLabel(c, tier);
+  const synergy = BOARD_SYNERGY[c.id] || c.summary || "";
+  return (
+    '<div class="combat-strip" id="combat-strip">' +
+    '<div class="combat-pill"><span class="combat-pill-lbl">⚔️ ATK</span><span class="combat-pill-val" data-strip="atk">' + fmtNum(st.atk, 1) + "</span></div>" +
+    '<div class="combat-pill"><span class="combat-pill-lbl">⏱️ ATK Interval</span><span class="combat-pill-val" data-strip="interval">' + fmtNum(interval, 2) + "s</span></div>" +
+    '<div class="combat-pill"><span class="combat-pill-lbl">🎯 Target</span><span class="combat-pill-val target-val" data-strip="target">' + target + "</span></div>" +
+    "</div>" +
+    '<div class="board-synergy" id="board-synergy"><span class="board-synergy-lbl">🔗 Board Synergy</span><span class="board-synergy-txt">' + synergy + "</span></div>"
+  );
+}
+
 function openChampionModal(c, initialStar = null) {
   stopModalParticles();
   const isTrans = Boolean(c.isTranscendentCard);
@@ -1338,6 +1402,8 @@ function openChampionModal(c, initialStar = null) {
   let activeModeIdx = 0;
 
   const partners = getChampionSynergyPartners(c.id);
+  // v0.6.15: stylized 3D humanoid rig prototype for base Kaelis Gearhart (all Gear tiers).
+  const use3D = c.id === "kaelis-gearhart" && isRig3DAvailable();
   const perksHtml = c.perks.map((p) => "<li>" + p + "</li>").join("");
 
   const cardLv = getCardLevel(c.id);
@@ -1450,7 +1516,11 @@ function openChampionModal(c, initialStar = null) {
     '<div class="stage-25d-wrap info-stage-wrap">' +
     '<div class="stage-25d-card' + (isTrans ? " is-trans" : "") + (hasSpriteSheet(c.id) ? " is-puppet-stage" : "") + '" id="stage-25d-card" style="--stage-accent:' + accentColor + ";--stage-glow:" + accentColor + '66;">' +
     '<canvas class="stage-particles back" id="stage-p-back"></canvas>' +
-    (hasSpriteSheet(c.id)
+    (use3D
+      ? '<img class="stage-25d-img puppet-hidden" id="stage-25d-img" src="' + getInfoPortrait(c, tier) + '" alt="' + c.name + '" />' +
+        '<canvas class="stage-3d-canvas" id="stage-3d-canvas" aria-label="' + c.name + ' interactive 3D model"></canvas>' +
+        '<div class="rig3d-pill" id="rig3d-pill">✨ 3D Rig Prototype • Drag to Spin</div>'
+      : hasSpriteSheet(c.id)
       ? '<img class="stage-25d-img puppet-hidden" id="stage-25d-img" src="' + getInfoPortrait(c, tier) + '" alt="' + c.name + '" />' +
         '<canvas class="stage-puppet-canvas" id="stage-puppet-canvas" aria-label="' + c.name + ' animated sprite"></canvas>'
       : '<img class="stage-25d-img" id="stage-25d-img" src="' + getInfoPortrait(c, tier) + '" alt="' + c.name + '" />') +
@@ -1459,6 +1529,7 @@ function openChampionModal(c, initialStar = null) {
     '<div class="stage-badge-bottom" id="stage-badge-bottom">' + tierBadgeText(c, tier) + "</div>" +
     "</div>" +
     "</div>" +
+    '<div id="combat-strip-wrap">' + renderCombatStrip(c, tier, cardLv) + "</div>" +
     '<div class="stage-pills tier-pills" id="tier-pills" role="tablist" aria-label="Star / merge tier">' + stageButtonsHtml + "</div>" +
     modeButtonsHtml +
     '<div class="tier-readout" id="tier-readout">' + renderTierReadout(c, tier, cardLv) + "</div>" +
@@ -1481,7 +1552,12 @@ function openChampionModal(c, initialStar = null) {
   startStageParticles(backCanvas, frontCanvas, getParticleTheme(c, isTrans && tModes ? tModes[0].color : null));
 
   const stagePuppetCvs = champModalBody.querySelector("#stage-puppet-canvas");
-  if (stagePuppetCvs) {
+  const stage3dCvs = champModalBody.querySelector("#stage-3d-canvas");
+  if (stage3dCvs) {
+    stopModalPuppet();
+    modal3dStage = mountKaelisStage(stage3dCvs);
+    if (!modal3dStage) startModalChampSheet(stage3dCvs, c.id);
+  } else if (stagePuppetCvs) {
     startModalChampSheet(stagePuppetCvs, c.id);
   } else if (stageCard && stageImg) {
     attachLiveStage(stageCard, stageImg, { champId: c.id });
@@ -1494,6 +1570,8 @@ function openChampionModal(c, initialStar = null) {
     stageBadge.textContent = tierBadgeText(c, tier);
     champModalBody.querySelector("#tier-readout").innerHTML = renderTierReadout(c, tier, cardLv);
     champModalBody.querySelector("#tier-progression").innerHTML = renderTierProgression(c, tier);
+    const stripWrap = champModalBody.querySelector("#combat-strip-wrap");
+    if (stripWrap) stripWrap.innerHTML = renderCombatStrip(c, tier, cardLv);
     champModalBody.querySelectorAll(".tier-pill").forEach((b) => b.classList.toggle("active", b.dataset.tier === tier.key));
     stageCard.classList.toggle("is-trans", isTrans || tier.key === "T");
     champModalBody.dataset.tier = tier.key;
