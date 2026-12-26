@@ -1,8 +1,8 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.15";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.15";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.15";
-import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.6.15";
-import { drawKaelisBattle3D } from "./rig3d.js?v=0.6.15";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.16";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.16";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.16";
+import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.6.16";
+import { drawKaelisBattle3D } from "./rig3d.js?v=0.6.16";
 import {
   ROWS,
   COLS,
@@ -16,7 +16,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.15";
+} from "./engine.js?v=0.6.16";
 
 const imageCache = new Map();
 
@@ -1639,8 +1639,8 @@ export class GameRenderer {
       ctx.shadowBlur = 10 * snap;
     }
 
-    // v0.6.15: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
-    // v0.6.15: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
+    // v0.6.16: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
+    // v0.6.16: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
     let drew3d = false;
     if (isBaseKaelis) {
       drew3d = drawKaelisBattle3D(ctx, 0, feetY, spriteSize, engine.time, {

@@ -35,12 +35,12 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.6.15";
-import { MatchController } from "./engine.js?v=0.6.15";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.15";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.15";
-import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.6.15";
-import { mountKaelisStage, isRig3DAvailable } from "./rig3d.js?v=0.6.15";
+  supportSkillInfo } from "./data.js?v=0.6.16";
+import { MatchController } from "./engine.js?v=0.6.16";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.16";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.16";
+import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.6.16";
+import { mountKaelisStage, isRig3DAvailable } from "./rig3d.js?v=0.6.16";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -50,7 +50,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.15";
+} from "./skillWeb.js?v=0.6.16";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -1183,7 +1183,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.15";
+const INFO_ASSET_V = "?v=0.6.16";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1330,7 +1330,7 @@ function renderTierProgression(c, tier) {
 }
 
 
-// ==================== v0.6.15: COMBAT STRIP (ATK / ATK INTERVAL / TARGET) + BOARD SYNERGY ====================
+// ==================== v0.6.16: COMBAT STRIP (ATK / ATK INTERVAL / TARGET) + BOARD SYNERGY ====================
 const BOARD_SYNERGY = {
   "solenne-pyra": "Solar Overdrive ignites at exactly 1, 4, or 7 Solenne copies — pair with splash-friendly slows.",
   "mimelle-jinx": "Drag onto ANY same-★ Champion to become an exact copy — duplicate your strongest carry.",
@@ -1402,7 +1402,7 @@ function openChampionModal(c, initialStar = null) {
   let activeModeIdx = 0;
 
   const partners = getChampionSynergyPartners(c.id);
-  // v0.6.15: stylized 3D humanoid rig prototype for base Kaelis Gearhart (all Gear tiers).
+  // v0.6.16: stylized 3D humanoid rig prototype for base Kaelis Gearhart (all Gear tiers).
   const use3D = c.id === "kaelis-gearhart" && isRig3DAvailable();
   const perksHtml = c.perks.map((p) => "<li>" + p + "</li>").join("");
 

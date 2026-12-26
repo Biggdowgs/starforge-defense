@@ -1,8 +1,8 @@
-// ==================== v0.6.15: FRAME-BY-FRAME ANIMATED SPRITE SHEETS ====================
+// ==================== v0.6.16: FRAME-BY-FRAME ANIMATED SPRITE SHEETS ====================
 // 4-frame horizontal transparent strips (1024x256, 256x256 per frame, shared bottom foot baseline at y=244)
 // covering all 25 Champions (20 Base + 5 Transcendents) and all 4 Stage Bosses.
 
-const SHEET_V = "?v=0.6.15";
+const SHEET_V = "?v=0.6.16";
 const FRAME_COUNT = 4;
 const FRAME_W = 256;
 const FRAME_H = 256;
