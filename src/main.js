@@ -35,11 +35,11 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.6.13";
-import { MatchController } from "./engine.js?v=0.6.13";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.13";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.13";
-import { drawPuppetKingChomper, drawPuppetKaelis, hasPuppetChampion, hasPuppetBoss } from "./puppets.js?v=0.6.13";
+  supportSkillInfo } from "./data.js?v=0.6.14";
+import { MatchController } from "./engine.js?v=0.6.14";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.14";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.14";
+import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.6.14";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -49,7 +49,7 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.13";
+} from "./skillWeb.js?v=0.6.14";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -980,37 +980,40 @@ document.getElementById("faction-filters").addEventListener("click", (e) => {
 });
 
 // ==================== 2.5D ANIMATED CHAMPION PREVIEW MODAL ====================
-let modalPuppetRaf = 0;
-let homePuppetRaf = 0;
-let homePuppetActive = false;
+let modalSheetRaf = 0;
+let homeSheetRaf = 0;
+let homeSheetActive = false;
+let currentHomeBossId = "king-chomper";
 
 function stopModalPuppet() {
-  if (modalPuppetRaf) {
-    cancelAnimationFrame(modalPuppetRaf);
-    modalPuppetRaf = 0;
+  if (modalSheetRaf) {
+    cancelAnimationFrame(modalSheetRaf);
+    modalSheetRaf = 0;
   }
 }
 
 function stopHomePuppet() {
-  if (homePuppetRaf) {
-    cancelAnimationFrame(homePuppetRaf);
-    homePuppetRaf = 0;
+  if (homeSheetRaf) {
+    cancelAnimationFrame(homeSheetRaf);
+    homeSheetRaf = 0;
   }
-  homePuppetActive = false;
+  homeSheetActive = false;
 }
 
-function startHomeChomperPuppet() {
+function startHomeBossSheet(bossId) {
+  currentHomeBossId = bossId || "king-chomper";
+  preloadSpriteSheets([currentHomeBossId]);
   const cvs = document.getElementById("stage-boss-canvas");
   if (!cvs) return;
-  if (homePuppetRaf) return;
-  homePuppetActive = true;
+  if (homeSheetRaf) return;
+  homeSheetActive = true;
   const ctx = cvs.getContext("2d");
   const t0 = performance.now();
   function tick(now) {
-    if (!homePuppetActive) { homePuppetRaf = 0; return; }
+    if (!homeSheetActive) { homeSheetRaf = 0; return; }
     const homeEl = document.getElementById("home-screen");
     if (homeEl && homeEl.classList.contains("hidden")) {
-      homePuppetRaf = requestAnimationFrame(tick);
+      homeSheetRaf = requestAnimationFrame(tick);
       return;
     }
     const rect = cvs.getBoundingClientRect();
@@ -1024,28 +1027,29 @@ function startHomeChomperPuppet() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
     const t = (now - t0) / 1000;
-    const puppetSize = Math.min(cw * 0.86, ch * 0.84);
-    drawPuppetKingChomper(ctx, {
-      x: cw * 0.5,
-      y: ch * 0.94,
-      size: puppetSize,
-      t,
-      phase: 0.4,
-      facing: 1,
-      state: "idle",
+    const bossSize = Math.min(cw * 0.90, ch * 0.92);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(cw * 0.5, ch * 0.93, bossSize * 0.34, bossSize * 0.06, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawSpriteSheetFrame(ctx, currentHomeBossId, cw * 0.5, ch * 0.93, bossSize, t, {
+      phaseOffset: 0.1,
+      fps: 5.0,
+      anchor: "bottom",
     });
-    homePuppetRaf = requestAnimationFrame(tick);
+    homeSheetRaf = requestAnimationFrame(tick);
   }
-  homePuppetRaf = requestAnimationFrame(tick);
+  homeSheetRaf = requestAnimationFrame(tick);
 }
 
-function startModalKaelisPuppet(cvs) {
+function startModalChampSheet(cvs, champId) {
   stopModalPuppet();
-  if (!cvs) return;
+  if (!cvs || !champId) return;
+  preloadSpriteSheets([champId]);
   const ctx = cvs.getContext("2d");
   const t0 = performance.now();
   function tick(now) {
-    if (!cvs.isConnected) { modalPuppetRaf = 0; return; }
+    if (!cvs.isConnected) { modalSheetRaf = 0; return; }
     const rect = cvs.getBoundingClientRect();
     const cw = Math.max(140, Math.round(rect.width || 220));
     const ch = Math.max(140, Math.round(rect.height || 220));
@@ -1057,28 +1061,19 @@ function startModalKaelisPuppet(cvs) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
     const t = (now - t0) / 1000;
-    // Playful idle wrench-swing + periodic practice throw every 4.2s!
-    const cyc = t % 4.2;
-    const throwing = cyc >= 2.8 && cyc < 3.45;
-    const throwT = throwing ? (cyc - 2.8) / 0.65 : 0;
+    const spriteSize = Math.min(cw * 0.88, ch * 0.72);
     ctx.fillStyle = "rgba(15, 23, 42, 0.36)";
     ctx.beginPath();
-    ctx.ellipse(cw * 0.5, ch * 0.81, cw * 0.29, ch * 0.042, 0, 0, Math.PI * 2);
+    ctx.ellipse(cw * 0.5, ch * 0.82, spriteSize * 0.34, ch * 0.04, 0, 0, Math.PI * 2);
     ctx.fill();
-    drawPuppetKaelis(ctx, {
-      x: cw * 0.5,
-      y: ch * 0.80,
-      size: Math.min(cw * 1.02, ch * 0.66),
-      t,
-      phase: 0.2,
-      facing: 1,
-      state: throwing ? "throw" : "idle",
-      throwT,
-      aimAngle: throwing ? -0.18 : 0,
+    drawSpriteSheetFrame(ctx, champId, cw * 0.5, ch * 0.81, spriteSize, t, {
+      phaseOffset: 0.05,
+      fps: 5.4,
+      anchor: "bottom",
     });
-    modalPuppetRaf = requestAnimationFrame(tick);
+    modalSheetRaf = requestAnimationFrame(tick);
   }
-  modalPuppetRaf = requestAnimationFrame(tick);
+  modalSheetRaf = requestAnimationFrame(tick);
 }
 
 function stopModalParticles() {
@@ -1182,7 +1177,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.13";
+const INFO_ASSET_V = "?v=0.6.14";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1453,12 +1448,11 @@ function openChampionModal(c, initialStar = null) {
     '<h2 class="info-name">' + c.name + "</h2>" +
     '<div class="info-role-row">' + rolePillHtml(c) + scalingTagHtml(c) + "</div>" +
     '<div class="stage-25d-wrap info-stage-wrap">' +
-    '<div class="stage-25d-card' + (isTrans ? " is-trans" : "") + (hasPuppetChampion(c.id) && !isTrans ? " is-puppet-stage" : "") + '" id="stage-25d-card" style="--stage-accent:' + accentColor + ";--stage-glow:" + accentColor + '66;">' +
+    '<div class="stage-25d-card' + (isTrans ? " is-trans" : "") + (hasSpriteSheet(c.id) ? " is-puppet-stage" : "") + '" id="stage-25d-card" style="--stage-accent:' + accentColor + ";--stage-glow:" + accentColor + '66;">' +
     '<canvas class="stage-particles back" id="stage-p-back"></canvas>' +
-    (hasPuppetChampion(c.id) && !isTrans
+    (hasSpriteSheet(c.id)
       ? '<img class="stage-25d-img puppet-hidden" id="stage-25d-img" src="' + getInfoPortrait(c, tier) + '" alt="' + c.name + '" />' +
-        '<canvas class="stage-puppet-canvas" id="stage-puppet-canvas" aria-label="' + c.name + ' animated 2D puppet"></canvas>' +
-        '<div class="puppet-proto-pill">✨ Live 2D Rig Prototype</div>'
+        '<canvas class="stage-puppet-canvas" id="stage-puppet-canvas" aria-label="' + c.name + ' animated sprite"></canvas>'
       : '<img class="stage-25d-img" id="stage-25d-img" src="' + getInfoPortrait(c, tier) + '" alt="' + c.name + '" />') +
     '<canvas class="stage-particles front" id="stage-p-front"></canvas>' +
     '<div class="stage-holo-sheen"></div>' +
@@ -1488,7 +1482,7 @@ function openChampionModal(c, initialStar = null) {
 
   const stagePuppetCvs = champModalBody.querySelector("#stage-puppet-canvas");
   if (stagePuppetCvs) {
-    startModalKaelisPuppet(stagePuppetCvs);
+    startModalChampSheet(stagePuppetCvs, c.id);
   } else if (stageCard && stageImg) {
     attachLiveStage(stageCard, stageImg, { champId: c.id });
   }
@@ -3494,10 +3488,10 @@ function renderStageHome() {
   if (dio) dio.dataset.boss = boss.id; // v0.6.12: per-Boss ambient idle FX
   const img = document.getElementById("stage-boss-img");
   const bossCvs = document.getElementById("stage-boss-canvas");
-  if (hasPuppetBoss(boss.id) && bossCvs) {
+  if (hasSpriteSheet(boss.id) && bossCvs) {
     if (img) img.classList.add("puppet-hidden");
     bossCvs.classList.remove("hidden");
-    startHomeChomperPuppet();
+    startHomeBossSheet(boss.id);
   } else {
     stopHomePuppet();
     if (bossCvs) bossCvs.classList.add("hidden");

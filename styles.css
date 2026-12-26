@@ -6813,7 +6813,7 @@ body.home-active #home-screen .pof-rail-right { right: 4px; }
 }
 
 
-/* ==================== v0.6.13: JOINTED 2D PUPPET RIG PROTOTYPES ==================== */
+/* ==================== v0.6.14: ANIMATED CHARACTER SPRITE SHEETS ==================== */
 .dio-boss.puppet-hidden,
 .stage-25d-img.puppet-hidden {
   display: none !important;
@@ -6841,7 +6841,7 @@ body.home-active #home-screen .pof-rail-right { right: 4px; }
   }
 }
 .stage-25d-card.is-puppet-stage {
-  background: radial-gradient(circle at 50% 42%, rgba(254, 240, 138, 0.24), rgba(14, 116, 144, 0.28) 55%, rgba(15, 23, 42, 0.92) 100%);
+  background: radial-gradient(circle at 50% 44%, var(--stage-glow, rgba(254, 240, 138, 0.28)), rgba(15, 23, 42, 0.88) 72%, rgba(9, 13, 24, 0.96) 100%);
 }
 .stage-puppet-canvas {
   position: absolute;
