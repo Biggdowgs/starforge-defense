@@ -6960,3 +6960,588 @@ body.home-active #home-screen .pof-rail-right { right: 4px; }
   line-height: 1.3;
   color: #e0f2fe;
 }
+
+/* ==================== v0.6.17: MATTE 3D CLAY UI OVERHAUL ==================== */
+:root {
+  --m3d-bg-top: #2c374b;
+  --m3d-bg-bot: #1e2636;
+  --m3d-slate-hi: #44536c;
+  --m3d-slate-mid: #364359;
+  --m3d-slate-lo: #2a3547;
+  --m3d-slate-lip: #1b2331;
+  --m3d-tray: #202837;
+  --m3d-gold-hi: #fad45b;
+  --m3d-gold-mid: #edb434;
+  --m3d-gold-lo: #d6961d;
+  --m3d-gold-lip: #96610e;
+  --m3d-teal-hi: #38b2b4;
+  --m3d-teal-lo: #208086;
+  --m3d-teal-lip: #125258;
+  --m3d-sand-hi: #f4da90;
+  --m3d-sand-lo: #dfb963;
+  --m3d-sand-lip: #a57c33;
+  --m3d-rim: rgba(255, 255, 255, 0.16);
+  --m3d-text: #f8fafc;
+  --m3d-muted: #b8c5d9;
+}
+
+/* ---------- Global App Shell & Warm Matte-Slate Studio Backdrop ---------- */
+body,
+#app {
+  background: linear-gradient(180deg, var(--m3d-bg-top) 0%, var(--m3d-bg-bot) 100%) !important;
+  color: var(--m3d-text);
+}
+
+.screen,
+.lobby-screen,
+#home-screen,
+#market-screen,
+#modes-screen,
+#loadout-screen,
+#skill-tree-screen,
+#clans-screen {
+  background: radial-gradient(circle at 50% 0%, #37455e 0%, #263042 46%, #1d2534 100%) !important;
+}
+
+.lobby-backdrop,
+.lobby-nebula,
+.lobby-stars,
+.lobby-vignette {
+  opacity: 0.18 !important;
+  background: none !important;
+}
+
+/* ---------- Shared Hub Top Header & Matte-Slate 3D Pills ---------- */
+.hub-header {
+  background: linear-gradient(180deg, #344156 0%, #273143 100%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 4px 0 #18202d, 0 8px 18px rgba(8, 12, 22, 0.36) !important;
+}
+.hub-header::after { display: none !important; }
+.hub-header h1 {
+  color: #fffdf7 !important;
+  text-shadow: 0 2px 0 rgba(18, 24, 36, 0.75) !important;
+  -webkit-text-stroke: 0 !important;
+}
+.hub-header .subtitle { color: var(--m3d-muted) !important; }
+.brand-emblem {
+  background: linear-gradient(180deg, #5ba4f8 0%, #3574cf 100%) !important;
+  border: none !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #1e4682, 0 5px 10px rgba(0, 0, 0, 0.35) !important;
+}
+.version-badge {
+  background: #232c3d !important;
+  color: #f7d574 !important;
+  border: 1px solid rgba(247, 213, 116, 0.32) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+}
+
+.header-right-pills > * {
+  background: linear-gradient(180deg, var(--m3d-slate-hi) 0%, var(--m3d-slate-lo) 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 3px 0 var(--m3d-slate-lip), 0 5px 10px rgba(8, 12, 22, 0.3) !important;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45) !important;
+}
+.prog-toggle-pill.sandbox {
+  background: linear-gradient(180deg, var(--m3d-teal-hi) 0%, var(--m3d-teal-lo) 100%) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 3px 0 var(--m3d-teal-lip) !important;
+}
+
+/* ---------- Home Screen: Matte 3D Diorama, Side Rails, Squad Tray, BATTLE CTA ---------- */
+.stage-card {
+  background: linear-gradient(180deg, #3c4a62 0%, #2b3649 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 22px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 6px 0 #19212f, 0 14px 28px rgba(8, 12, 22, 0.45) !important;
+  overflow: hidden !important;
+}
+.stage-ribbon {
+  background: linear-gradient(180deg, #43526b 0%, #313d52 100%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), 0 3px 0 #1e2636 !important;
+}
+.stage-kicker { color: #fde68a !important; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important; }
+.stage-mode-name { color: #e2e8f0 !important; }
+.stage-arrow {
+  background: linear-gradient(180deg, #4c5c78 0%, #354258 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 3px 0 #1b2331 !important;
+}
+
+/* Matte 3D Diorama Backdrop Image (replaces flat CSS hills/trees/pedestal) */
+.stage-diorama {
+  background: #6db9ee !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.24) !important;
+  overflow: hidden !important;
+}
+.stage-diorama .dio-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 68%;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.22s ease;
+}
+.stage-diorama .dio-sunrays,
+.stage-diorama .dio-sun,
+.stage-diorama .dio-cloud,
+.stage-diorama .dio-hill,
+.stage-diorama .dio-ground,
+.stage-diorama .dio-path,
+.stage-diorama .dio-tree,
+.stage-diorama .dio-bush,
+.stage-diorama .dio-flower,
+.stage-diorama .dio-pedestal {
+  display: none !important;
+}
+.stage-diorama .dio-aura { z-index: 2; opacity: 0.45; }
+.stage-diorama .dio-boss-shadow {
+  bottom: 24% !important;
+  width: 92px !important;
+  height: 18px !important;
+  background: radial-gradient(ellipse, rgba(20, 28, 40, 0.52) 0%, rgba(20, 28, 40, 0) 74%) !important;
+  z-index: 3 !important;
+}
+.stage-diorama .dio-boss,
+.stage-diorama .dio-boss-canvas {
+  bottom: 24% !important;
+  z-index: 4 !important;
+  filter: drop-shadow(0 8px 10px rgba(15, 23, 42, 0.34)) !important;
+}
+.stage-diorama .dio-boss-fx { bottom: 25% !important; z-index: 5 !important; }
+.stage-diorama .dio-boss-chip {
+  background: linear-gradient(180deg, rgba(58, 72, 95, 0.94) 0%, rgba(38, 48, 66, 0.96) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 3px 0 #1a2230, 0 6px 12px rgba(0, 0, 0, 0.35) !important;
+  z-index: 6 !important;
+}
+.stage-diorama .dio-boss-chip span { color: #ffffff !important; }
+.stage-diorama .dio-boss-chip small { color: #fcd34d !important; }
+.stage-diorama .stage-dots { z-index: 6 !important; }
+.stage-diorama .stage-dot {
+  background: rgba(30, 41, 59, 0.55) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
+}
+.stage-diorama .stage-dot.active {
+  background: #f5c542 !important;
+  border-color: #fffbeb !important;
+  box-shadow: 0 0 8px rgba(245, 197, 66, 0.7) !important;
+}
+
+/* Stage Footer & Milestone Bar */
+.stage-footer {
+  background: #242e3f !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+.stage-bosses-lbl { color: #e2e8f0 !important; }
+.stage-boss-rounds {
+  background: #334056 !important;
+  color: #fde68a !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 0 #19212f !important;
+}
+.stage-boss-ico {
+  background: #334056 !important;
+  border: 2px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 2px 0 #19212f !important;
+}
+.stage-boss-ico.featured {
+  border-color: #f5c542 !important;
+  box-shadow: 0 0 0 2px rgba(245, 197, 66, 0.35), 0 2px 0 #96610e !important;
+}
+.stage-ms-track {
+  background: #1b2331 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.48) !important;
+}
+.stage-ms-fill {
+  background: linear-gradient(180deg, #f7cf54 0%, #df9f24 100%) !important;
+}
+.stage-ms-txt { color: #ffffff !important; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7) !important; }
+.stage-ms-chest {
+  background: linear-gradient(180deg, #475772 0%, #313d52 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 3px 0 #19212f !important;
+}
+
+/* Home Side Quick-Action Rail Buttons (matching Matte-Slate Rounded Squares in Mockup) */
+.rail-btn {
+  background: linear-gradient(180deg, #4b5b75 0%, #354359 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), 0 4px 0 #1c2433, 0 8px 14px rgba(8, 12, 22, 0.42) !important;
+}
+.rail-btn:active {
+  transform: translateY(3px) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 1px 0 #1c2433 !important;
+}
+.rail-btn .rail-lbl {
+  color: #f1f5f9 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+}
+.rail-btn .rail-badge {
+  background: linear-gradient(180deg, #fad45b 0%, #e09f22 100%) !important;
+  color: #2b1a04 !important;
+  border: 1.5px solid #fff7d6 !important;
+  box-shadow: 0 2px 0 #96610e !important;
+}
+
+/* Home Recessed 5-Slot Squad Tray (matching Mockup!) */
+.squad-strip {
+  background: linear-gradient(180deg, #3f4d64 0%, #2d384b 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 4px 0 #1a2230, 0 8px 16px rgba(8, 12, 22, 0.36) !important;
+}
+.squad-lbl { color: #cbd5e1 !important; font-weight: 800 !important; }
+.squad-champs {
+  background: var(--m3d-tray) !important;
+  border-radius: 14px !important;
+  padding: 4px !important;
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+.squad-champ {
+  background: #2f3b50 !important;
+  border: 2.5px solid #6b7a94 !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35), 0 2px 0 #18202d !important;
+}
+.squad-champ.carry {
+  border-color: #f5c542 !important;
+  box-shadow: 0 0 0 1.5px rgba(245, 197, 66, 0.45), 0 2px 0 #96610e !important;
+}
+.squad-board-chip,
+.squad-deck-btn {
+  background: linear-gradient(180deg, #4b5b75 0%, #344156 100%) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 11px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 3px 0 #1b2331 !important;
+}
+
+/* Home Pillowy Matte-Gold BATTLE Button (matching Mockup!) */
+.pof-launch.stage-launch {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.pof-battle-btn,
+.stage-battle-btn {
+  background: linear-gradient(180deg, var(--m3d-gold-hi) 0%, var(--m3d-gold-mid) 58%, var(--m3d-gold-lo) 100%) !important;
+  border: 1.5px solid rgba(255, 248, 212, 0.65) !important;
+  border-radius: 20px !important;
+  box-shadow: inset 0 3px 0 rgba(255, 252, 224, 0.62), inset 0 -3px 0 rgba(168, 110, 16, 0.35), 0 6px 0 var(--m3d-gold-lip), 0 12px 22px rgba(8, 12, 22, 0.45) !important;
+  color: #fffef8 !important;
+}
+.pof-battle-btn:active,
+.stage-battle-btn:active {
+  transform: translateY(4px) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 252, 224, 0.45), 0 2px 0 var(--m3d-gold-lip), 0 4px 10px rgba(8, 12, 22, 0.35) !important;
+}
+.pof-battle-btn .pof-battle-title,
+.stage-battle-btn strong {
+  color: #fffef8 !important;
+  -webkit-text-stroke: 0 !important;
+  text-shadow: 0 2px 0 rgba(138, 86, 10, 0.85), 0 4px 8px rgba(82, 48, 6, 0.35) !important;
+  letter-spacing: 0.05em !important;
+}
+.pof-battle-btn .pof-battle-sub,
+.stage-battle-btn small {
+  color: #4a2e05 !important;
+  font-weight: 800 !important;
+  text-shadow: 0 1px 0 rgba(255, 248, 210, 0.55) !important;
+}
+
+/* ---------- Bottom 5-Tab Navigation Dock (Matte-Slate 3D Raised Tabs) ---------- */
+.bottom-nav {
+  background: linear-gradient(180deg, #323e53 0%, #232c3d 100%) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 -4px 16px rgba(8, 12, 22, 0.42) !important;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  gap: 6px !important;
+}
+.bottom-nav::before { display: none !important; }
+.bottom-nav-btn {
+  background: linear-gradient(180deg, #43526b 0%, #303b4f 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 3px 0 #1a2230 !important;
+  color: #cbd5e1 !important;
+}
+.bottom-nav-btn.active {
+  background: linear-gradient(180deg, #566886 0%, #3d4c66 100%) !important;
+  border-color: rgba(247, 207, 84, 0.65) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 250, 220, 0.28), 0 3px 0 #1a2230, 0 0 12px rgba(245, 197, 66, 0.22) !important;
+  color: #fde68a !important;
+}
+.bottom-nav-btn.center-tab .nav-ico-orb {
+  background: linear-gradient(180deg, #f7cf54 0%, #df9f24 100%) !important;
+  border: 2px solid #fff7d6 !important;
+  box-shadow: 0 3px 0 #96610e, 0 5px 12px rgba(8, 12, 22, 0.4) !important;
+}
+
+/* ---------- Battle Screen HUD, Action Bar & Sandstone Upgrade Cards ---------- */
+#battle-screen {
+  background: #4b7726 !important;
+}
+.battle-hud {
+  background: linear-gradient(180deg, rgba(35, 44, 61, 0.94) 0%, rgba(25, 33, 47, 0.92) 100%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 4px 12px rgba(8, 12, 22, 0.36) !important;
+}
+.battle-hud .hud-badge,
+.battle-hud button {
+  background: linear-gradient(180deg, var(--m3d-slate-hi) 0%, var(--m3d-slate-lo) 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 13px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 3px 0 var(--m3d-slate-lip) !important;
+}
+.battle-hud .sp-badge {
+  color: #fde68a !important;
+}
+.battle-controls,
+.battle-footer,
+.action-bar {
+  background: linear-gradient(180deg, #334056 0%, #242e40 100%) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+#btn-summon,
+.summon-btn {
+  background: linear-gradient(180deg, var(--m3d-gold-hi) 0%, var(--m3d-gold-mid) 60%, var(--m3d-gold-lo) 100%) !important;
+  color: #fffef8 !important;
+  border: 1.5px solid rgba(255, 248, 210, 0.65) !important;
+  border-radius: 15px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 252, 224, 0.58), 0 4px 0 var(--m3d-gold-lip), 0 6px 12px rgba(8, 12, 22, 0.36) !important;
+  text-shadow: 0 1.5px 0 rgba(128, 78, 8, 0.85) !important;
+}
+#btn-summon:active,
+.summon-btn:active {
+  transform: translateY(3px) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 252, 224, 0.4), 0 1px 0 var(--m3d-gold-lip) !important;
+}
+#btn-board-ability,
+.board-ability-btn {
+  background: linear-gradient(180deg, var(--m3d-teal-hi) 0%, var(--m3d-teal-lo) 100%) !important;
+  color: #ffffff !important;
+  border: 1.5px solid rgba(186, 246, 246, 0.42) !important;
+  border-radius: 15px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 4px 0 var(--m3d-teal-lip) !important;
+  text-shadow: 0 1px 2px rgba(8, 38, 42, 0.65) !important;
+}
+.upgrade-bar {
+  background: #222b3b !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.42) !important;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  gap: 6px !important;
+}
+.upgrade-bar .upg-btn,
+.upgrade-bar .upgrade-card {
+  background: linear-gradient(180deg, var(--m3d-sand-hi) 0%, var(--m3d-sand-lo) 100%) !important;
+  border: 1.5px solid rgba(255, 250, 224, 0.6) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 252, 232, 0.55), 0 4px 0 var(--m3d-sand-lip), 0 6px 10px rgba(8, 12, 22, 0.35) !important;
+  color: #2b1f0e !important;
+}
+.upgrade-bar .upg-btn .upg-name,
+.upgrade-bar .upg-btn .upg-lv,
+.upgrade-bar .upg-btn .upg-cost {
+  color: #2b1f0e !important;
+  text-shadow: 0 1px 0 rgba(255, 250, 224, 0.5) !important;
+}
+.upgrade-bar .upg-btn img {
+  border-radius: 10px !important;
+  border: 1.5px solid rgba(110, 72, 20, 0.38) !important;
+}
+
+/* ---------- Shared Matte 3D Panels, Cards & Buttons (Market, Modes, Deck, Skill Web, Clans, Modals) ---------- */
+.panel,
+.glass-card,
+.tab-hero,
+.deal-card,
+.mode-card,
+.clan-perk,
+.vault-card,
+.modal-card,
+.champ-modal-card,
+.battle-upgrade-card,
+.result-modal-card {
+  background: linear-gradient(180deg, #3a4860 0%, #2b364a 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), 0 5px 0 #19212f, 0 10px 20px rgba(8, 12, 22, 0.34) !important;
+  color: var(--m3d-text) !important;
+}
+
+.tab-kicker { color: #fcd34d !important; }
+.tab-hero h2,
+.market-section-head h3,
+.panel h3 { color: #ffffff !important; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important; }
+.tab-hero p,
+.market-section-head .hint { color: var(--m3d-muted) !important; }
+
+/* Primary & Secondary Buttons Across All Tabs */
+.btn-primary,
+.mode-launch-btn,
+.deal-buy-btn {
+  background: linear-gradient(180deg, var(--m3d-gold-hi) 0%, var(--m3d-gold-mid) 58%, var(--m3d-gold-lo) 100%) !important;
+  color: #352105 !important;
+  font-weight: 900 !important;
+  border: 1px solid rgba(255, 250, 220, 0.65) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 252, 224, 0.6), 0 4px 0 var(--m3d-gold-lip) !important;
+  text-shadow: 0 1px 0 rgba(255, 250, 220, 0.45) !important;
+}
+.btn-primary:active,
+.mode-launch-btn:active,
+.deal-buy-btn:active {
+  transform: translateY(3px) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 224, 0.4), 0 1px 0 var(--m3d-gold-lip) !important;
+}
+.btn-secondary,
+.sort-pill,
+.stage-pill-btn,
+.deck-seg-btn {
+  background: linear-gradient(180deg, #485873 0%, #334056 100%) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 3px 0 #1a2230 !important;
+}
+.sort-pill.active,
+.stage-pill-btn.active,
+.deck-seg-btn.active {
+  background: linear-gradient(180deg, var(--m3d-teal-hi) 0%, var(--m3d-teal-lo) 100%) !important;
+  color: #ffffff !important;
+  border-color: rgba(186, 246, 246, 0.5) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 3px 0 var(--m3d-teal-lip) !important;
+}
+
+/* Deck & Collection Recessed Active Deck + Matte 3D Champion Cards */
+.v064-deck-tray .deck-slots,
+.deck-slots {
+  background: var(--m3d-tray) !important;
+  border-radius: 16px !important;
+  padding: 6px !important;
+  box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.48), 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+.champ-card,
+.collection-card {
+  background: linear-gradient(180deg, #44536c 0%, #2f3b4f 100%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 4px 0 #19212f, 0 8px 14px rgba(8, 12, 22, 0.34) !important;
+}
+.champ-card.in-deck,
+.collection-card.in-deck {
+  border-color: #f5c542 !important;
+  box-shadow: 0 0 0 1.5px rgba(245, 197, 66, 0.35), 0 4px 0 #96610e !important;
+}
+
+/* Market Pass Track & Progress Bars */
+.pass-progress-bar {
+  background: #1b2331 !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5) !important;
+}
+.pass-progress-fill {
+  background: linear-gradient(180deg, #fad45b 0%, #df9f24 100%) !important;
+}
+.pass-node {
+  background: linear-gradient(180deg, #43526b 0%, #2f3b4f 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), 0 3px 0 #19212f !important;
+}
+
+/* Skill Web Matte-Slate Studio Backdrop */
+.skill-web-viewport {
+  background: radial-gradient(circle at 50% 45%, #344259 0%, #232d3f 58%, #19212f 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Character Info Modal Matte 3D Combat Strip & Synergy Box */
+.combat-stat-pill {
+  background: linear-gradient(180deg, #465670 0%, #313d52 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 3px 0 #19212f !important;
+}
+.board-synergy-box {
+  background: #222b3b !important;
+  border: 1px solid rgba(247, 207, 84, 0.32) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.36) !important;
+}
+
+/* v0.6.17 micro-polish: high-contrast stage subtitle, squad board chip, BATTLE border, deck synergy pills */
+.stage-mode-name {
+  background: rgba(24, 32, 46, 0.72) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+}
+.squad-board-chip,
+.squad-board-chip * {
+  color: #f8fafc !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+}
+.pof-battle-btn::before,
+.stage-battle-btn::before {
+  display: none !important;
+}
+.pof-battle-btn,
+.stage-battle-btn {
+  outline: none !important;
+  box-shadow: inset 0 3px 0 rgba(255, 252, 224, 0.65), inset 0 -3px 0 rgba(168, 110, 16, 0.35), 0 6px 0 #96610e, 0 12px 22px rgba(8, 12, 22, 0.48) !important;
+}
+.synergy-pill,
+.deck-synergy-pill,
+.deck-synergies span {
+  background: #232d3f !important;
+  color: #fde68a !important;
+  border: 1px solid rgba(247, 207, 84, 0.3) !important;
+}
+
+/* v0.6.17 Battle bottom dock: matte-teal Board Skill pill & chunky sandstone .upg-card tiles */
+#btn-board-skill {
+  background: linear-gradient(180deg, #38b2b4 0%, #208086 100%) !important;
+  color: #ffffff !important;
+  border: 1.5px solid rgba(186, 246, 246, 0.45) !important;
+  border-radius: 15px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 4px 0 #125258 !important;
+  text-shadow: 0 1px 2px rgba(8, 38, 42, 0.65) !important;
+}
+#btn-board-skill small,
+#btn-board-skill span {
+  color: #ecfeff !important;
+}
+#upgrade-bar .upg-card {
+  background: linear-gradient(180deg, #f4da90 0%, #dfb963 100%) !important;
+  border: 1.5px solid rgba(255, 250, 224, 0.62) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 252, 232, 0.58), 0 4px 0 #a57c33, 0 6px 10px rgba(8, 12, 22, 0.35) !important;
+  color: #2b1f0e !important;
+}
+#upgrade-bar .upg-card * {
+  color: #2b1f0e !important;
+  text-shadow: 0 1px 0 rgba(255, 250, 224, 0.5) !important;
+}
+#upgrade-bar .upg-card img {
+  border-radius: 10px !important;
+  border: 1.5px solid rgba(110, 72, 20, 0.38) !important;
+}
+#boss-preview-strip {
+  background: linear-gradient(180deg, #2d384c 0%, #202837 100%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
