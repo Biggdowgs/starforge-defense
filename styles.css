@@ -6811,3 +6811,59 @@ body.home-active #home-screen .pof-rail-right { right: 4px; }
   border: 2px solid rgba(21, 128, 61, 0.85);
   box-shadow: 0 0 5px rgba(163, 230, 53, 0.7);
 }
+
+
+/* ==================== v0.6.13: JOINTED 2D PUPPET RIG PROTOTYPES ==================== */
+.dio-boss.puppet-hidden,
+.stage-25d-img.puppet-hidden {
+  display: none !important;
+}
+.dio-boss-canvas {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  width: 225px;
+  height: 210px;
+  max-width: 78%;
+  max-height: 68%;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 0 rgba(15, 23, 42, 0.28));
+}
+.dio-boss-canvas.hidden {
+  display: none;
+}
+@media (max-width: 420px) {
+  .dio-boss-canvas {
+    width: 196px;
+    height: 184px;
+  }
+}
+.stage-25d-card.is-puppet-stage {
+  background: radial-gradient(circle at 50% 42%, rgba(254, 240, 138, 0.24), rgba(14, 116, 144, 0.28) 55%, rgba(15, 23, 42, 0.92) 100%);
+}
+.stage-puppet-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+.puppet-proto-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #fef9c3;
+  background: linear-gradient(180deg, rgba(15, 118, 110, 0.92), rgba(17, 94, 89, 0.96));
+  border: 2px solid #fbbf24;
+  border-radius: 999px;
+  padding: 3px 9px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}

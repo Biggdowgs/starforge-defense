@@ -1,3 +1,4 @@
+import { drawPuppetKingChomper } from "./puppets.js?v=0.6.13";
 // Starforge Defense — Stylized etched enemy creature designs (offscreen-cached silhouettes + live animation).
 
 const SPRITE_CACHE = new Map();
@@ -432,7 +433,7 @@ export function drawEnemyCreature(ctx, e, p, r, time, angle) {
 // ---------------------------------------------------------------------------
 // v0.6.1: Cartoon battle monster & boss cutouts (assets/enemies/*.png)
 // ---------------------------------------------------------------------------
-const MOB_V = '?v=0.6.12';
+const MOB_V = '?v=0.6.13';
 const MOB_SPRITES = {
   imp: 'mob-imp', runner: 'mob-runner', tank: 'mob-tank', swarm: 'mob-swarm', elite: 'mob-elite', boss: 'mob-boss',
   'boss-king-chomper': 'mob-boss',
@@ -649,28 +650,47 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
     ctx.restore();
   }
 
+  // v0.6.13: Jointed 2D puppet rig for King Chomper!
+  const isChomperPuppet = isBossKey && (!e.bossDef || e.bossDef.id === 'king-chomper');
+  const floatUp = isChomperPuppet ? 0 : (isBossKey || key === 'elite' ? r * 0.15 : 0);
   // Sprite
   ctx.save();
-  ctx.translate(p.x, feet - hop);
-  ctx.scale(dir, 1);
-  ctx.rotate(lean + sway);
-  ctx.scale(sx, sy);
-  let src = img;
-  if (bossStyle && bossStyle.tint) src = mobVariant(key, 'tint:' + (e.bossDef ? e.bossDef.id : 'king-chomper'), bossStyle.tint);
-  if (e.isPressure && !isBossKey) src = mobVariant(key, 'tint:pressure', 'rgba(232,121,249,0.18)');
-  const floatUp = isBossKey || key === 'elite' ? r * 0.15 : 0;
-  ctx.translate(0, -floatUp);
-  const dx = -size / 2, dy = -size * MOB_BOX.y1;
-  ctx.drawImage(src, dx, dy, size, size);
-  if (hf > 0) {
-    ctx.save();
-    // Crimson under-flash then bright white core flash.
-    // Crisp hit flash: brief white-hot core that cools to a crimson tint (no additive blow-out).
-    ctx.globalAlpha = hf * 0.28;
-    ctx.drawImage(mobVariant(key, 'crimson'), dx, dy, size, size);
-    ctx.globalAlpha = Math.max(0, hf - 0.35) / 0.65 * 0.55;
-    ctx.drawImage(mobVariant(key, 'white'), dx, dy, size, size);
-    ctx.restore();
+  if (isChomperPuppet) {
+    ctx.translate(p.x, feet);
+    const pState = frozen ? 'frozen' : (e.pendingTelegraph ? 'cast' : 'march');
+    const castProgress = e.pendingTelegraph ? Math.min(1, e.pendingTelegraph.t / Math.max(0.01, e.pendingTelegraph.dur)) : 0;
+    drawPuppetKingChomper(ctx, {
+      x: 0,
+      y: 0,
+      size: size * 0.96,
+      t: time,
+      phase,
+      facing: dir,
+      state: pState,
+      castProgress,
+      hitFlash: hf,
+    });
+  } else {
+    ctx.translate(p.x, feet - hop);
+    ctx.scale(dir, 1);
+    ctx.rotate(lean + sway);
+    ctx.scale(sx, sy);
+    let src = img;
+    if (bossStyle && bossStyle.tint) src = mobVariant(key, 'tint:' + (e.bossDef ? e.bossDef.id : 'king-chomper'), bossStyle.tint);
+    if (e.isPressure && !isBossKey) src = mobVariant(key, 'tint:pressure', 'rgba(232,121,249,0.18)');
+    ctx.translate(0, -floatUp);
+    const dx = -size / 2, dy = -size * MOB_BOX.y1;
+    ctx.drawImage(src, dx, dy, size, size);
+    if (hf > 0) {
+      ctx.save();
+      // Crimson under-flash then bright white core flash.
+      // Crisp hit flash: brief white-hot core that cools to a crimson tint (no additive blow-out).
+      ctx.globalAlpha = hf * 0.28;
+      ctx.drawImage(mobVariant(key, 'crimson'), dx, dy, size, size);
+      ctx.globalAlpha = Math.max(0, hf - 0.35) / 0.65 * 0.55;
+      ctx.drawImage(mobVariant(key, 'white'), dx, dy, size, size);
+      ctx.restore();
+    }
   }
   if (isBossKey && e.bossShieldTimer > 0 && e.shield > 0) {
     ctx.save();

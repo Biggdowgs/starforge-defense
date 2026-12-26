@@ -1,6 +1,7 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.12";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.12";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.12";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.13";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.13";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.13";
+import { drawPuppetKaelis, hasPuppetChampion } from "./puppets.js?v=0.6.13";
 import {
   ROWS,
   COLS,
@@ -14,7 +15,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.12";
+} from "./engine.js?v=0.6.13";
 
 const imageCache = new Map();
 
@@ -1636,17 +1637,39 @@ export class GameRenderer {
       ctx.shadowBlur = 10 * snap;
     }
 
-    const spriteStage = isBaseKaelis && uStats && uStats.kaelisVisualStage ? uStats.kaelisVisualStage : u.star;
-    const chibiImg = getImage(getChampionBattleSprite(u.id));
-    const img = chibiImg || getImage(getChampionSprite(u.id, spriteStage));
-    if (img) {
-      // Full transparent cartoon mascot PNG drawn crisply with whole-body squash-and-stretch!
-      ctx.drawImage(img, -spriteSize / 2, spriteTop, spriteSize, spriteSize);
+    const isKaelisPuppet = hasPuppetChampion(u.id);
+    if (isKaelisPuppet) {
+      // v0.6.13: Jointed 2D puppet rig for Kaelis Gearhart (independent head, blinking eyes, spinning gears & throwing wrench arm!)
+      // Undo whole-body flat-image squash/tilt so her articulated joints drive the motion cleanly while keeping spawn pop & lunge.
+      ctx.save();
+      ctx.scale(1 / Math.max(0.5, scaleX), 1 / Math.max(0.5, scaleY));
+      ctx.rotate(-(tilt + restLean));
+      ctx.scale(spawnScaleX, spawnScaleY);
+      drawPuppetKaelis(ctx, {
+        x: 0,
+        y: feetY,
+        size: spriteSize * 0.94,
+        t: engine.time,
+        phase: idlePhase,
+        facing,
+        state: frozenTile ? "frozen" : (throwing ? "throw" : "idle"),
+        throwT: throwing ? tt : 0,
+        aimAngle: ang,
+      });
+      ctx.restore();
     } else {
-      ctx.fillStyle = def.color;
-      ctx.beginPath();
-      ctx.ellipse(0, feetY - cellH * 0.3, cellW * 0.25, cellH * 0.3, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const spriteStage = isBaseKaelis && uStats && uStats.kaelisVisualStage ? uStats.kaelisVisualStage : u.star;
+      const chibiImg = getImage(getChampionBattleSprite(u.id));
+      const img = chibiImg || getImage(getChampionSprite(u.id, spriteStage));
+      if (img) {
+        // Full transparent cartoon mascot PNG drawn crisply with whole-body squash-and-stretch!
+        ctx.drawImage(img, -spriteSize / 2, spriteTop, spriteSize, spriteSize);
+      } else {
+        ctx.fillStyle = def.color;
+        ctx.beginPath();
+        ctx.ellipse(0, feetY - cellH * 0.3, cellW * 0.25, cellH * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.shadowBlur = 0;
 
@@ -1717,8 +1740,8 @@ export class GameRenderer {
     }
     ctx.restore();
 
-    // v0.6.12: signature faction idle prop twirling beside the Champion's hand
-    if (tileIdx >= 0 && !frozenTile && !throwing) {
+    // v0.6.12: signature faction idle prop twirling beside the Champion's hand (skip for Kaelis puppet who swings her own wrench!)
+    if (tileIdx >= 0 && !frozenTile && !throwing && !hasPuppetChampion(u.id)) {
       this.drawIdleProp(ctx, engine, u, def, cx, cy, cellW, cellH, feetY, spriteSize, idlePhase, facing);
     }
 
