@@ -1,9 +1,9 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.7.2";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.7.2";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.7.2";
-import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.7.2";
-import { drawChampionBattle3D, has3DChampionRig } from "./rig3d.js?v=0.7.2";
-import { Arena3D, PEDESTAL_TOP_Y, ROAD_TOP_Y } from "./arena3d.js?v=0.7.2";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.7.3";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.7.3";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.7.3";
+import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.7.3";
+import { drawChampionBattle3D, has3DChampionRig } from "./rig3d.js?v=0.7.3";
+import { Arena3D, PEDESTAL_TOP_Y, ROAD_TOP_Y } from "./arena3d.js?v=0.7.3";
 import {
   ROWS,
   COLS,
@@ -21,7 +21,7 @@ import {
   PVP_PLAYER_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.7.2";
+} from "./engine.js?v=0.7.3";
 
 const imageCache = new Map();
 
@@ -77,11 +77,11 @@ export class GameRenderer {
     this._arenaBgImg = new Image();
     this._arenaBgReady = false;
     this._arenaBgImg.onload = () => { this._arenaBgReady = true; this._bgCacheKey = ""; };
-    this._arenaBgImg.src = "assets/ui/bg-arena-forge.jpg?v=0.7.2";
+    this._arenaBgImg.src = "assets/ui/bg-arena-forge.jpg?v=0.7.3";
     if (this.arena3d) this.arena3d.resize(this.width, this.height, this.dpr);
   }
 
-  // v0.7.2: One isotropic square viewport for every mode (side = min(canvas w, h), centered).
+  // v0.7.3: One isotropic square viewport for every mode (side = min(canvas w, h), centered).
   // Engine arena coordinates are authored in this space, so tiles stay perfectly 1:1 square and
   // portrait canvases gain visible temple floor above and below the square.
   getArenaViewport() {
@@ -192,7 +192,7 @@ export class GameRenderer {
     return this._raycastBoardTile(px, py, b, this.getAiViewport());
   }
 
-  // v0.7.2: 3D perspective selection quad around the inspected Rival / Partner tile.
+  // v0.7.3: 3D perspective selection quad around the inspected Rival / Partner tile.
   drawAiInspectHighlight(ctx, match, uiState) {
     if (!uiState || !(uiState.inspectAiIdx >= 0) || !match.ai) return;
     const b = this._boardBoundsFor(match.modeId, true);
@@ -222,7 +222,7 @@ export class GameRenderer {
     this.draw(match, uiState);
   }
 
-  // v0.7.2: Pre-render Matte Clay-3D sunlit meadow & sculpted outer diorama scenery to an offscreen canvas for 60fps
+  // v0.7.3: Pre-render Matte Clay-3D sunlit meadow & sculpted outer diorama scenery to an offscreen canvas for 60fps
   ensureBgCache(modeId) {
     const w = this.width;
     const h = this.height;
@@ -234,7 +234,7 @@ export class GameRenderer {
     const c = off.getContext("2d");
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    // v0.7.2: Floor-to-ceiling 3D sculpted arcane fortress arena backdrop
+    // v0.7.3: Floor-to-ceiling 3D sculpted arcane fortress arena backdrop
     if (this._arenaBgReady && this._arenaBgImg && this._arenaBgImg.naturalWidth > 0) {
       const iw = this._arenaBgImg.naturalWidth;
       const ih = this._arenaBgImg.naturalHeight;
@@ -559,7 +559,7 @@ export class GameRenderer {
         ctx.globalAlpha = 1;
       }
     }
-    // v0.7.2: drifting warm ember motes rising from the forge lava channels
+    // v0.7.3: drifting warm ember motes rising from the forge lava channels
     for (let k = 0; k < 16; k++) {
       const sp = 0.035 + (k % 4) * 0.012;
       const fx = ((k * 0.173 + t * sp) % 1.1) - 0.05;
@@ -767,7 +767,7 @@ export class GameRenderer {
     const aiHearts = '❤️'.repeat(match.ai.lives) + '🖤'.repeat(Math.max(0, 3 - match.ai.lives));
     this.drawTopPill(ctx, w * 0.5, 13, match.aiLabel + '  •  SP ' + Math.floor(match.ai.sp) + '  •  ' + aiHearts, '#f43f5e');
 
-    // v0.7.2: center battle divider between the mirrored tracks, with live HP / wave pills
+    // v0.7.3: center battle divider between the mirrored tracks, with live HP / wave pills
     const divY = (this.arena3d && this.arena3d.ok) ? this.arena3d.worldToScreen(0.5, 0.3821, 0.24).y : (aiVp.y + 0.3821 * aiVp.h);
     ctx.save();
     const dg = ctx.createLinearGradient(10, 0, w - 10, 0);
@@ -801,12 +801,21 @@ export class GameRenderer {
     const hearts = (n) => "\u2665".repeat(Math.max(0, n)) + "\u2661".repeat(Math.max(0, 3 - n));
     pill(w * 0.22, "RIVAL " + hearts(match.ai.lives), "#fb7185");
     pill(w * 0.78, "YOU " + hearts(match.player.lives) + "  W" + match.player.wave, "#34d399");
+    // v0.7.3: carved obsidian VS crest with antique-brass rim
     ctx.beginPath();
     ctx.arc(w * 0.5, divY, 13, 0, Math.PI * 2);
-    ctx.fillStyle = "#11141c";
+    const vsg = ctx.createRadialGradient(w * 0.5, divY - 4, 2, w * 0.5, divY, 13);
+    vsg.addColorStop(0, "#1d2942");
+    vsg.addColorStop(1, "#070b15");
+    ctx.fillStyle = vsg;
     ctx.fill();
-    ctx.strokeStyle = "#e2b85c";
+    ctx.strokeStyle = "#c89d4e";
     ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(w * 0.5, divY, 10.5, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(240, 211, 138, 0.35)";
+    ctx.lineWidth = 0.8;
     ctx.stroke();
     ctx.fillStyle = "#fde047";
     ctx.font = "900 10px sans-serif";
@@ -820,7 +829,7 @@ export class GameRenderer {
     const w = this.width;
     const vp = this.getPlayerViewport("coop");
 
-    // v0.7.2 sideways T: both lanes enter off-screen on the left, meet at the center-left junction,
+    // v0.7.3 sideways T: both lanes enter off-screen on the left, meet at the center-left junction,
     // and share the middle corridor to the right-edge Home Base gate.
     if (!(this.arena3d && this.arena3d.ok)) {
       this.drawPolylineTrack(ctx, COOP_TOP_TRACK, vp, match.ai.time, false, { spawn: "top" });
@@ -855,16 +864,47 @@ export class GameRenderer {
   }
 
   drawTopPill(ctx, cx, cy, text, accentColor) {
+    // v0.7.3: recessed dark-obsidian rival/partner banner with antique-brass trim + accent rune end-caps
     ctx.save();
     ctx.font = "800 10px sans-serif";
-    const tw = ctx.measureText(text).width + 18;
-    ctx.fillStyle = "rgba(11, 14, 23, 0.88)";
-    ctx.strokeStyle = accentColor;
-    ctx.lineWidth = 1.3;
-    this.roundRect(ctx, cx - tw / 2, cy - 10, tw, 20, 10);
+    const tw = ctx.measureText(text).width + 30;
+    const x0 = cx - tw / 2;
+    const g = ctx.createLinearGradient(0, cy - 10, 0, cy + 10);
+    g.addColorStop(0, "rgba(23, 33, 58, 0.95)");
+    g.addColorStop(0.5, "rgba(11, 16, 29, 0.95)");
+    g.addColorStop(1, "rgba(6, 9, 17, 0.95)");
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    this.roundRect(ctx, x0, cy - 8.5, tw, 21, 4);
     ctx.fill();
+    ctx.fillStyle = g;
+    this.roundRect(ctx, x0, cy - 10, tw, 20, 4);
+    ctx.fill();
+    ctx.strokeStyle = "#c89d4e";
+    ctx.lineWidth = 1.4;
     ctx.stroke();
-    ctx.fillStyle = "#f1f5f9";
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.6)";
+    ctx.lineWidth = 1;
+    this.roundRect(ctx, x0 + 2, cy - 8, tw - 4, 16, 3);
+    ctx.stroke();
+    // accent underline glow (crimson ember for Rival, emerald-cyan rune for Partner)
+    ctx.fillStyle = accentColor;
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(x0 + 12, cy + 7.2, tw - 24, 1.2);
+    ctx.globalAlpha = 1;
+    // diamond rune end-caps
+    for (const dx of [x0 + 7, x0 + tw - 7]) {
+      ctx.save();
+      ctx.translate(dx, cy);
+      ctx.rotate(Math.PI / 4);
+      ctx.shadowColor = accentColor;
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = accentColor;
+      ctx.fillRect(-2.6, -2.6, 5.2, 5.2);
+      ctx.restore();
+    }
+    ctx.fillStyle = "#f6ecd2";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
+    ctx.shadowBlur = 2;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(text, cx, cy);
@@ -906,7 +946,7 @@ export class GameRenderer {
     return { x: vp.x + nx * vp.w, y: vp.y + ny * vp.h, scale: 1, pxPerUnit: vp.w };
   }
 
-  // ==================== v0.7.2: 2.5D OBSIDIAN & ANTIQUE-BRASS TEMPLE ARENA ====================
+  // ==================== v0.7.3: 2.5D OBSIDIAN & ANTIQUE-BRASS TEMPLE ARENA ====================
 
   // Build a pixel polyline with rounded corners.
   roundedTrackPath(ctx, pts, radius) {
@@ -940,7 +980,7 @@ export class GameRenderer {
     return out;
   }
 
-  // v0.7.2: Sunken carved obsidian monster track with beveled antique-brass curbing.
+  // v0.7.3: Sunken carved obsidian monster track with beveled antique-brass curbing.
   // opts: { spawn: "top"|"bottom"|"none", home: "emerald"|"none", homeFacing: "down"|"up"|"right" }
   drawPolylineTrack(ctx, trackPts, vp, time, drawExit, opts = {}) {
     const pts = trackPts.map((p) => this.vpToPx(p.x, p.y, vp));
@@ -1063,7 +1103,7 @@ export class GameRenderer {
     }
   }
 
-  // v0.7.2: Sculpted stone portal archway (spawn) / emerald-crystal Home Base gate.
+  // v0.7.3: Sculpted stone portal archway (spawn) / emerald-crystal Home Base gate.
   // facing = direction monsters travel through it: "down" | "up" | "right"
   drawStoneGate(ctx, x, y, kind, facing, time = 0) {
     const home = kind === "home";
@@ -1262,7 +1302,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  // v0.7.2: Raised 2.5D 5x3 obsidian-and-brass platform carved into the temple floor.
+  // v0.7.3: Raised 2.5D 5x3 obsidian-and-brass platform carved into the temple floor.
   drawBoard(ctx, engine, vp, uiState) {
     if (this.arena3d && this.arena3d.ok) {
       this.drawBoard3DOverlays(ctx, engine, uiState);
@@ -1557,7 +1597,7 @@ export class GameRenderer {
     this.drawCornerPillar(ctx, fx + fw - 1, fy + fh + 2, crystals[3], time, 3);
   }
 
-  // v0.7.2: Perspective-projected interactive overlays on top of the real 3D stone pedestals
+  // v0.7.3: Perspective-projected interactive overlays on top of the real 3D stone pedestals
   drawBoard3DOverlays(ctx, engine, uiState) {
     const b = engine.boardBounds;
     const activeDrag = uiState ? (uiState.dragFromIdx >= 0 ? uiState.dragFromIdx : uiState.selectedIdx) : -1;
@@ -2086,8 +2126,8 @@ export class GameRenderer {
       ctx.shadowBlur = 10 * snap;
     }
 
-    // v0.7.2: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
-    // v0.7.2: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
+    // v0.7.3: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
+    // v0.7.3: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
     let drew3d = false;
     if (has3DChampionRig(u.id)) {
       drew3d = drawChampionBattle3D(ctx, u.id, 0, feetY, spriteSize, engine.time, {

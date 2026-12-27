@@ -1,9 +1,9 @@
-import { FACTIONS, FACTION_MAP, CHAMPIONS, CHAMPION_MAP, STARTER_DECK_IDS, GAME_VERSION } from "./data.js?v=0.7.2";
+import { FACTIONS, FACTION_MAP, CHAMPIONS, CHAMPION_MAP, STARTER_DECK_IDS, GAME_VERSION } from "./data.js?v=0.7.3";
 
 export const WEB_SIZE = 2400;
 export const WEB_CX = WEB_SIZE / 2;
 export const WEB_CY = WEB_SIZE / 2;
-const ASSET_V = "?v=0.7.2";
+const ASSET_V = "?v=0.7.3";
 
 // 5 Faction spokes at 72° intervals
 export const FACTION_SPOKES = [

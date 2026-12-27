@@ -1,4 +1,4 @@
-// ==================== v0.7.2: 14-BONE SKELETAL RIG — KAELIS GEARHART ====================
+// ==================== v0.7.3: 14-BONE SKELETAL RIG — KAELIS GEARHART ====================
 // Loads Kaelis Gearhart's sculpted matte-3D TRELLIS 2C .glb model via vendored Three.js +
 // GLTFLoader and binds it to the 14-bone THREE.SkinnedMesh skeleton from ./kaelisRig.js.
 // Character Info: intro wrench flourish on open, then a looping weight-shift / knee-bounce /
@@ -6,18 +6,18 @@
 // Battle board: compact skeletal idle + upper-body / wrench throw on every attack, rendered
 // through a shared offscreen WebGL canvas (sprite-sheet fallback only while the .glb loads).
 
-import { BONE_DEFS } from "./kaelisRig.js?v=0.7.2";
+import { BONE_DEFS } from "./kaelisRig.js?v=0.7.3";
 import {
   buildSkinnedChampion,
   evaluateChampionPose,
   getChampionRigProfile,
   has3DChampionRig,
   CHAMPION_RIG_PROFILES,
-} from "./championRig.js?v=0.7.2";
+} from "./championRig.js?v=0.7.3";
 
 export { has3DChampionRig, CHAMPION_RIG_PROFILES };
 
-const ASSET_V = "?v=0.7.2";
+const ASSET_V = "?v=0.7.3";
 
 let THREE = null;
 let webglOk = null;
@@ -144,7 +144,7 @@ function templateFor(id) {
   return c ? c.template : null;
 }
 
-// ---------------------------------------------------------------- v0.7.2 skinned base cache
+// ---------------------------------------------------------------- v0.7.3 skinned base cache
 // One cached base skinned rig built from the untouched GLB template. Every on-screen instance
 // gets its own cloned bone hierarchy + its own THREE.Skeleton (geometry & textures are shared,
 // since skin attributes are static), so no two meshes ever share a mutated skeleton.
@@ -339,7 +339,7 @@ function createChampionGLBRig(template, profile) {
 
   /**
    * Advances the rig.
-   *  - Skeletal path (v0.7.2): bones are posed by evaluateKaelisPose; the outer body group stays
+   *  - Skeletal path (v0.7.3): bones are posed by evaluateKaelisPose; the outer body group stays
    *    unscaled, so the old whole-mesh squash/stretch wobble is gone.
    *  - mode "profile": intro wrench flourish, then looping lively idle.
    *  - mode "battle": compact idle loop + wrench throw while throwProgress is within 0..1.
@@ -605,7 +605,7 @@ export function mountChampionStage(canvas, championId = "kaelis-gearhart", opts 
       }
     }
 
-    // v0.7.2: the skeletal intro wrench flourish plays once on open; afterwards the lively idle
+    // v0.7.3: the skeletal intro wrench flourish plays once on open; afterwards the lively idle
     // loops continuously (a tap on the model replays the flourish). Static fallback keeps the old hop.
     if (t > state.nextFlourish && rig.isLoaded() && !rig.isSkeletal()) {
       rig.flourish();

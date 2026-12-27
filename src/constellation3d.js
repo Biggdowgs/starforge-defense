@@ -1,10 +1,10 @@
 // ============================================================================
-// Starforge Defense v0.7.2 — Interactive 3D Draggable Starforge Constellations
+// Starforge Defense v0.7.3 — Interactive 3D Draggable Starforge Constellations
 // Real Three.js WebGL starfield, 3D depth nodes, spinning Starforge Core,
 // astrolabe rings, drag-to-glide inertia, pinch/wheel zoom, and crisp tap popups.
 // ============================================================================
 
-import { FACTION_MAP, CHAMPION_MAP, GAME_VERSION } from "./data.js?v=0.7.2";
+import { FACTION_MAP, CHAMPION_MAP, GAME_VERSION } from "./data.js?v=0.7.3";
 import {
   WEB_CX,
   WEB_CY,
@@ -16,9 +16,9 @@ import {
   isWebNodeAvailable,
   getWebNodeCost,
   computeWebBonuses,
-} from "./skillWeb.js?v=0.7.2";
+} from "./skillWeb.js?v=0.7.3";
 
-const ASSET_V = "?v=0.7.2";
+const ASSET_V = "?v=0.7.3";
 const WORLD_SCALE = 1 / 17.5;
 
 function toWorld(x, y, z = 0) {

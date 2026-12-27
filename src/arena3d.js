@@ -1,4 +1,4 @@
-// ==================== v0.7.2: UNIFIED THREE.JS 3D BATTLEGROUND (AAA PBR) ====================
+// ==================== v0.7.3: UNIFIED THREE.JS 3D BATTLEGROUND (AAA PBR) ====================
 // Real 3D obsidian-and-brass forge temple with tilted PerspectiveCamera (~47°-53°),
 // painted AAA stone/lava/pedestal/road textures, anisotropic filtering, auto-derived
 // bump & roughness PBR maps, grounded AO contact shadows, and exact raycast projection.
@@ -19,14 +19,14 @@ import {
   COOP_LANE_X,
   COOP_LANE_R,
   COOP_LANE_MID_Y,
-} from "./engine.js?v=0.7.2";
+} from "./engine.js?v=0.7.3";
 
 export const WORLD_SCALE = 10;
 export const WORLD_ORIGIN_Y = 0.42;
 export const PEDESTAL_TOP_Y = 0.82;
 export const ROAD_TOP_Y = 0.045;
 
-const TEX_V = "?v=0.7.2";
+const TEX_V = "?v=0.7.3";
 
 function getTHREE() {
   return typeof window !== "undefined" ? window.THREE : null;
@@ -1163,7 +1163,7 @@ export class Arena3D {
   }
 
 
-  // v0.7.2 painted AAA arena plates (solo / pvp / coop), stretched 1:1 onto the arena canvas.
+  // v0.7.3 painted AAA arena plates (solo / pvp / coop), stretched 1:1 onto the arena canvas.
   // The perspective camera stays alive purely for worldToScreen / screenToWorld projection.
   _initPaintedPlates(THREE) {
     this._plateScene = new THREE.Scene();

@@ -6976,7 +6976,7 @@ body.home-active #home-screen .pof-rail-right { right: 4px; }
   color: #e0f2fe;
 }
 
-/* ==================== v0.7.2: MATTE 3D CLAY UI OVERHAUL ==================== */
+/* ==================== v0.7.3: MATTE 3D CLAY UI OVERHAUL ==================== */
 :root {
   --m3d-bg-top: #2c374b;
   --m3d-bg-bot: #1e2636;
@@ -7499,7 +7499,7 @@ body,
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.36) !important;
 }
 
-/* v0.7.2 micro-polish: high-contrast stage subtitle, squad board chip, BATTLE border, deck synergy pills */
+/* v0.7.3 micro-polish: high-contrast stage subtitle, squad board chip, BATTLE border, deck synergy pills */
 .stage-mode-name {
   background: rgba(24, 32, 46, 0.72) !important;
   color: #f1f5f9 !important;
@@ -7528,7 +7528,7 @@ body,
   border: 1px solid rgba(247, 207, 84, 0.3) !important;
 }
 
-/* v0.7.2 Battle bottom dock: matte-teal Board Skill pill & chunky sandstone .upg-card tiles */
+/* v0.7.3 Battle bottom dock: matte-teal Board Skill pill & chunky sandstone .upg-card tiles */
 #btn-board-skill {
   background: linear-gradient(180deg, #38b2b4 0%, #208086 100%) !important;
   color: #ffffff !important;
@@ -7561,7 +7561,7 @@ body,
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
-/* ==================== v0.7.2 FLOOR-TO-CEILING 3D UI OVERHAUL ==================== */
+/* ==================== v0.7.3 FLOOR-TO-CEILING 3D UI OVERHAUL ==================== */
 
 :root {
   --v070-gold-hi: #fff0b8;
@@ -7591,7 +7591,7 @@ body,
 #home-screen {
   background-image:
     linear-gradient(180deg, rgba(10, 14, 24, 0.48) 0%, rgba(12, 18, 28, 0.14) 38%, rgba(8, 12, 22, 0.62) 100%),
-    url("assets/ui/bg-home-citadel.jpg?v=0.7.2") !important;
+    url("assets/ui/bg-home-citadel.jpg?v=0.7.3") !important;
 }
 #home-screen .lobby-backdrop {
   opacity: 0.18 !important;
@@ -7601,13 +7601,13 @@ body,
 #loadout-screen {
   background-image:
     linear-gradient(180deg, rgba(8, 12, 30, 0.64) 0%, rgba(9, 14, 34, 0.48) 50%, rgba(6, 10, 24, 0.82) 100%),
-    url("assets/ui/bg-deck-hall.jpg?v=0.7.2") !important;
+    url("assets/ui/bg-deck-hall.jpg?v=0.7.3") !important;
 }
 
 #market-screen {
   background-image:
     linear-gradient(180deg, rgba(18, 11, 8, 0.66) 0%, rgba(20, 12, 8, 0.50) 50%, rgba(12, 7, 5, 0.82) 100%),
-    url("assets/ui/bg-market-bazaar.jpg?v=0.7.2") !important;
+    url("assets/ui/bg-market-bazaar.jpg?v=0.7.3") !important;
 }
 #market-screen .lobby-backdrop,
 #modes-screen .lobby-backdrop,
@@ -7619,13 +7619,13 @@ body,
 #modes-screen {
   background-image:
     linear-gradient(180deg, rgba(10, 14, 30, 0.64) 0%, rgba(14, 14, 30, 0.48) 50%, rgba(8, 10, 22, 0.82) 100%),
-    url("assets/ui/bg-modes-colosseum.jpg?v=0.7.2") !important;
+    url("assets/ui/bg-modes-colosseum.jpg?v=0.7.3") !important;
 }
 
 #clans-screen {
   background-image:
     linear-gradient(180deg, rgba(7, 20, 16, 0.62) 0%, rgba(8, 22, 16, 0.48) 50%, rgba(5, 14, 11, 0.82) 100%),
-    url("assets/ui/bg-clans-hall.jpg?v=0.7.2") !important;
+    url("assets/ui/bg-clans-hall.jpg?v=0.7.3") !important;
 }
 
 /* ---- Sculpted Brass Top Hub Header ---- */
@@ -7812,7 +7812,7 @@ body,
 #champ-modal .champ-modal-card {
   background:
     linear-gradient(180deg, rgba(16, 14, 14, 0.55) 0%, rgba(12, 14, 22, 0.42) 48%, rgba(10, 12, 20, 0.94) 100%),
-    url("assets/ui/bg-charinfo-workshop.jpg?v=0.7.2") center top / cover no-repeat !important;
+    url("assets/ui/bg-charinfo-workshop.jpg?v=0.7.3") center top / cover no-repeat !important;
   border: 2.5px solid #e0a93a !important;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 244, 198, 0.4) !important;
 }
@@ -8307,3 +8307,620 @@ body,
   color: #cbd5e1;
 }
 .const-stat-row strong { color: #4ade80; }
+
+/* ==================== v0.7.3: GOTHIC OBSIDIAN BATTLE HUD & IN-BATTLE POPUPS ==================== */
+/* Scoped strictly to the Battle screen + in-battle popups. Other tabs are untouched (Step #2 later). */
+:root {
+  --g73-obs-deep: #070b15;
+  --g73-obs: #0b101d;
+  --g73-obs-mid: #141d31;
+  --g73-obs-hi: #1d2942;
+  --g73-brass: #8f6d34;
+  --g73-brass-hi: #c89d4e;
+  --g73-brass-lite: #f0d38a;
+  --g73-brass-lo: #4a3514;
+  --g73-cyan: #4fd8ff;
+  --g73-ivory: #f6ecd2;
+  --g73-gold: #f3cf7a;
+  --g73-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.55  0 0 0 0 0.65  0 0 0 0 0.9  0 0 0 0.16 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+/* ---------- Top Battle HUD: sculpted dark-blue obsidian lintel ---------- */
+#battle-screen .battle-hud {
+  position: relative;
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1a2540 0%, var(--g73-obs-mid) 38%, var(--g73-obs) 78%, #080c17 100%) !important;
+  border-bottom: 2px solid var(--g73-brass) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(190, 214, 255, 0.16),
+    inset 0 -1px 0 rgba(200, 157, 78, 0.55),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.45),
+    0 3px 0 #05070d,
+    0 6px 14px rgba(0, 0, 0, 0.6) !important;
+}
+#battle-screen .battle-hud::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -2px;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(143, 109, 52, 0) 0%, var(--g73-brass-hi) 18%, #f0d38a 50%, var(--g73-brass-hi) 82%, rgba(143, 109, 52, 0) 100%);
+  opacity: 0.75;
+}
+
+/* Recessed basalt inset sockets: Wave / Hearts / SP */
+#battle-screen .battle-hud .hud-badge {
+  background:
+    linear-gradient(180deg, #05080f 0%, #0c1322 55%, #111a2d 100%) !important;
+  border: 1.5px solid var(--g73-brass) !important;
+  border-radius: 7px !important;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.75),
+    inset 0 -1px 0 rgba(200, 157, 78, 0.35),
+    0 1px 0 rgba(200, 157, 78, 0.45),
+    0 0 0 1px rgba(0, 0, 0, 0.6) !important;
+  color: var(--g73-ivory) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+#battle-screen .battle-hud .hud-badge .label {
+  color: #b9a77e !important;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9);
+}
+#battle-screen .battle-hud .wave-badge #hud-wave {
+  color: #f8e7b0 !important;
+  text-shadow: 0 0 6px rgba(240, 211, 138, 0.35), 0 1px 2px #000;
+}
+#battle-screen .battle-hud .hearts-badge {
+  filter: none;
+  text-shadow: 0 0 7px rgba(244, 63, 94, 0.85), 0 0 2px rgba(255, 120, 140, 0.9);
+  letter-spacing: 1px;
+}
+#battle-screen .battle-hud .sp-badge {
+  border-color: var(--g73-brass-hi) !important;
+  color: #8fe9ff !important;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.75),
+    inset 0 0 10px rgba(56, 189, 248, 0.18),
+    0 1px 0 rgba(200, 157, 78, 0.5),
+    0 0 0 1px rgba(0, 0, 0, 0.6) !important;
+}
+#battle-screen .battle-hud .sp-badge #hud-sp {
+  color: #9fecff !important;
+  text-shadow: 0 0 8px rgba(79, 216, 255, 0.85), 0 0 2px rgba(243, 207, 122, 0.6), 0 1px 1px #000;
+}
+#battle-screen .battle-hud .sp-badge .label { color: #f3cf7a !important; }
+
+/* Utility rune buttons: sculpted dark-obsidian squares with beveled brass rims */
+#battle-screen .battle-hud .hud-btn {
+  border-radius: 7px !important;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  background:
+    radial-gradient(circle at 50% 30%, #22304d 0%, #131c30 55%, #0a0f1c 100%) !important;
+  color: #f3e3b4 !important;
+  border: none !important;
+  box-shadow:
+    inset 0 0 0 1.5px var(--g73-brass-hi),
+    inset 0 0 0 3px rgba(10, 14, 26, 0.9),
+    inset 0 2px 0 rgba(200, 220, 255, 0.14),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.6) !important;
+  text-shadow: 0 1px 2px #000, 0 0 6px rgba(243, 207, 122, 0.35);
+  filter: drop-shadow(0 2px 0 #03050a) drop-shadow(0 0 1px var(--g73-brass));
+}
+#battle-screen .battle-hud .hud-btn:active {
+  transform: translateY(1px);
+  filter: drop-shadow(0 1px 0 #03050a) brightness(1.15);
+}
+#battle-screen .battle-hud .hud-btn.active {
+  background: radial-gradient(circle at 50% 35%, #1d4f78 0%, #12304f 55%, #0a1729 100%) !important;
+  color: #bff3ff !important;
+  box-shadow:
+    inset 0 0 0 1.5px #f0d38a,
+    inset 0 0 0 3px rgba(8, 20, 36, 0.9),
+    inset 0 0 12px rgba(79, 216, 255, 0.55) !important;
+  text-shadow: 0 0 8px rgba(79, 216, 255, 0.95), 0 1px 1px #000;
+  filter: drop-shadow(0 2px 0 #03050a) drop-shadow(0 0 5px rgba(79, 216, 255, 0.7));
+}
+
+/* ---------- Boss Preview Strip & Wave Status Banner: carved obsidian ribbons ---------- */
+#battle-screen #boss-preview-strip {
+  position: relative;
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #0e1526 0%, #0a0f1c 100%) !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.6) !important;
+  border-bottom: 1px solid rgba(143, 109, 52, 0.85) !important;
+  box-shadow: inset 0 1px 0 rgba(200, 157, 78, 0.28), inset 0 -3px 6px rgba(0, 0, 0, 0.5) !important;
+  color: #f4ead0 !important;
+  text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.8);
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+}
+#battle-screen #boss-preview-strip::before,
+#battle-screen #boss-preview-strip::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 6px; height: 6px;
+  margin-top: -3px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #bff3ff, #2aa8e0);
+  box-shadow: 0 0 6px rgba(79, 216, 255, 0.9), 0 0 0 1px rgba(200, 157, 78, 0.8);
+  pointer-events: none;
+}
+#battle-screen #boss-preview-strip::before { left: 7px; }
+#battle-screen #boss-preview-strip::after { right: 7px; }
+#battle-screen #boss-preview-strip .bp-tag {
+  border-radius: 4px !important;
+  background: linear-gradient(180deg, #1a2338, #0b101d) !important;
+  border: 1px solid rgba(200, 157, 78, 0.75);
+  color: #f6d98a !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 1px 1px #000;
+}
+#battle-screen #boss-preview-strip.is-boss-wave {
+  background:
+    var(--g73-grain),
+    linear-gradient(90deg, #1a0b12 0%, #24101a 50%, #1a0b12 100%) !important;
+  border-bottom-color: rgba(232, 120, 60, 0.85) !important;
+  color: #ffe2b0 !important;
+}
+#battle-screen #boss-preview-strip.is-boss-wave::before,
+#battle-screen #boss-preview-strip.is-boss-wave::after {
+  background: linear-gradient(135deg, #ffd08a, #f0642a);
+  box-shadow: 0 0 7px rgba(255, 120, 40, 0.95), 0 0 0 1px rgba(200, 157, 78, 0.8);
+}
+#battle-screen .status-banner {
+  background:
+    var(--g73-grain),
+    linear-gradient(90deg, #080c17 0%, #121b30 50%, #080c17 100%) !important;
+  border-bottom: 1px solid rgba(143, 109, 52, 0.8) !important;
+  box-shadow: inset 0 1px 0 rgba(79, 216, 255, 0.18), inset 0 -2px 5px rgba(0, 0, 0, 0.5) !important;
+  color: #f6ecd2 !important;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(79, 216, 255, 0.25);
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+}
+#battle-screen .boss-round-banner {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #17213a 0%, #0c1222 60%, #070b15 100%) !important;
+  border: 2px solid var(--g73-brass-hi) !important;
+  border-radius: 10px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(200, 220, 255, 0.16),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.7),
+    0 4px 0 #04060b,
+    0 10px 26px rgba(0, 0, 0, 0.7),
+    0 0 18px rgba(255, 120, 40, 0.28) !important;
+}
+#battle-screen .boss-banner-kicker { color: #ffb36b !important; text-shadow: 0 0 8px rgba(255, 120, 40, 0.7), 0 1px 1px #000; }
+#battle-screen .boss-banner-name { color: #f8efd8 !important; text-shadow: 0 1px 2px #000; }
+#battle-screen .boss-banner-desc { color: #bfe9ff !important; }
+
+/* ---------- Action Bar: carved obsidian shelf ---------- */
+#battle-screen .action-bar {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #131c30 0%, #0b101d 60%, #070b15 100%) !important;
+  border-top: 2px solid var(--g73-brass) !important;
+  box-shadow: inset 0 1px 0 rgba(240, 211, 138, 0.45), inset 0 4px 8px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* + SUMMON: heroic carved antique-brass & sapphire-cyan rune forge button */
+#battle-screen #btn-summon.btn-summon {
+  position: relative;
+  border-radius: 9px !important;
+  border: 2px solid var(--g73-brass-hi) !important;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(79, 216, 255, 0.42) 0%, rgba(30, 120, 190, 0.22) 32%, rgba(10, 30, 60, 0) 62%),
+    linear-gradient(180deg, #16345c 0%, #0e2344 45%, #081530 100%) !important;
+  color: #eaf9ff !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 211, 138, 0.55),
+    inset 0 2px 0 rgba(190, 230, 255, 0.28),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.55),
+    inset 0 0 16px rgba(56, 189, 248, 0.35),
+    0 4px 0 #3a2a0e,
+    0 5px 0 #05070d,
+    0 8px 16px rgba(0, 0, 0, 0.55),
+    0 0 14px rgba(56, 189, 248, 0.3) !important;
+  text-shadow: 0 1px 2px #000, 0 0 10px rgba(120, 220, 255, 0.7) !important;
+}
+#battle-screen #btn-summon.btn-summon::before {
+  content: "";
+  position: absolute;
+  left: 6px; top: 50%;
+  width: 7px; height: 7px;
+  margin-top: -4px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #e6fbff, #3cc4f5);
+  box-shadow: 0 0 8px rgba(79, 216, 255, 0.95);
+  pointer-events: none;
+}
+#battle-screen #btn-summon.btn-summon .summon-title { padding-left: 12px; letter-spacing: 0.08em; }
+#battle-screen #btn-summon.btn-summon:active {
+  transform: translateY(3px) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 211, 138, 0.5),
+    inset 0 2px 4px rgba(0, 0, 0, 0.5),
+    inset 0 0 16px rgba(56, 189, 248, 0.4),
+    0 1px 0 #3a2a0e,
+    0 2px 0 #05070d !important;
+}
+#battle-screen #btn-summon.btn-summon .summon-cost {
+  background: linear-gradient(180deg, #04070d, #0b1220) !important;
+  border: 1px solid rgba(200, 157, 78, 0.8);
+  border-radius: 5px !important;
+  color: #9fecff !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(240, 211, 138, 0.3);
+  text-shadow: 0 0 6px rgba(79, 216, 255, 0.8);
+}
+#battle-screen #btn-summon.btn-summon:disabled {
+  opacity: 1 !important;
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #232a38 0%, #171c27 55%, #0e121a 100%) !important;
+  border-color: #6b5a3a !important;
+  color: #8b93a3 !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(140, 120, 80, 0.3),
+    inset 0 2px 3px rgba(0, 0, 0, 0.5),
+    0 3px 0 #2a2418,
+    0 4px 0 #05070d !important;
+  text-shadow: 0 1px 1px #000 !important;
+}
+#battle-screen #btn-summon.btn-summon:disabled::before {
+  background: #4b5568;
+  box-shadow: none;
+}
+#battle-screen #btn-summon.btn-summon:disabled .summon-cost { color: #8b93a3 !important; text-shadow: none; border-color: rgba(120, 105, 75, 0.6); }
+
+/* Board Ability plaque: carved obsidian & arcane amethyst/cyan rune */
+#battle-screen #btn-commander.btn-skill,
+#battle-screen #btn-board-skill.btn-skill {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9px !important;
+  border: 2px solid var(--g73-brass-hi) !important;
+  background:
+    radial-gradient(ellipse at 22% 50%, rgba(150, 90, 230, 0.38) 0%, rgba(80, 40, 140, 0.18) 40%, rgba(10, 10, 25, 0) 70%),
+    linear-gradient(180deg, #1d1a38 0%, #131129 50%, #0a0918 100%) !important;
+  color: #f1e9ff !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 211, 138, 0.45),
+    inset 0 2px 0 rgba(220, 200, 255, 0.18),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.55),
+    0 4px 0 #3a2a0e,
+    0 5px 0 #05070d,
+    0 8px 14px rgba(0, 0, 0, 0.5) !important;
+  text-shadow: 0 1px 2px #000 !important;
+}
+#battle-screen #btn-commander.btn-skill:active,
+#battle-screen #btn-board-skill.btn-skill:active { transform: translateY(3px); }
+#battle-screen #btn-commander.btn-skill .skill-name,
+#battle-screen #btn-board-skill.btn-skill .skill-name { color: #f4ecd8 !important; }
+#battle-screen #btn-commander.btn-skill .skill-icon,
+#battle-screen #btn-board-skill.btn-skill .skill-icon {
+  filter: drop-shadow(0 0 5px rgba(170, 120, 255, 0.7));
+}
+#battle-screen #btn-commander.btn-skill:not(:disabled) .skill-cd,
+#battle-screen #btn-board-skill.btn-skill:not(:disabled) .skill-cd {
+  color: #7dffd0 !important;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 8px rgba(80, 255, 200, 0.9), 0 1px 1px #000;
+  animation: g73ReadyPulse 1.6s ease-in-out infinite alternate;
+}
+@keyframes g73ReadyPulse {
+  from { text-shadow: 0 0 4px rgba(80, 255, 200, 0.55), 0 1px 1px #000; }
+  to { text-shadow: 0 0 10px rgba(120, 255, 220, 1), 0 0 3px rgba(79, 216, 255, 0.8), 0 1px 1px #000; }
+}
+#battle-screen #btn-commander.btn-skill:disabled,
+#battle-screen #btn-board-skill.btn-skill:disabled {
+  opacity: 1 !important;
+  background:
+    linear-gradient(180deg, #171a26 0%, #0f111b 100%) !important;
+  border-color: #6f5a34 !important;
+  color: #aab2c2 !important;
+}
+#battle-screen #btn-commander.btn-skill:disabled::after,
+#battle-screen #btn-board-skill.btn-skill:disabled::after {
+  content: "";
+  position: absolute;
+  left: 0; bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, #2aa8e0, #7df0ff);
+  box-shadow: 0 0 6px rgba(79, 216, 255, 0.8);
+  opacity: 0.85;
+  pointer-events: none;
+}
+#battle-screen #btn-commander.btn-skill:disabled .skill-cd,
+#battle-screen #btn-board-skill.btn-skill:disabled .skill-cd { color: #8fdcff !important; }
+#battle-screen .btn-skill.targeting {
+  border-color: #f0d38a !important;
+  box-shadow: inset 0 0 0 1px rgba(240, 211, 138, 0.6), 0 0 16px rgba(79, 216, 255, 0.7), 0 4px 0 #3a2a0e !important;
+}
+
+/* ---------- Bottom 5 Champion Upgrade Cards: ornate brass & obsidian frames ---------- */
+#battle-screen .upgrade-bar {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #0e1526 0%, #080c17 100%) !important;
+  border-top: 1px solid rgba(143, 109, 52, 0.75) !important;
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.6) !important;
+}
+#battle-screen #upgrade-bar .upg-card {
+  position: relative;
+  border-radius: 8px !important;
+  padding: 4px 3px 3px !important;
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1a243c 0%, #111a2d 55%, #0a0f1c 100%) !important;
+  border: 2px solid var(--g73-brass) !important;
+  color: var(--g73-ivory) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 211, 138, 0.55),
+    inset 0 0 0 2.5px rgba(40, 28, 10, 0.85),
+    inset 0 2px 0 rgba(200, 220, 255, 0.12),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.55),
+    0 3px 0 #2e2109,
+    0 4px 0 #04060b,
+    0 6px 10px rgba(0, 0, 0, 0.5) !important;
+}
+/* tiny corner rivets */
+#battle-screen #upgrade-bar .upg-card::before,
+#battle-screen #upgrade-bar .upg-card::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f6e2a4, #a67c34 60%, #4a3514);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  z-index: 2;
+}
+#battle-screen #upgrade-bar .upg-card::before { left: 3px; }
+#battle-screen #upgrade-bar .upg-card::after { right: 3px; }
+#battle-screen #upgrade-bar .upg-card * {
+  color: inherit;
+  text-shadow: none !important;
+}
+#battle-screen #upgrade-bar .upg-card img {
+  border-radius: 5px !important;
+  border: 1.5px solid rgba(200, 157, 78, 0.85) !important;
+  background: #060a13;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 7px rgba(79, 216, 255, 0.28), inset 0 0 6px rgba(0, 0, 0, 0.6) !important;
+}
+#battle-screen #upgrade-bar .upg-card .upg-lv {
+  color: #f3cf7a !important;
+  text-shadow: 0 1px 1px #000, 0 0 5px rgba(243, 207, 122, 0.35) !important;
+  margin-top: 2px;
+}
+#battle-screen #upgrade-bar .upg-card .upg-cost {
+  display: block;
+  align-self: stretch;
+  margin: 1px 1px 0;
+  padding: 0 2px 1px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #04070d, #0c1322);
+  border: 1px solid rgba(143, 109, 52, 0.6);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+  color: #a9ecff !important;
+  text-shadow: 0 0 5px rgba(79, 216, 255, 0.55) !important;
+  text-align: center;
+}
+#battle-screen #upgrade-bar .upg-card.can-afford {
+  border-color: var(--g73-brass-hi) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 232, 170, 0.8),
+    inset 0 0 0 2.5px rgba(40, 28, 10, 0.85),
+    inset 0 0 12px rgba(79, 216, 255, 0.22),
+    0 3px 0 #3a2a0e,
+    0 4px 0 #04060b,
+    0 0 10px rgba(79, 216, 255, 0.45) !important;
+}
+#battle-screen #upgrade-bar .upg-card.can-afford img {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 9px rgba(79, 216, 255, 0.6) !important;
+}
+#battle-screen #upgrade-bar .upg-card.can-afford .upg-cost {
+  color: #d6f7ff !important;
+  border-color: rgba(79, 216, 255, 0.6);
+  text-shadow: 0 0 7px rgba(79, 216, 255, 0.9) !important;
+}
+#battle-screen #upgrade-bar .upg-card.maxed {
+  border-color: #9b7bd6 !important;
+  opacity: 1 !important;
+}
+#battle-screen #upgrade-bar .upg-card.maxed .upg-cost { color: #e0ccff !important; text-shadow: 0 0 6px rgba(180, 140, 255, 0.8) !important; }
+#battle-screen #upgrade-bar .upg-card:active { transform: translateY(2px) scale(0.98); }
+
+/* ---------- Floating On-Field Unit Inspector ---------- */
+#field-inspector .fi-card {
+  border-radius: 9px !important;
+  border: 2px solid var(--g73-brass-hi) !important;
+  background:
+    var(--g73-grain),
+    radial-gradient(ellipse at 50% 0%, rgba(79, 216, 255, 0.12), rgba(0, 0, 0, 0) 55%),
+    linear-gradient(180deg, #17213a 0%, #0e1526 55%, #080c17 100%) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 211, 138, 0.45),
+    inset 0 0 0 3px rgba(8, 12, 22, 0.9),
+    inset 0 2px 0 rgba(200, 220, 255, 0.14),
+    0 4px 0 #2e2109,
+    0 10px 24px rgba(0, 0, 0, 0.7),
+    0 0 16px color-mix(in srgb, var(--fc, #38bdf8) 30%, transparent) !important;
+  color: #e8eef8 !important;
+}
+#field-inspector .fi-thumb {
+  border-radius: 5px !important;
+  border: 1.5px solid var(--g73-brass-hi) !important;
+  box-shadow: 0 0 0 1px #05070d, 0 0 8px color-mix(in srgb, var(--fc, #38bdf8) 55%, transparent);
+}
+#field-inspector .fi-name { color: #f8efd8 !important; text-shadow: 0 1px 2px #000, 0 0 8px rgba(243, 207, 122, 0.25); }
+#field-inspector .fi-pill,
+#field-inspector .fi-tag {
+  border-radius: 4px !important;
+  background: linear-gradient(180deg, #05080f, #0e1526) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(200, 157, 78, 0.25);
+}
+#field-inspector .fi-pill { border-color: rgba(143, 109, 52, 0.8) !important; }
+#field-inspector .fi-pill.faction { border-color: var(--fc, #38bdf8) !important; }
+#field-inspector .fi-tag { border-color: rgba(79, 216, 255, 0.45) !important; color: #c9f1ff !important; }
+#field-inspector .fi-stat {
+  border-radius: 4px !important;
+  background: linear-gradient(180deg, #04070d, #0b1220) !important;
+  border: 1px solid rgba(143, 109, 52, 0.55) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+#field-inspector .fi-stat .k { color: #b9a77e !important; }
+#field-inspector .fi-ability b { color: #f3cf7a !important; }
+#field-inspector .fi-perk {
+  border-radius: 0 0 8px 8px !important;
+  border: 2px solid var(--g73-brass-hi) !important;
+  border-top: none !important;
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #141b2e 0%, #090d18 100%) !important;
+  color: #f6ecd2 !important;
+  box-shadow: 0 3px 0 #2e2109, 0 8px 16px rgba(0, 0, 0, 0.6), inset 0 -1px 0 rgba(240, 211, 138, 0.3) !important;
+}
+#field-inspector .fi-perk-tag {
+  border-radius: 3px !important;
+  background: rgba(79, 216, 255, 0.12) !important;
+  border-color: rgba(79, 216, 255, 0.55) !important;
+  color: #bff3ff !important;
+}
+.bu-close, .fi-close {
+  border-radius: 5px !important;
+  border: 1.5px solid var(--g73-brass-hi) !important;
+  background: radial-gradient(circle at 50% 30%, #22304d, #0a0f1c) !important;
+  color: #f3e3b4 !important;
+  box-shadow: inset 0 1px 0 rgba(200, 220, 255, 0.15), 0 2px 0 #03050a;
+}
+
+/* ---------- Bottom-Bar Champion Level-Up Upgrade Popup ---------- */
+#battle-upgrade-modal.battle-upgrade-overlay {
+  background: rgba(3, 5, 11, 0.66) !important;
+}
+#battle-upgrade-modal .battle-upgrade-card {
+  position: relative;
+  border-radius: 10px !important;
+  border: 2.5px solid var(--g73-brass-hi) !important;
+  background:
+    var(--g73-grain),
+    radial-gradient(ellipse at 50% 0%, rgba(79, 216, 255, 0.12), rgba(0, 0, 0, 0) 50%),
+    linear-gradient(180deg, #17213a 0%, #0e1526 55%, #070b15 100%) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 211, 138, 0.5),
+    inset 0 0 0 4px rgba(7, 10, 19, 0.92),
+    inset 0 0 0 5px rgba(143, 109, 52, 0.55),
+    inset 0 2px 0 rgba(200, 220, 255, 0.14),
+    0 5px 0 #2e2109,
+    0 16px 40px rgba(0, 0, 0, 0.8),
+    0 0 22px color-mix(in srgb, var(--fc, #38bdf8) 25%, transparent) !important;
+  color: #e8eef8 !important;
+}
+#battle-upgrade-card .bu-thumb {
+  border-radius: 6px !important;
+  border: 2px solid var(--g73-brass-hi) !important;
+  box-shadow: 0 0 0 1px #05070d, 0 0 10px color-mix(in srgb, var(--fc, #38bdf8) 55%, transparent);
+}
+#battle-upgrade-card .bu-name { color: #f8efd8 !important; text-shadow: 0 1px 2px #000, 0 0 8px rgba(243, 207, 122, 0.25); }
+#battle-upgrade-card .bu-badge {
+  border-radius: 4px !important;
+  background: linear-gradient(180deg, #05080f, #0e1526) !important;
+  border-color: rgba(143, 109, 52, 0.8) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+#battle-upgrade-card .bu-badge.faction { border-color: var(--fc, #38bdf8) !important; }
+#battle-upgrade-card .bu-desc { color: #d6deeb !important; }
+#battle-upgrade-card .bu-section-title {
+  position: relative;
+  color: #f3cf7a !important;
+  text-shadow: 0 1px 2px #000;
+  border-bottom: 1px solid transparent;
+  background-image: linear-gradient(90deg, rgba(143, 109, 52, 0), rgba(200, 157, 78, 0.85), rgba(143, 109, 52, 0));
+  background-size: 100% 1px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+  padding-bottom: 3px;
+}
+#battle-upgrade-card .bu-abilities li {
+  border-radius: 4px;
+  background: rgba(4, 7, 13, 0.55);
+}
+#battle-upgrade-card .bu-abilities li.current { border-left-color: #4fd8ff !important; }
+#battle-upgrade-card .bu-lv-col {
+  border-radius: 6px !important;
+  background: linear-gradient(180deg, #04070d, #0b1220) !important;
+  border: 1px solid rgba(143, 109, 52, 0.65) !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
+}
+#battle-upgrade-card .bu-lv-col.next { border-color: rgba(79, 216, 255, 0.6) !important; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7), 0 0 8px rgba(79, 216, 255, 0.2); }
+#battle-upgrade-card .bu-lv-col.next .bu-lv-title { color: #8fe9ff !important; }
+#battle-upgrade-card .bu-arrow { color: #f3cf7a !important; }
+#battle-upgrade-card .bu-delta {
+  border-radius: 4px !important;
+  background: linear-gradient(180deg, #05080f, #0e1526) !important;
+  border: 1px solid rgba(143, 109, 52, 0.6) !important;
+}
+#battle-upgrade-card .bu-onboard, #battle-upgrade-card .bu-sp-note { color: #a9b6c9 !important; }
+#battle-upgrade-card .bu-upgrade-btn {
+  border-radius: 8px !important;
+  border: 2px solid var(--g73-brass-hi) !important;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(79, 216, 255, 0.38) 0%, rgba(10, 30, 60, 0) 65%),
+    linear-gradient(180deg, #16345c 0%, #0e2344 50%, #081530 100%) !important;
+  color: #eaf9ff !important;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(120, 220, 255, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(240, 211, 138, 0.5), inset 0 2px 0 rgba(190, 230, 255, 0.25), 0 4px 0 #3a2a0e, 0 5px 0 #05070d !important;
+}
+#battle-upgrade-card .bu-upgrade-btn:disabled {
+  background: linear-gradient(180deg, #232a38 0%, #141923 100%) !important;
+  border-color: #6b5a3a !important;
+  color: #8b93a3 !important;
+  text-shadow: none;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5), 0 3px 0 #2a2418 !important;
+}
+
+/* ---------- Victory / Defeat Result Overlay ---------- */
+#result-modal .result-modal-card {
+  border-radius: 10px !important;
+  border: 2.5px solid var(--g73-brass-hi) !important;
+  background:
+    var(--g73-grain),
+    radial-gradient(ellipse at 50% 0%, rgba(79, 216, 255, 0.12), rgba(0, 0, 0, 0) 50%),
+    linear-gradient(180deg, #17213a 0%, #0e1526 55%, #070b15 100%) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 211, 138, 0.5),
+    inset 0 0 0 4px rgba(7, 10, 19, 0.92),
+    inset 0 0 0 5px rgba(143, 109, 52, 0.55),
+    0 5px 0 #2e2109,
+    0 16px 40px rgba(0, 0, 0, 0.8) !important;
+  color: #e8eef8 !important;
+}
+#result-modal .result-modal-card h2 { color: #f8efd8 !important; text-shadow: 0 1px 2px #000; }
+#result-modal .btn-primary {
+  border-radius: 8px !important;
+  border: 2px solid var(--g73-brass-hi) !important;
+  background: radial-gradient(ellipse at 50% 40%, rgba(79, 216, 255, 0.35), rgba(10, 30, 60, 0) 65%), linear-gradient(180deg, #16345c, #081530) !important;
+  color: #eaf9ff !important;
+  text-shadow: 0 1px 2px #000 !important;
+  box-shadow: inset 0 0 0 1px rgba(240, 211, 138, 0.5), 0 4px 0 #3a2a0e !important;
+}
+#result-modal .btn-secondary {
+  border-radius: 8px !important;
+  border: 1.5px solid var(--g73-brass) !important;
+  background: linear-gradient(180deg, #1a243c, #0a0f1c) !important;
+  color: #f3e3b4 !important;
+  box-shadow: inset 0 1px 0 rgba(200, 220, 255, 0.12), 0 3px 0 #05070d !important;
+}
+/* v0.7.3: keep the heart crystals on one row (Solo "WAVE 1/10" is wider and used to wrap them, inflating the top bar) */
+#battle-screen .battle-hud .hearts-badge {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+#battle-screen .battle-hud .hud-badge { flex-shrink: 0; }

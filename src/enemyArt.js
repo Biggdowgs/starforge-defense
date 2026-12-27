@@ -1,4 +1,4 @@
-import { drawSpriteSheetFrame, hasSpriteSheet } from "./spritesheets.js?v=0.7.2";
+import { drawSpriteSheetFrame, hasSpriteSheet } from "./spritesheets.js?v=0.7.3";
 // Starforge Defense — Stylized etched enemy creature designs (offscreen-cached silhouettes + live animation).
 
 const SPRITE_CACHE = new Map();
@@ -433,7 +433,7 @@ export function drawEnemyCreature(ctx, e, p, r, time, angle) {
 // ---------------------------------------------------------------------------
 // v0.6.1: Cartoon battle monster & boss cutouts (assets/enemies/*.png)
 // ---------------------------------------------------------------------------
-const MOB_V = '?v=0.7.2';
+const MOB_V = '?v=0.7.3';
 const MOB_SPRITES = {
   imp: 'mob-imp', runner: 'mob-runner', tank: 'mob-tank', swarm: 'mob-swarm', elite: 'mob-elite', boss: 'mob-boss',
   'boss-king-chomper': 'mob-boss',
@@ -650,7 +650,7 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
     ctx.restore();
   }
 
-  // v0.7.2: Frame-by-frame animated illustrated sprite sheets for ALL 4 Stage Bosses!
+  // v0.7.3: Frame-by-frame animated illustrated sprite sheets for ALL 4 Stage Bosses!
   const bossSheetId = isBossKey ? ((e.bossDef && e.bossDef.id) || 'king-chomper') : null;
   const useBossSheet = Boolean(bossSheetId && hasSpriteSheet(bossSheetId));
   const floatUp = isBossKey || key === 'elite' ? r * 0.12 : 0;

@@ -35,12 +35,12 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.7.2";
-import { MatchController } from "./engine.js?v=0.7.2";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.7.2";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.7.2";
-import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.7.2";
-import { mountChampionStage, isRig3DAvailable, has3DChampionRig } from "./rig3d.js?v=0.7.2";
+  supportSkillInfo } from "./data.js?v=0.7.3";
+import { MatchController } from "./engine.js?v=0.7.3";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.7.3";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.7.3";
+import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.7.3";
+import { mountChampionStage, isRig3DAvailable, has3DChampionRig } from "./rig3d.js?v=0.7.3";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -50,8 +50,8 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.7.2";
-import { createConstellation3DView } from "./constellation3d.js?v=0.7.2";
+} from "./skillWeb.js?v=0.7.3";
+import { createConstellation3DView } from "./constellation3d.js?v=0.7.3";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -1186,7 +1186,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.7.2";
+const INFO_ASSET_V = "?v=0.7.3";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1333,7 +1333,7 @@ function renderTierProgression(c, tier) {
 }
 
 
-// ==================== v0.7.2: COMBAT STRIP (ATK / ATK INTERVAL / TARGET) + BOARD SYNERGY ====================
+// ==================== v0.7.3: COMBAT STRIP (ATK / ATK INTERVAL / TARGET) + BOARD SYNERGY ====================
 const BOARD_SYNERGY = {
   "solenne-pyra": "Solar Overdrive ignites at exactly 1, 4, or 7 Solenne copies — pair with splash-friendly slows.",
   "mimelle-jinx": "Drag onto ANY same-★ Champion to become an exact copy — duplicate your strongest carry.",
@@ -1405,7 +1405,7 @@ function openChampionModal(c, initialStar = null) {
   let activeModeIdx = 0;
 
   const partners = getChampionSynergyPartners(c.id);
-  // v0.7.2: stylized 3D humanoid rig prototype for base Kaelis Gearhart (all Gear tiers).
+  // v0.7.3: stylized 3D humanoid rig prototype for base Kaelis Gearhart (all Gear tiers).
   const use3D = has3DChampionRig(c.id) && isRig3DAvailable();
   const perksHtml = c.perks.map((p) => "<li>" + p + "</li>").join("");
 
@@ -3601,7 +3601,7 @@ function renderStageHome() {
   if (dio) dio.dataset.boss = boss.id; // v0.6.12: per-Boss ambient idle FX
   const dioBg = document.getElementById("stage-diorama-bg");
   if (dioBg) {
-    const targetSrc = "assets/ui/diorama-stage" + st.num + ".jpg?v=0.7.2";
+    const targetSrc = "assets/ui/diorama-stage" + st.num + ".jpg?v=0.7.3";
     if (dioBg.getAttribute("src") !== targetSrc) dioBg.setAttribute("src", targetSrc);
   }
   const img = document.getElementById("stage-boss-img");

@@ -24,14 +24,14 @@ import {
   supportSkillMult,
   bestStarOnBoard,
   scaledUtilityCooldown,
-} from "./data.js?v=0.7.2";
-import { AIController } from "./ai.js?v=0.7.2";
-import { computeWebBonuses } from "./skillWeb.js?v=0.7.2";
+} from "./data.js?v=0.7.3";
+import { AIController } from "./ai.js?v=0.7.3";
+import { computeWebBonuses } from "./skillWeb.js?v=0.7.3";
 
 export const ROWS = 3;
 export const COLS = 5;
 
-// v0.7.2: Isotropic arena coordinates. The renderer maps these through ONE square viewport
+// v0.7.3: Isotropic arena coordinates. The renderer maps these through ONE square viewport
 // (side = canvas width, centered vertically), so 1 unit of x == 1 unit of y in pixels and every
 // 5x3 platform tile is a perfect 1:1 square. Values outside 0..1 are still on-canvas above/below
 // the square (portrait phones) and values < 0 / > 1 horizontally sit off-screen.
@@ -57,7 +57,7 @@ export const TRACK_POINTS = [
   { x: LANE_R, y: 0.6692 },                  // down the right side into the Home Base gate
 ];
 
-// PvP split-screen bounds (kept for legacy references; v0.7.2 uses one shared square viewport)
+// PvP split-screen bounds (kept for legacy references; v0.7.3 uses one shared square viewport)
 export const PVP_AI_VIEWPORT = { top: 0.0, height: 0.36 };
 export const PVP_PLAYER_VIEWPORT = { top: 0.38, height: 0.62 };
 
@@ -2486,7 +2486,7 @@ export class MatchController {
     const send = enemy.isBoss || enemy.isMini || eng.killCounterForPressure % 2 === 0;
     if (send) {
       opp.spawnEnemy(false, true);
-      // v0.7.2: pressure-mob energy arc crossing the center divider between the two sides
+      // v0.7.3: pressure-mob energy arc crossing the center divider between the two sides
       const fromPt = eng.tileCenter(7);
       const toPt = opp.tileCenter(7);
       this.crossEffects.push({ x1: fromPt.x, y1: fromPt.y, x2: toPt.x, y2: toPt.y, color: "#e879f9", label: "pressure", t: 0, dur: 0.8, arc: true });
@@ -2558,7 +2558,7 @@ export class MatchController {
   }
 
   toFullCanvasPt(eng, pt) {
-    // v0.7.2: every mode shares one isotropic square viewport; renderer maps these coords.
+    // v0.7.3: every mode shares one isotropic square viewport; renderer maps these coords.
     return pt;
   }
 
