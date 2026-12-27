@@ -4,7 +4,7 @@
 // astrolabe rings, drag-to-glide inertia, pinch/wheel zoom, and crisp tap popups.
 // ============================================================================
 
-import { FACTION_MAP, CHAMPION_MAP, GAME_VERSION } from "./data.js?v=0.7.4";
+import { FACTION_MAP, CHAMPION_MAP, GAME_VERSION } from "./data.js?v=0.7.5";
 import {
   WEB_CX,
   WEB_CY,
@@ -16,9 +16,9 @@ import {
   isWebNodeAvailable,
   getWebNodeCost,
   computeWebBonuses,
-} from "./skillWeb.js?v=0.7.4";
+} from "./skillWeb.js?v=0.7.5";
 
-const ASSET_V = "?v=0.7.4";
+const ASSET_V = "?v=0.7.5";
 const WORLD_SCALE = 1 / 17.5;
 
 function toWorld(x, y, z = 0) {

@@ -35,12 +35,12 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.7.4";
-import { MatchController } from "./engine.js?v=0.7.4";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.7.4";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.7.4";
-import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.7.4";
-import { mountChampionStage, isRig3DAvailable, has3DChampionRig } from "./rig3d.js?v=0.7.4";
+  supportSkillInfo } from "./data.js?v=0.7.5";
+import { MatchController } from "./engine.js?v=0.7.5";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.7.5";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.7.5";
+import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.7.5";
+import { mountChampionStage, isRig3DAvailable, has3DChampionRig } from "./rig3d.js?v=0.7.5";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -50,8 +50,8 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.7.4";
-import { createConstellation3DView } from "./constellation3d.js?v=0.7.4";
+} from "./skillWeb.js?v=0.7.5";
+import { createConstellation3DView } from "./constellation3d.js?v=0.7.5";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -1186,7 +1186,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.7.4";
+const INFO_ASSET_V = "?v=0.7.5";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -3601,12 +3601,13 @@ function renderStageHome() {
   if (dio) dio.dataset.boss = boss.id; // v0.6.12: per-Boss ambient idle FX
   const dioBg = document.getElementById("stage-diorama-bg");
   if (dioBg) {
-    const targetSrc = "assets/ui/diorama-stage" + st.num + ".jpg?v=0.7.4";
+    const targetSrc = "assets/ui/diorama-stage" + st.num + ".jpg?v=0.7.5";
     if (dioBg.getAttribute("src") !== targetSrc) dioBg.setAttribute("src", targetSrc);
   }
   const img = document.getElementById("stage-boss-img");
   const bossCvs = document.getElementById("stage-boss-canvas");
-  if (hasSpriteSheet(boss.id) && bossCvs) {
+  // v0.7.5: Stage diorama shows the new 2.5D boss cutout <img> instead of the old cartoony boss sprite sheet.
+  if (false && hasSpriteSheet(boss.id) && bossCvs) {
     if (img) img.classList.add("puppet-hidden");
     bossCvs.classList.remove("hidden");
     startHomeBossSheet(boss.id);

@@ -1,9 +1,9 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.7.4";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.7.4";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.7.4";
-import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.7.4";
-import { drawChampionBattle3D, has3DChampionRig } from "./rig3d.js?v=0.7.4";
-import { Arena3D, PEDESTAL_TOP_Y, ROAD_TOP_Y } from "./arena3d.js?v=0.7.4";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.7.5";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.7.5";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.7.5";
+import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.7.5";
+import { drawChampionBattle3D, has3DChampionRig } from "./rig3d.js?v=0.7.5";
+import { Arena3D, PEDESTAL_TOP_Y, ROAD_TOP_Y } from "./arena3d.js?v=0.7.5";
 import {
   ROWS,
   COLS,
@@ -21,7 +21,7 @@ import {
   PVP_PLAYER_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.7.4";
+} from "./engine.js?v=0.7.5";
 
 const imageCache = new Map();
 
@@ -77,7 +77,7 @@ export class GameRenderer {
     this._arenaBgImg = new Image();
     this._arenaBgReady = false;
     this._arenaBgImg.onload = () => { this._arenaBgReady = true; this._bgCacheKey = ""; };
-    this._arenaBgImg.src = "assets/ui/bg-arena-forge.jpg?v=0.7.4";
+    this._arenaBgImg.src = "assets/ui/bg-arena-forge.jpg?v=0.7.5";
     if (this.arena3d) this.arena3d.resize(this.width, this.height, this.dpr);
   }
 

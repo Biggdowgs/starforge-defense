@@ -1,4 +1,4 @@
-import { drawSpriteSheetFrame, hasSpriteSheet } from "./spritesheets.js?v=0.7.4";
+import { drawSpriteSheetFrame, hasSpriteSheet } from "./spritesheets.js?v=0.7.5";
 // Starforge Defense — Stylized etched enemy creature designs (offscreen-cached silhouettes + live animation).
 
 const SPRITE_CACHE = new Map();
@@ -431,9 +431,9 @@ export function drawEnemyCreature(ctx, e, p, r, time, angle) {
 }
 
 // ---------------------------------------------------------------------------
-// v0.6.1: Cartoon battle monster & boss cutouts (assets/enemies/*.png)
+// v0.6.1 / v0.7.5: 2.5D battle monster & boss cutouts (assets/enemies/*.png)
 // ---------------------------------------------------------------------------
-const MOB_V = '?v=0.7.4';
+const MOB_V = '?v=0.7.5';
 const MOB_SPRITES = {
   imp: 'mob-imp', runner: 'mob-runner', tank: 'mob-tank', swarm: 'mob-swarm', elite: 'mob-elite', boss: 'mob-boss',
   'boss-king-chomper': 'mob-boss',
@@ -444,9 +444,10 @@ const MOB_SPRITES = {
 const MOB_IMAGES = {};
 const MOB_VARIANTS = new Map(); // tinted / silhouette caches
 // Sprite box size relative to the enemy draw radius r (content ~90% of the 256px box).
+// v0.7.5: slightly larger boxes so the detailed 2.5D cutouts read crisply on the 3D tracks.
 const MOB_SCALE = {
-  imp: 5.6, runner: 6.0, tank: 5.4, swarm: 5.6, elite: 5.2, boss: 4.4,
-  'boss-king-chomper': 4.5, 'boss-glacier-golem': 4.55, 'boss-hexweaver': 4.55, 'boss-slime-monarch': 4.5,
+  imp: 6.3, runner: 6.9, tank: 6.1, swarm: 6.6, elite: 6.0, boss: 5.1,
+  'boss-king-chomper': 5.2, 'boss-glacier-golem': 5.25, 'boss-hexweaver': 5.25, 'boss-slime-monarch': 5.2,
 };
 const MOB_AURA = {
   imp: '#fb7185', runner: '#22d3ee', tank: '#a78bfa', swarm: '#4ade80', elite: '#c084fc',
@@ -652,7 +653,8 @@ function drawMobSprite(ctx, e, p, r, time, angle) {
 
   // v0.7.3: Frame-by-frame animated illustrated sprite sheets for ALL 4 Stage Bosses!
   const bossSheetId = isBossKey ? ((e.bossDef && e.bossDef.id) || 'king-chomper') : null;
-  const useBossSheet = Boolean(bossSheetId && hasSpriteSheet(bossSheetId));
+  // v0.7.5: old cartoony boss sprite sheets are bypassed so the new 2.5D boss cutouts always render.
+  const useBossSheet = false && Boolean(bossSheetId && hasSpriteSheet(bossSheetId));
   const floatUp = isBossKey || key === 'elite' ? r * 0.12 : 0;
   // Sprite
   ctx.save();

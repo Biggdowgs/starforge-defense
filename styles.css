@@ -7591,7 +7591,7 @@ body,
 #home-screen {
   background-image:
     linear-gradient(180deg, rgba(10, 14, 24, 0.48) 0%, rgba(12, 18, 28, 0.14) 38%, rgba(8, 12, 22, 0.62) 100%),
-    url("assets/ui/bg-home-citadel.jpg?v=0.7.4") !important;
+    url("assets/ui/bg-home-citadel.jpg?v=0.7.5") !important;
 }
 #home-screen .lobby-backdrop {
   opacity: 0.18 !important;
@@ -7601,13 +7601,13 @@ body,
 #loadout-screen {
   background-image:
     linear-gradient(180deg, rgba(8, 12, 30, 0.64) 0%, rgba(9, 14, 34, 0.48) 50%, rgba(6, 10, 24, 0.82) 100%),
-    url("assets/ui/bg-deck-hall.jpg?v=0.7.4") !important;
+    url("assets/ui/bg-deck-hall.jpg?v=0.7.5") !important;
 }
 
 #market-screen {
   background-image:
     linear-gradient(180deg, rgba(18, 11, 8, 0.66) 0%, rgba(20, 12, 8, 0.50) 50%, rgba(12, 7, 5, 0.82) 100%),
-    url("assets/ui/bg-market-bazaar.jpg?v=0.7.4") !important;
+    url("assets/ui/bg-market-bazaar.jpg?v=0.7.5") !important;
 }
 #market-screen .lobby-backdrop,
 #modes-screen .lobby-backdrop,
@@ -7619,13 +7619,13 @@ body,
 #modes-screen {
   background-image:
     linear-gradient(180deg, rgba(10, 14, 30, 0.64) 0%, rgba(14, 14, 30, 0.48) 50%, rgba(8, 10, 22, 0.82) 100%),
-    url("assets/ui/bg-modes-colosseum.jpg?v=0.7.4") !important;
+    url("assets/ui/bg-modes-colosseum.jpg?v=0.7.5") !important;
 }
 
 #clans-screen {
   background-image:
     linear-gradient(180deg, rgba(7, 20, 16, 0.62) 0%, rgba(8, 22, 16, 0.48) 50%, rgba(5, 14, 11, 0.82) 100%),
-    url("assets/ui/bg-clans-hall.jpg?v=0.7.4") !important;
+    url("assets/ui/bg-clans-hall.jpg?v=0.7.5") !important;
 }
 
 /* ---- Sculpted Brass Top Hub Header ---- */
@@ -7812,7 +7812,7 @@ body,
 #champ-modal .champ-modal-card {
   background:
     linear-gradient(180deg, rgba(16, 14, 14, 0.55) 0%, rgba(12, 14, 22, 0.42) 48%, rgba(10, 12, 20, 0.94) 100%),
-    url("assets/ui/bg-charinfo-workshop.jpg?v=0.7.4") center top / cover no-repeat !important;
+    url("assets/ui/bg-charinfo-workshop.jpg?v=0.7.5") center top / cover no-repeat !important;
   border: 2.5px solid #e0a93a !important;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 244, 198, 0.4) !important;
 }
@@ -8925,34 +8925,34 @@ body,
 }
 #battle-screen .battle-hud .hud-badge { flex-shrink: 0; }
 
-/* ==================== v0.7.4: GOTHIC OBSIDIAN MAIN TABS, CHARACTER INFO, MODALS & NAV ==================== */
+/* ==================== v0.7.5: GOTHIC OBSIDIAN MAIN TABS, CHARACTER INFO, MODALS & NAV ==================== */
 /* Out-of-battle only. Battle screen, arena plates, and v0.7.3 battle HUD are intentionally untouched. */
 
 /* ---- Backdrops: cool dark-blue vignettes, no warm-brown or green washes ---- */
 #home-screen {
   background-image:
     linear-gradient(180deg, rgba(6, 10, 22, 0.42) 0%, rgba(7, 12, 26, 0.18) 36%, rgba(5, 8, 18, 0.55) 100%),
-    url("assets/ui/bg-home-citadel.jpg?v=0.7.4") !important;
+    url("assets/ui/bg-home-citadel.jpg?v=0.7.5") !important;
 }
 #loadout-screen {
   background-image:
     linear-gradient(180deg, rgba(6, 10, 24, 0.55) 0%, rgba(7, 12, 28, 0.38) 48%, rgba(4, 7, 16, 0.72) 100%),
-    url("assets/ui/bg-deck-hall.jpg?v=0.7.4") !important;
+    url("assets/ui/bg-deck-hall.jpg?v=0.7.5") !important;
 }
 #market-screen {
   background-image:
     linear-gradient(180deg, rgba(6, 10, 24, 0.58) 0%, rgba(7, 12, 28, 0.40) 48%, rgba(4, 7, 16, 0.74) 100%),
-    url("assets/ui/bg-market-bazaar.jpg?v=0.7.4") !important;
+    url("assets/ui/bg-market-bazaar.jpg?v=0.7.5") !important;
 }
 #modes-screen {
   background-image:
     linear-gradient(180deg, rgba(6, 10, 24, 0.56) 0%, rgba(7, 12, 28, 0.38) 48%, rgba(4, 7, 16, 0.74) 100%),
-    url("assets/ui/bg-modes-colosseum.jpg?v=0.7.4") !important;
+    url("assets/ui/bg-modes-colosseum.jpg?v=0.7.5") !important;
 }
 #clans-screen {
   background-image:
     linear-gradient(180deg, rgba(6, 10, 24, 0.56) 0%, rgba(7, 12, 28, 0.38) 48%, rgba(4, 7, 16, 0.74) 100%),
-    url("assets/ui/bg-clans-hall.jpg?v=0.7.4") !important;
+    url("assets/ui/bg-clans-hall.jpg?v=0.7.5") !important;
 }
 
 /* ---- Top currency / profile header: carved obsidian lintel ---- */
@@ -9270,7 +9270,7 @@ body,
 #champ-modal .champ-modal-card {
   background:
     linear-gradient(180deg, rgba(7, 12, 26, 0.28) 0%, rgba(8, 14, 28, 0.18) 42%, rgba(7, 11, 21, 0.88) 100%),
-    url("assets/ui/bg-charinfo-workshop.jpg?v=0.7.4") center top / cover no-repeat !important;
+    url("assets/ui/bg-charinfo-workshop.jpg?v=0.7.5") center top / cover no-repeat !important;
   border: 2px solid #c89d4e !important;
   box-shadow:
     0 18px 50px rgba(0, 0, 0, 0.85),
@@ -9426,7 +9426,7 @@ body,
   border: 1.5px solid #8f6d34 !important;
 }
 
-/* v0.7.4 polish: leftover bright filter, crit, unlocked, and currency chips */
+/* v0.7.5 polish: leftover bright filter, crit, unlocked, and currency chips */
 #loadout-screen .filter-btn {
   background: linear-gradient(180deg, #141d31 0%, #0b101d 100%) !important;
   border: 1.5px solid #8f6d34 !important;
@@ -9507,7 +9507,7 @@ body,
 }
 
 
-/* v0.7.4: remaining green/pink action chips outside battle */
+/* v0.7.5: remaining green/pink action chips outside battle */
 #loadout-screen #btn-start-match,
 #loadout-screen .btn-primary,
 .screen:not(#battle-screen) .btn-primary {
@@ -9565,7 +9565,7 @@ body,
 }
 
 
-/* v0.7.4 polish: leftover green skill-web tile and pink seasonal blessing accents */
+/* v0.7.5 polish: leftover green skill-web tile and pink seasonal blessing accents */
 #modes-screen .modes-skill-card {
   border-color: #8f6d34 !important;
 }
@@ -9603,7 +9603,7 @@ body,
 
 
 
-/* ==================== v0.7.4: 2.5D SCULPTURAL UI DEPTH PASS ==================== */
+/* ==================== v0.7.5: 2.5D SCULPTURAL UI DEPTH PASS ==================== */
 /* Out-of-battle only. Battle screen and v0.7.3 battle HUD stay untouched. */
 
 /* ---- 1. Chunky raised slabs & panels ---- */
@@ -10113,7 +10113,7 @@ body,
   color: #e7d7ad !important;
 }
 
-/* v0.7.4 2.5D depth: stronger forged-bronze extrusion so slab thickness reads on the dark backdrop */
+/* v0.7.5 2.5D depth: stronger forged-bronze extrusion so slab thickness reads on the dark backdrop */
 #hub-header.hub-header {
   box-shadow:
     inset 0 1.5px 0 rgba(255, 228, 165, 0.5),

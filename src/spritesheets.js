@@ -2,7 +2,7 @@
 // 4-frame horizontal transparent strips (1024x256, 256x256 per frame, shared bottom foot baseline at y=244)
 // covering all 25 Champions (20 Base + 5 Transcendents) and all 4 Stage Bosses.
 
-const SHEET_V = "?v=0.7.4";
+const SHEET_V = "?v=0.7.5";
 const FRAME_COUNT = 4;
 const FRAME_W = 256;
 const FRAME_H = 256;

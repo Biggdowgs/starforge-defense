@@ -6,18 +6,18 @@
 // Battle board: compact skeletal idle + upper-body / wrench throw on every attack, rendered
 // through a shared offscreen WebGL canvas (sprite-sheet fallback only while the .glb loads).
 
-import { BONE_DEFS } from "./kaelisRig.js?v=0.7.4";
+import { BONE_DEFS } from "./kaelisRig.js?v=0.7.5";
 import {
   buildSkinnedChampion,
   evaluateChampionPose,
   getChampionRigProfile,
   has3DChampionRig,
   CHAMPION_RIG_PROFILES,
-} from "./championRig.js?v=0.7.4";
+} from "./championRig.js?v=0.7.5";
 
 export { has3DChampionRig, CHAMPION_RIG_PROFILES };
 
-const ASSET_V = "?v=0.7.4";
+const ASSET_V = "?v=0.7.5";
 
 let THREE = null;
 let webglOk = null;
