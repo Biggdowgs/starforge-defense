@@ -1,4 +1,4 @@
-// ==================== v0.7.0: 14-BONE SKELETAL RIG — KAELIS GEARHART ====================
+// ==================== v0.7.1: 14-BONE SKELETAL RIG — KAELIS GEARHART ====================
 // Loads Kaelis Gearhart's sculpted matte-3D TRELLIS 2C .glb model via vendored Three.js +
 // GLTFLoader and binds it to the 14-bone THREE.SkinnedMesh skeleton from ./kaelisRig.js.
 // Character Info: intro wrench flourish on open, then a looping weight-shift / knee-bounce /
@@ -6,10 +6,18 @@
 // Battle board: compact skeletal idle + upper-body / wrench throw on every attack, rendered
 // through a shared offscreen WebGL canvas (sprite-sheet fallback only while the .glb loads).
 
-import { BONE_DEFS, buildSkinnedKaelis, evaluateKaelisPose } from "./kaelisRig.js?v=0.7.0";
+import { BONE_DEFS } from "./kaelisRig.js?v=0.7.1";
+import {
+  buildSkinnedChampion,
+  evaluateChampionPose,
+  getChampionRigProfile,
+  has3DChampionRig,
+  CHAMPION_RIG_PROFILES,
+} from "./championRig.js?v=0.7.1";
 
-const ASSET_V = "?v=0.7.0";
-const MODEL_URL = "assets/models/kaelis-gearhart.glb" + ASSET_V;
+export { has3DChampionRig, CHAMPION_RIG_PROFILES };
+
+const ASSET_V = "?v=0.7.1";
 
 let THREE = null;
 let webglOk = null;
@@ -32,10 +40,17 @@ export function isRig3DAvailable() {
   return webglOk;
 }
 
-// ---------------------------------------------------------------- shared .glb cache
-let glbTemplate = null;
-let glbPromise = null;
-let glbFailed = false;
+// ---------------------------------------------------------------- shared .glb cache (per champion)
+const modelCache = new Map(); // id -> { template, promise, failed }
+
+function cacheFor(id) {
+  let c = modelCache.get(id);
+  if (!c) {
+    c = { template: null, promise: null, failed: false };
+    modelCache.set(id, c);
+  }
+  return c;
+}
 
 function normalizeLoadedModel(rawScene) {
   const wrap = new THREE.Group();
@@ -75,15 +90,19 @@ function normalizeLoadedModel(rawScene) {
   return wrap;
 }
 
-export function preloadKaelisGLB() {
-  if (glbTemplate) return Promise.resolve(glbTemplate);
-  if (glbFailed) return Promise.resolve(null);
-  if (glbPromise) return glbPromise;
+export function preloadChampionGLB(id = "kaelis-gearhart") {
+  const profile = getChampionRigProfile(id);
+  if (!profile) return Promise.resolve(null);
+  const c = cacheFor(id);
+  if (c.template) return Promise.resolve(c.template);
+  if (c.failed) return Promise.resolve(null);
+  if (c.promise) return c.promise;
   if (!isRig3DAvailable()) return Promise.resolve(null);
+  const url = profile.url + ASSET_V;
 
-  glbPromise = fetch(MODEL_URL)
+  c.promise = fetch(url)
     .then((res) => {
-      if (!res.ok) throw new Error("HTTP " + res.status + " for " + MODEL_URL);
+      if (!res.ok) throw new Error("HTTP " + res.status + " for " + url);
       return res.arrayBuffer();
     })
     .then((buf) => new Promise((resolve) => {
@@ -93,49 +112,59 @@ export function preloadKaelisGLB() {
           buf,
           "",
           (gltf) => {
-            glbTemplate = normalizeLoadedModel(gltf.scene);
-            resolve(glbTemplate);
+            c.template = normalizeLoadedModel(gltf.scene);
+            resolve(c.template);
           },
           (err) => {
-            console.warn("[rig3d] Failed to parse Kaelis GLB:", err);
-            glbFailed = true;
+            console.warn("[rig3d] Failed to parse " + id + " GLB:", err);
+            c.failed = true;
             resolve(null);
           }
         );
       } catch (e) {
         console.warn("[rig3d] GLTFLoader parse error:", e);
-        glbFailed = true;
+        c.failed = true;
         resolve(null);
       }
     }))
     .catch((err) => {
-      console.warn("[rig3d] Kaelis GLB fetch retryable error:", err);
-      glbPromise = null;
+      console.warn("[rig3d] " + id + " GLB fetch retryable error:", err);
+      c.promise = null;
       return null;
     });
-  return glbPromise;
+  return c.promise;
 }
 
-// ---------------------------------------------------------------- v0.7.0 skinned base cache
+export function preloadKaelisGLB() {
+  return preloadChampionGLB("kaelis-gearhart");
+}
+
+function templateFor(id) {
+  const c = modelCache.get(id);
+  return c ? c.template : null;
+}
+
+// ---------------------------------------------------------------- v0.7.1 skinned base cache
 // One cached base skinned rig built from the untouched GLB template. Every on-screen instance
 // gets its own cloned bone hierarchy + its own THREE.Skeleton (geometry & textures are shared,
 // since skin attributes are static), so no two meshes ever share a mutated skeleton.
-let skinnedBase = null;
-let skinnedBaseFailed = false;
+const skinnedBases = new Map(); // champion id -> base skinned rig
+const skinnedBaseFailed = new Set();
 
-function getSkinnedBase(template) {
-  if (skinnedBase || skinnedBaseFailed || !template) return skinnedBase;
+function getSkinnedBase(template, profile) {
+  const id = profile.id;
+  if (skinnedBases.has(id) || skinnedBaseFailed.has(id) || !template) return skinnedBases.get(id) || null;
   try {
-    const built = buildSkinnedKaelis(template, THREE);
+    const built = buildSkinnedChampion(template, THREE, profile);
     if (!built.meshes.length || built.boneList.length !== BONE_DEFS.length) {
       throw new Error("unexpected skinned rig: meshes=" + built.meshes.length + " bones=" + built.boneList.length);
     }
-    skinnedBase = built;
+    skinnedBases.set(id, built);
   } catch (e) {
-    console.warn("[rig3d] Could not build Kaelis skeletal rig, using static model:", e);
-    skinnedBaseFailed = true;
+    console.warn("[rig3d] Could not build " + id + " skeletal rig, using static model:", e);
+    skinnedBaseFailed.add(id);
   }
-  return skinnedBase;
+  return skinnedBases.get(id) || null;
 }
 
 function cloneSkinnedInstance(base) {
@@ -206,7 +235,7 @@ function makeShadowTexture() {
   return tex;
 }
 
-function createKaelisGLBRig(template) {
+function createChampionGLBRig(template, profile) {
   const root = new THREE.Group();
 
   // Soft circular ground shadow at y = 0
@@ -232,7 +261,7 @@ function createKaelisGLBRig(template) {
   let skel = null; // per-instance 14-bone skeletal rig (null => static fallback clone)
   function attachTemplate(tpl) {
     if (!tpl || modelAttached) return;
-    const base = getSkinnedBase(tpl);
+    const base = getSkinnedBase(tpl, profile);
     if (base) {
       skel = cloneSkinnedInstance(base);
       body.add(skel.root);
@@ -247,8 +276,9 @@ function createKaelisGLBRig(template) {
   if (template) attachTemplate(template);
 
   // Floating 3D golden & cyan sparks
-  const sparkMatGold = new THREE.MeshBasicMaterial({ color: 0xffdf73, transparent: true, opacity: 0.9 });
-  const sparkMatCyan = new THREE.MeshBasicMaterial({ color: 0x4ae8ff, transparent: true, opacity: 0.92 });
+  const sparkCols = profile.sparkColors || [0xffdf73, 0x4ae8ff];
+  const sparkMatGold = new THREE.MeshBasicMaterial({ color: sparkCols[0], transparent: true, opacity: 0.9 });
+  const sparkMatCyan = new THREE.MeshBasicMaterial({ color: sparkCols[1], transparent: true, opacity: 0.92 });
   const sparkGeo = new THREE.OctahedronGeometry(0.036, 0);
   const sparks = [];
   for (let i = 0; i < 6; i++) {
@@ -309,7 +339,7 @@ function createKaelisGLBRig(template) {
 
   /**
    * Advances the rig.
-   *  - Skeletal path (v0.7.0): bones are posed by evaluateKaelisPose; the outer body group stays
+   *  - Skeletal path (v0.7.1): bones are posed by evaluateKaelisPose; the outer body group stays
    *    unscaled, so the old whole-mesh squash/stretch wobble is gone.
    *  - mode "profile": intro wrench flourish, then looping lively idle.
    *  - mode "battle": compact idle loop + wrench throw while throwProgress is within 0..1.
@@ -330,24 +360,31 @@ function createKaelisGLBRig(template) {
           st.lastSpark = 0;
           burst();
         }
-        pose = evaluateKaelisPose(skel, st.animT, { mode: "profilePreview", showcaseYaw: false });
+        pose = evaluateChampionPose(skel, st.animT, { mode: "profilePreview", showcaseYaw: false }, profile);
         if (pose.sparkBurst > st.lastSpark + 0.3) burst();
         st.lastSpark = Math.max(st.lastSpark, pose.sparkBurst);
         st.heroYaw = pose.rootYaw - 0.06;
       } else {
-        pose = evaluateKaelisPose(skel, t, {
+        pose = evaluateChampionPose(skel, t, {
           mode: "idle",
           throwProgress: frozen ? -1 : throwProgress,
-        });
+        }, profile);
         st.heroYaw = 0;
       }
       body.scale.set(1, 1, 1);
       body.position.set(0, 0, 0);
       body.rotation.set(0, 0, 0);
       const knee = pose.kneeBend || 0;
-      const sScale = 1 - knee * 0.12;
+      let sScale = 1 - knee * 0.12;
+      let shadowOpacity = 0.95;
+      if (profile.floating) {
+        // Hovering: shadow stays on the pedestal and softens as she floats higher
+        const lift = pose.lift || 0;
+        sScale *= 1 - Math.min(0.3, lift * 0.9);
+        shadowOpacity = Math.max(0.45, 0.9 - lift * 1.2);
+      }
       shadow.scale.set(sScale, sScale, 1);
-      shadow.material.opacity = 0.95;
+      shadow.material.opacity = shadowOpacity;
       updateSparksAndTint(t, dt, frozen);
       st.lastPose = pose;
       return;
@@ -454,7 +491,9 @@ function makeRenderer(canvas, alpha = true) {
 }
 
 // ---------------------------------------------------------------- Character Info 360° stage
-export function mountKaelisStage(canvas, opts = {}) {
+export function mountChampionStage(canvas, championId = "kaelis-gearhart", opts = {}) {
+  const profile = getChampionRigProfile(championId);
+  if (!profile) return null;
   if (!isRig3DAvailable() || !canvas) return null;
   let renderer;
   try {
@@ -465,10 +504,10 @@ export function mountKaelisStage(canvas, opts = {}) {
   }
   const scene = new THREE.Scene();
   addStudioLights(scene);
-  const rig = createKaelisGLBRig(glbTemplate);
+  const rig = createChampionGLBRig(templateFor(championId), profile);
   scene.add(rig.root);
-  if (!glbTemplate) {
-    preloadKaelisGLB().then((tpl) => {
+  if (!templateFor(championId)) {
+    preloadChampionGLB(championId).then((tpl) => {
       if (tpl && state.alive) rig.attachTemplate(tpl);
     });
   }
@@ -566,7 +605,7 @@ export function mountKaelisStage(canvas, opts = {}) {
       }
     }
 
-    // v0.7.0: the skeletal intro wrench flourish plays once on open; afterwards the lively idle
+    // v0.7.1: the skeletal intro wrench flourish plays once on open; afterwards the lively idle
     // loops continuously (a tap on the model replays the flourish). Static fallback keeps the old hop.
     if (t > state.nextFlourish && rig.isLoaded() && !rig.isSkeletal()) {
       rig.flourish();
@@ -604,15 +643,27 @@ export function mountKaelisStage(canvas, opts = {}) {
   return api;
 }
 
+export function mountKaelisStage(canvas, opts = {}) {
+  return mountChampionStage(canvas, "kaelis-gearhart", opts);
+}
+
+export function drawKaelisBattle3D(ctx, x, feetY, size, timeSec, opts = {}) {
+  return drawChampionBattle3D(ctx, "kaelis-gearhart", x, feetY, size, timeSec, opts);
+}
+
 // ---------------------------------------------------------------- shared offscreen battle renderer
-let off = null;
-function getOffscreen() {
-  if (off) {
-    if (glbTemplate && !off.rig.isLoaded()) off.rig.attachTemplate(glbTemplate);
-    return off;
+const offscreens = new Map(); // champion id -> offscreen renderer + rig
+function getOffscreen(championId = "kaelis-gearhart") {
+  const profile = getChampionRigProfile(championId);
+  if (!profile) return null;
+  const existing = offscreens.get(championId);
+  if (existing) {
+    const tpl = templateFor(championId);
+    if (tpl && !existing.rig.isLoaded()) existing.rig.attachTemplate(tpl);
+    return existing;
   }
   if (!isRig3DAvailable()) return null;
-  preloadKaelisGLB();
+  preloadChampionGLB(championId);
   const canvas = document.createElement("canvas");
   canvas.width = 220;
   canvas.height = 220;
@@ -627,14 +678,17 @@ function getOffscreen() {
   renderer.setSize(220, 220, false);
   const scene = new THREE.Scene();
   addStudioLights(scene);
-  const rig = createKaelisGLBRig(glbTemplate);
+  const rig = createChampionGLBRig(templateFor(championId), profile);
   scene.add(rig.root);
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
   const vfov = (camera.fov * Math.PI) / 180;
-  const dist = 2.02 / (2 * Math.tan(vfov / 2));
-  camera.position.set(0, 1.02, dist);
-  camera.lookAt(0, 0.92, 0);
-  off = { canvas, renderer, scene, rig, camera, frozenTimes: new Map() };
+  // Floating champions sit higher and are wider (staff + tail), so frame a bit more room.
+  const frameH = profile.floating ? 2.24 : 2.02;
+  const dist = frameH / (2 * Math.tan(vfov / 2));
+  camera.position.set(0, profile.floating ? 1.08 : 1.02, dist);
+  camera.lookAt(0, profile.floating ? 0.98 : 0.92, 0);
+  const off = { canvas, renderer, scene, rig, camera, frozenTimes: new Map() };
+  offscreens.set(championId, off);
   return off;
 }
 
@@ -642,8 +696,8 @@ function getOffscreen() {
  * Renders Kaelis's live 3D .glb model offscreen and blits it onto the 2D battle canvas.
  * Returns false while the .glb is still loading so the caller gracefully falls back to her sprite sheet.
  */
-export function drawKaelisBattle3D(ctx, x, feetY, size, timeSec, opts = {}) {
-  const o = getOffscreen();
+export function drawChampionBattle3D(ctx, championId, x, feetY, size, timeSec, opts = {}) {
+  const o = getOffscreen(championId);
   if (!o || !o.rig.isLoaded()) return false;
   const { phaseOffset = 0, aimAngle = -Math.PI / 2, throwProgress = -1, frozen = false, key = "k" } = opts;
   const aimDx = Math.cos(aimAngle);
@@ -666,7 +720,10 @@ export function drawKaelisBattle3D(ctx, x, feetY, size, timeSec, opts = {}) {
 
 // Kick off background preload right away if WebGL & GLTFLoader are ready
 if (typeof window !== "undefined") {
-  const kick = () => { if (isRig3DAvailable()) preloadKaelisGLB(); };
+  const kick = () => {
+    if (!isRig3DAvailable()) return;
+    for (const id of Object.keys(CHAMPION_RIG_PROFILES)) preloadChampionGLB(id);
+  };
   if (document.readyState === "complete") kick();
   else window.addEventListener("load", kick, { once: true });
 }

@@ -1,8 +1,8 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.7.0";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.7.0";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.7.0";
-import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.7.0";
-import { drawKaelisBattle3D } from "./rig3d.js?v=0.7.0";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.7.1";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.7.1";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.7.1";
+import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.7.1";
+import { drawChampionBattle3D, has3DChampionRig } from "./rig3d.js?v=0.7.1";
 import {
   ROWS,
   COLS,
@@ -16,7 +16,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.7.0";
+} from "./engine.js?v=0.7.1";
 
 const imageCache = new Map();
 
@@ -67,7 +67,7 @@ export class GameRenderer {
     this._arenaBgImg = new Image();
     this._arenaBgReady = false;
     this._arenaBgImg.onload = () => { this._arenaBgReady = true; this._bgCacheKey = ""; };
-    this._arenaBgImg.src = "assets/ui/bg-arena-forge.jpg?v=0.7.0";
+    this._arenaBgImg.src = "assets/ui/bg-arena-forge.jpg?v=0.7.1";
   }
 
   // v0.6.4: True 1:1 square 5x3 battle tiles shared by rendering, track hugging & hit-testing
@@ -188,7 +188,7 @@ export class GameRenderer {
     this.draw(match, uiState);
   }
 
-  // v0.7.0: Pre-render Matte Clay-3D sunlit meadow & sculpted outer diorama scenery to an offscreen canvas for 60fps
+  // v0.7.1: Pre-render Matte Clay-3D sunlit meadow & sculpted outer diorama scenery to an offscreen canvas for 60fps
   ensureBgCache(modeId) {
     const w = this.width;
     const h = this.height;
@@ -200,7 +200,7 @@ export class GameRenderer {
     const c = off.getContext("2d");
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    // v0.7.0: Floor-to-ceiling 3D sculpted arcane fortress arena backdrop
+    // v0.7.1: Floor-to-ceiling 3D sculpted arcane fortress arena backdrop
     if (this._arenaBgReady && this._arenaBgImg && this._arenaBgImg.naturalWidth > 0) {
       const iw = this._arenaBgImg.naturalWidth;
       const ih = this._arenaBgImg.naturalHeight;
@@ -698,7 +698,7 @@ export class GameRenderer {
     return { x: vp.x + nx * vp.w, y: vp.y + ny * vp.h };
   }
 
-  // v0.7.0: Matte Clay-3D Carved Cobblestone Monster Path with Raised Stone Curbs
+  // v0.7.1: Matte Clay-3D Carved Cobblestone Monster Path with Raised Stone Curbs
   drawPolylineTrack(ctx, trackPts, vp, time, drawExit) {
     const pts = trackPts.map((p) => this.vpToPx(p.x, p.y, vp));
     const scale = Math.min(vp.w, vp.h);
@@ -831,7 +831,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  // v0.7.0: Sculpted Matte Clay-3D Stone Portal Archway
+  // v0.7.1: Sculpted Matte Clay-3D Stone Portal Archway
   drawPortal(ctx, x, y, color, label, rad = 13, time = 0) {
     ctx.save();
     const bw = rad * 1.5;
@@ -914,7 +914,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  // v0.7.0: Sculpted Matte Clay-3D Beveled Sandstone 5x3 Battle Board
+  // v0.7.1: Sculpted Matte Clay-3D Beveled Sandstone 5x3 Battle Board
   drawBoard(ctx, engine, vp, uiState) {
     const b = engine.boardBounds;
     const bx = vp.x + b.left * vp.w;
@@ -1479,11 +1479,11 @@ export class GameRenderer {
       ctx.shadowBlur = 10 * snap;
     }
 
-    // v0.7.0: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
-    // v0.7.0: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
+    // v0.7.1: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
+    // v0.7.1: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
     let drew3d = false;
-    if (isBaseKaelis) {
-      drew3d = drawKaelisBattle3D(ctx, 0, feetY, spriteSize, engine.time, {
+    if (has3DChampionRig(u.id)) {
+      drew3d = drawChampionBattle3D(ctx, u.id, 0, feetY, spriteSize, engine.time, {
         phaseOffset: idlePhase / (Math.PI * 2),
         aimAngle: ang,
         throwProgress: throwing ? tt : -1,
