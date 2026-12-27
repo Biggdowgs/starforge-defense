@@ -1,10 +1,10 @@
-// ==================== v0.6.17: REAL TEXTURED 3D .GLB — KAELIS GEARHART ====================
+// ==================== v0.6.18: REAL TEXTURED 3D .GLB — KAELIS GEARHART ====================
 // Loads Kaelis Gearhart's sculpted matte-3D .glb model via vendored Three.js + GLTFLoader,
 // with 60fps squash-and-stretch breathing, idle weight-shift, 3D sparks, interactive 360°
 // drag-to-spin + tap flourish in Character Info, and shared offscreen WebGL rendering on
 // the 5x3 Battle board (graceful sprite-sheet fallback only while the .glb is loading).
 
-const ASSET_V = "?v=0.6.17";
+const ASSET_V = "?v=0.6.18";
 const MODEL_URL = "assets/models/kaelis-gearhart.glb" + ASSET_V;
 
 let THREE = null;

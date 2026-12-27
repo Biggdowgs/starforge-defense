@@ -1,8 +1,8 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.17";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.17";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.17";
-import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.6.17";
-import { drawKaelisBattle3D } from "./rig3d.js?v=0.6.17";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.6.18";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.6.18";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.6.18";
+import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.6.18";
+import { drawKaelisBattle3D } from "./rig3d.js?v=0.6.18";
 import {
   ROWS,
   COLS,
@@ -16,7 +16,7 @@ import {
   COOP_BOT_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.6.17";
+} from "./engine.js?v=0.6.18";
 
 const imageCache = new Map();
 
@@ -184,7 +184,7 @@ export class GameRenderer {
     this.draw(match, uiState);
   }
 
-  // v0.6.17: Pre-render Matte Clay-3D sunlit meadow & sculpted outer diorama scenery to an offscreen canvas for 60fps
+  // v0.6.18: Pre-render Matte Clay-3D sunlit meadow & sculpted outer diorama scenery to an offscreen canvas for 60fps
   ensureBgCache(modeId) {
     const w = this.width;
     const h = this.height;
@@ -676,7 +676,7 @@ export class GameRenderer {
     return { x: vp.x + nx * vp.w, y: vp.y + ny * vp.h };
   }
 
-  // v0.6.17: Matte Clay-3D Carved Cobblestone Monster Path with Raised Stone Curbs
+  // v0.6.18: Matte Clay-3D Carved Cobblestone Monster Path with Raised Stone Curbs
   drawPolylineTrack(ctx, trackPts, vp, time, drawExit) {
     const pts = trackPts.map((p) => this.vpToPx(p.x, p.y, vp));
     const scale = Math.min(vp.w, vp.h);
@@ -809,7 +809,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  // v0.6.17: Sculpted Matte Clay-3D Stone Portal Archway
+  // v0.6.18: Sculpted Matte Clay-3D Stone Portal Archway
   drawPortal(ctx, x, y, color, label, rad = 13, time = 0) {
     ctx.save();
     const bw = rad * 1.5;
@@ -892,7 +892,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  // v0.6.17: Sculpted Matte Clay-3D Beveled Sandstone 5x3 Battle Board
+  // v0.6.18: Sculpted Matte Clay-3D Beveled Sandstone 5x3 Battle Board
   drawBoard(ctx, engine, vp, uiState) {
     const b = engine.boardBounds;
     const bx = vp.x + b.left * vp.w;
@@ -1457,8 +1457,8 @@ export class GameRenderer {
       ctx.shadowBlur = 10 * snap;
     }
 
-    // v0.6.17: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
-    // v0.6.17: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
+    // v0.6.18: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
+    // v0.6.18: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
     let drew3d = false;
     if (isBaseKaelis) {
       drew3d = drawKaelisBattle3D(ctx, 0, feetY, spriteSize, engine.time, {
