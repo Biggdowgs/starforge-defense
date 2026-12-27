@@ -1,10 +1,14 @@
-// ==================== v0.6.18: REAL TEXTURED 3D .GLB — KAELIS GEARHART ====================
-// Loads Kaelis Gearhart's sculpted matte-3D .glb model via vendored Three.js + GLTFLoader,
-// with 60fps squash-and-stretch breathing, idle weight-shift, 3D sparks, interactive 360°
-// drag-to-spin + tap flourish in Character Info, and shared offscreen WebGL rendering on
-// the 5x3 Battle board (graceful sprite-sheet fallback only while the .glb is loading).
+// ==================== v0.6.19: 14-BONE SKELETAL RIG — KAELIS GEARHART ====================
+// Loads Kaelis Gearhart's sculpted matte-3D TRELLIS 2C .glb model via vendored Three.js +
+// GLTFLoader and binds it to the 14-bone THREE.SkinnedMesh skeleton from ./kaelisRig.js.
+// Character Info: intro wrench flourish on open, then a looping weight-shift / knee-bounce /
+// chest-breathing / wrench-bob idle, with interactive 360° drag-to-spin + tap flourish.
+// Battle board: compact skeletal idle + upper-body / wrench throw on every attack, rendered
+// through a shared offscreen WebGL canvas (sprite-sheet fallback only while the .glb loads).
 
-const ASSET_V = "?v=0.6.18";
+import { BONE_DEFS, buildSkinnedKaelis, evaluateKaelisPose } from "./kaelisRig.js?v=0.6.19";
+
+const ASSET_V = "?v=0.6.19";
 const MODEL_URL = "assets/models/kaelis-gearhart.glb" + ASSET_V;
 
 let THREE = null;
@@ -112,6 +116,64 @@ export function preloadKaelisGLB() {
   return glbPromise;
 }
 
+// ---------------------------------------------------------------- v0.6.19 skinned base cache
+// One cached base skinned rig built from the untouched GLB template. Every on-screen instance
+// gets its own cloned bone hierarchy + its own THREE.Skeleton (geometry & textures are shared,
+// since skin attributes are static), so no two meshes ever share a mutated skeleton.
+let skinnedBase = null;
+let skinnedBaseFailed = false;
+
+function getSkinnedBase(template) {
+  if (skinnedBase || skinnedBaseFailed || !template) return skinnedBase;
+  try {
+    const built = buildSkinnedKaelis(template, THREE);
+    if (!built.meshes.length || built.boneList.length !== BONE_DEFS.length) {
+      throw new Error("unexpected skinned rig: meshes=" + built.meshes.length + " bones=" + built.boneList.length);
+    }
+    skinnedBase = built;
+  } catch (e) {
+    console.warn("[rig3d] Could not build Kaelis skeletal rig, using static model:", e);
+    skinnedBaseFailed = true;
+  }
+  return skinnedBase;
+}
+
+function cloneSkinnedInstance(base) {
+  const root = base.root.clone(true);
+  const boneList = BONE_DEFS.map((d) => root.getObjectByName(d.name));
+  const bones = {};
+  BONE_DEFS.forEach((d, i) => { bones[d.name] = boneList[i]; });
+  root.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(boneList);
+  const meshes = [];
+  const tintables = [];
+  root.traverse((obj) => {
+    if (!obj.isSkinnedMesh) return;
+    obj.material = Array.isArray(obj.material) ? obj.material.map((m) => m.clone()) : obj.material.clone();
+    // Fresh skeleton per instance; keep the base bind matrix (identity bind pose).
+    obj.bind(skeleton, obj.bindMatrix);
+    obj.frustumCulled = false;
+    meshes.push(obj);
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of mats) {
+      tintables.push({
+        m,
+        color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+        emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
+      });
+    }
+  });
+  return {
+    root,
+    skeleton,
+    bones,
+    boneList,
+    meshes,
+    baseHipsPos: boneList[0].position.clone(),
+    tintables,
+  };
+}
+
 function cloneKaelisModel(template) {
   const clone = template.clone(true);
   const tintables = [];
@@ -167,11 +229,19 @@ function createKaelisGLBRig(template) {
 
   let tintables = [];
   let modelAttached = false;
+  let skel = null; // per-instance 14-bone skeletal rig (null => static fallback clone)
   function attachTemplate(tpl) {
     if (!tpl || modelAttached) return;
-    const built = cloneKaelisModel(tpl);
-    body.add(built.model);
-    tintables = built.tintables;
+    const base = getSkinnedBase(tpl);
+    if (base) {
+      skel = cloneSkinnedInstance(base);
+      body.add(skel.root);
+      tintables = skel.tintables;
+    } else {
+      const built = cloneKaelisModel(tpl);
+      body.add(built.model);
+      tintables = built.tintables;
+    }
     modelAttached = true;
   }
   if (template) attachTemplate(template);
@@ -200,21 +270,90 @@ function createKaelisGLBRig(template) {
     lastT: -1,
     frozenMix: 0,
     _wasFrozen: false,
+    animT: 0,       // profile skeletal clock (restarted by a tap flourish)
+    lastSpark: 0,
   };
 
   function burst() {
     for (const s of sparks) s.burst = 1.0;
   }
 
+  function updateSparksAndTint(t, dt, frozen) {
+    st.frozenMix += ((frozen ? 1 : 0) - st.frozenMix) * Math.min(1, dt * 8);
+    for (let i = 0; i < sparks.length; i++) {
+      const s = sparks[i];
+      s.burst = Math.max(0, s.burst - dt * 1.6);
+      const a = s.a + t * s.sp;
+      const rr = s.r + s.burst * 0.34;
+      s.mesh.position.set(
+        Math.cos(a) * rr,
+        s.y + Math.sin(t * 1.7 + s.ph) * 0.08 + s.burst * 0.2,
+        Math.sin(a) * rr * 0.8
+      );
+      s.mesh.rotation.z = t * (i % 2 ? 1.5 : -1.2);
+      s.mesh.rotation.y = t * 0.8;
+      const sc = (0.72 + 0.28 * Math.sin(t * 3 + s.ph)) * (1 + s.burst * 1.15);
+      s.mesh.scale.setScalar(frozen ? sc * 0.7 : sc);
+    }
+    const fm = st.frozenMix;
+    if (fm > 0.001 || st._wasFrozen) {
+      const ice = new THREE.Color(0x9fdcff);
+      const iceE = new THREE.Color(0x38bdf8);
+      for (const tb of tintables) {
+        if (tb.m.color) tb.m.color.copy(tb.color).lerp(ice, fm * 0.55);
+        if (tb.m.emissive) tb.m.emissive.copy(tb.emissive).lerp(iceE, fm * 0.6);
+      }
+      st._wasFrozen = fm > 0.001;
+    }
+  }
+
+  /**
+   * Advances the rig.
+   *  - Skeletal path (v0.6.19): bones are posed by evaluateKaelisPose; the outer body group stays
+   *    unscaled, so the old whole-mesh squash/stretch wobble is gone.
+   *  - mode "profile": intro wrench flourish, then looping lively idle.
+   *  - mode "battle": compact idle loop + wrench throw while throwProgress is within 0..1.
+   */
   function update(t, opts = {}) {
-    const { frozen = false, throwProgress = -1 } = opts;
+    const { frozen = false, throwProgress = -1, mode = "battle" } = opts;
     const dt = st.lastT < 0 ? 0.016 : Math.min(0.08, Math.max(0.001, t - st.lastT));
     st.lastT = t;
 
-    st.frozenMix += ((frozen ? 1 : 0) - st.frozenMix) * Math.min(1, dt * 8);
+    if (skel) {
+      let pose;
+      if (mode === "profile") {
+        if (!frozen) st.animT += dt;
+        if (st.flourishT >= 0) {
+          // Tap flourish: replay the intro wrench swing from the top.
+          st.animT = 0;
+          st.flourishT = -1;
+          st.lastSpark = 0;
+          burst();
+        }
+        pose = evaluateKaelisPose(skel, st.animT, { mode: "profilePreview", showcaseYaw: false });
+        if (pose.sparkBurst > st.lastSpark + 0.3) burst();
+        st.lastSpark = Math.max(st.lastSpark, pose.sparkBurst);
+        st.heroYaw = pose.rootYaw - 0.06;
+      } else {
+        pose = evaluateKaelisPose(skel, t, {
+          mode: "idle",
+          throwProgress: frozen ? -1 : throwProgress,
+        });
+        st.heroYaw = 0;
+      }
+      body.scale.set(1, 1, 1);
+      body.position.set(0, 0, 0);
+      body.rotation.set(0, 0, 0);
+      const knee = pose.kneeBend || 0;
+      const sScale = 1 - knee * 0.12;
+      shadow.scale.set(sScale, sScale, 1);
+      shadow.material.opacity = 0.95;
+      updateSparksAndTint(t, dt, frozen);
+      st.lastPose = pose;
+      return;
+    }
 
-    // Flourish (cheerful hop + 360 spin + squash/stretch landing)
-    let fl = 0;
+    // ---------------- static fallback (only if the skeletal rig could not be built) ----------------
     let hop = 0;
     let flSpin = 0;
     if (st.flourishT >= 0 && !frozen) {
@@ -223,13 +362,11 @@ function createKaelisGLBRig(template) {
       if (p >= 1) {
         st.flourishT = -1;
       } else {
-        fl = Math.sin(p * Math.PI);
         hop = Math.sin(p * Math.PI) * 0.24;
-        flSpin = (1 - Math.cos(p * Math.PI)) * Math.PI; // smooth 0 -> 2*PI
+        flSpin = (1 - Math.cos(p * Math.PI)) * Math.PI;
       }
     }
 
-    // Attack throw-lunge (wind-up back -> snappy forward throw -> settle)
     let lungeZ = 0;
     let lungePitch = 0;
     let lungeSquash = 0;
@@ -251,53 +388,21 @@ function createKaelisGLBRig(template) {
       }
     }
 
-    // Volume-preserving squash & stretch breathing anchored at feet (y = 0)
     const breath = frozen ? 0 : Math.sin(t * 2.5) * 0.024;
-    const hopStretch = hop * 0.28;
-    const sy = 1 + breath + hopStretch + lungeSquash;
+    const sy = 1 + breath + hop * 0.28 + lungeSquash;
     const sxz = 1 / Math.sqrt(Math.max(0.75, sy));
     body.scale.set(sxz, sy, sxz);
     body.position.set(0, hop, lungeZ);
 
-    // Subtle autonomous weight-shift & look-around sway
     const shift = frozen ? 0 : Math.sin(t * 1.25);
     body.rotation.z = shift * 0.026;
     body.rotation.x = lungePitch + (frozen ? 0 : Math.sin(t * 1.7) * 0.014);
     body.rotation.y = flSpin + (frozen ? 0 : Math.sin(t * 0.85) * 0.075);
 
-    // Dynamic ground shadow responds to hop & breath
     const sScale = 1 - hop * 0.85 + (sy - 1) * 0.5;
     shadow.scale.set(sScale, sScale, 1);
     shadow.material.opacity = Math.max(0.25, 0.95 - hop * 0.9);
-
-    // 3D orbiting sparks
-    for (let i = 0; i < sparks.length; i++) {
-      const s = sparks[i];
-      s.burst = Math.max(0, s.burst - dt * 1.6);
-      const a = s.a + t * s.sp;
-      const rr = s.r + s.burst * 0.34;
-      s.mesh.position.set(
-        Math.cos(a) * rr,
-        s.y + Math.sin(t * 1.7 + s.ph) * 0.08 + s.burst * 0.2,
-        Math.sin(a) * rr * 0.8
-      );
-      s.mesh.rotation.z = t * (i % 2 ? 1.5 : -1.2);
-      s.mesh.rotation.y = t * 0.8;
-      const sc = (0.72 + 0.28 * Math.sin(t * 3 + s.ph)) * (1 + s.burst * 1.15);
-      s.mesh.scale.setScalar(frozen ? sc * 0.7 : sc);
-    }
-
-    // Frozen ice tint in battle
-    const fm = st.frozenMix;
-    if (fm > 0.001 || st._wasFrozen) {
-      const ice = new THREE.Color(0x9fdcff);
-      const iceE = new THREE.Color(0x38bdf8);
-      for (const tb of tintables) {
-        if (tb.m.color) tb.m.color.copy(tb.color).lerp(ice, fm * 0.55);
-        if (tb.m.emissive) tb.m.emissive.copy(tb.emissive).lerp(iceE, fm * 0.6);
-      }
-      st._wasFrozen = fm > 0.001;
-    }
+    updateSparksAndTint(t, dt, frozen);
   }
 
   return {
@@ -305,6 +410,11 @@ function createKaelisGLBRig(template) {
     body,
     attachTemplate,
     isLoaded() { return modelAttached; },
+    isSkeletal() { return Boolean(skel); },
+    boneCount() { return skel ? skel.boneList.length : 0; },
+    heroYaw() { return st.heroYaw || 0; },
+    debugRig() { return skel; },
+    animTime() { return st.animT; },
     update,
     flourish() { if (st.flourishT < 0) { st.flourishT = 0; burst(); } },
     triggerThrowFx() { burst(); },
@@ -456,13 +566,15 @@ export function mountKaelisStage(canvas, opts = {}) {
       }
     }
 
-    if (t > state.nextFlourish && rig.isLoaded()) {
+    // v0.6.19: the skeletal intro wrench flourish plays once on open; afterwards the lively idle
+    // loops continuously (a tap on the model replays the flourish). Static fallback keeps the old hop.
+    if (t > state.nextFlourish && rig.isLoaded() && !rig.isSkeletal()) {
       rig.flourish();
       state.nextFlourish = t + 7.0;
     }
 
-    rig.root.rotation.y = state.yaw;
-    rig.update(t, {});
+    rig.update(t, { mode: "profile" });
+    rig.root.rotation.y = state.yaw + rig.heroYaw();
     renderer.render(scene, camera);
   }
   state.raf = requestAnimationFrame(frame);
@@ -471,6 +583,10 @@ export function mountKaelisStage(canvas, opts = {}) {
     setYaw(rad) { state.yaw = rad; state.vel = 0; state.releasedAt = 1e9; },
     getYaw() { return state.yaw; },
     isLoaded() { return rig.isLoaded(); },
+    isSkeletal() { return rig.isSkeletal(); },
+    boneCount() { return rig.boneCount(); },
+    animTime() { return rig.animTime(); },
+    debugRig() { return rig.debugRig(); },
     flourish() { rig.flourish(); },
     canvas,
     destroy() {
@@ -541,7 +657,7 @@ export function drawKaelisBattle3D(ctx, x, feetY, size, timeSec, opts = {}) {
     o.frozenTimes.delete(key);
   }
   rig.root.rotation.y = 0.16 - aimYaw;
-  rig.update(t, { frozen, throwProgress: frozen ? -1 : throwProgress });
+  rig.update(t, { mode: "battle", frozen, throwProgress: frozen ? -1 : throwProgress });
   o.renderer.render(o.scene, o.camera);
   const draw = size * 1.18;
   ctx.drawImage(o.canvas, x - draw / 2, feetY - draw * 0.91, draw, draw);
