@@ -1,4 +1,4 @@
-// ==================== v0.7.1: CHAMPION 3D RIG PROFILES ====================
+// ==================== v0.7.2: CHAMPION 3D RIG PROFILES ====================
 // Shared 14-bone THREE.SkinnedMesh pipeline for every true-3D .glb Champion.
 // Kaelis Gearhart keeps her hand-tuned weights + poses from ./kaelisRig.js.
 // Ember Scout (4A Floating Kitsune Flame-Staff) gets her own region weights
@@ -7,7 +7,7 @@
 // To add a future 3D Champion: add a profile here (model url, skin function or
 // "kaelis" weights, pose function, floating flag) and register its id in rig3d.js.
 
-import { BONE_DEFS, buildSkinnedKaelis, evaluateKaelisPose } from "./kaelisRig.js?v=0.7.1";
+import { BONE_DEFS, buildSkinnedKaelis, evaluateKaelisPose } from "./kaelisRig.js?v=0.7.2";
 
 export { BONE_DEFS };
 

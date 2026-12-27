@@ -1,8 +1,9 @@
-import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.7.1";
-import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.7.1";
-import { consumeBattleMotionImpulse } from "./live25d.js?v=0.7.1";
-import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.7.1";
-import { drawChampionBattle3D, has3DChampionRig } from "./rig3d.js?v=0.7.1";
+import { CHAMPION_MAP, TRANSCENDENT_MODES, UTILITY_COOLDOWNS, getChampionSprite, getChampionBattleSprite } from "./data.js?v=0.7.2";
+import { drawEnemyCreature, getEnemyKind, getMobSpriteTop, getMobSpriteSize, getMobSpriteKey, getBossSpriteImage } from "./enemyArt.js?v=0.7.2";
+import { consumeBattleMotionImpulse } from "./live25d.js?v=0.7.2";
+import { drawSpriteSheetFrame, preloadSpriteSheets } from "./spritesheets.js?v=0.7.2";
+import { drawChampionBattle3D, has3DChampionRig } from "./rig3d.js?v=0.7.2";
+import { Arena3D, PEDESTAL_TOP_Y, ROAD_TOP_Y } from "./arena3d.js?v=0.7.2";
 import {
   ROWS,
   COLS,
@@ -14,9 +15,13 @@ import {
   COOP_BOT_BOARD,
   COOP_TOP_TRACK,
   COOP_BOT_TRACK,
+  PVP_AI_BOARD,
+  PVP_PLAYER_BOARD,
+  PVP_AI_TRACK,
+  PVP_PLAYER_TRACK,
   getTrackPosition,
   getTileCenter,
-} from "./engine.js?v=0.7.1";
+} from "./engine.js?v=0.7.2";
 
 const imageCache = new Map();
 
@@ -53,7 +58,12 @@ export class GameRenderer {
     this._lastSpringT = 0;
     this._frameDt = 1 / 60;
     this._frameMotion = { ix: 0, iy: 0, tiltX: 0, tiltY: 0, gyroFresh: false, impulseSeq: 0 };
-    if (typeof window !== "undefined") window.__battleRenderer = this;
+    const arenaCanvas = typeof document !== "undefined" ? document.getElementById("arena3d-canvas") : null;
+    this.arena3d = arenaCanvas ? new Arena3D(arenaCanvas) : null;
+    if (typeof window !== "undefined") {
+      window.__battleRenderer = this;
+      window.__arena3d = this.arena3d;
+    }
   }
 
   resize() {
@@ -67,54 +77,52 @@ export class GameRenderer {
     this._arenaBgImg = new Image();
     this._arenaBgReady = false;
     this._arenaBgImg.onload = () => { this._arenaBgReady = true; this._bgCacheKey = ""; };
-    this._arenaBgImg.src = "assets/ui/bg-arena-forge.jpg?v=0.7.1";
+    this._arenaBgImg.src = "assets/ui/bg-arena-forge.jpg?v=0.7.2";
+    if (this.arena3d) this.arena3d.resize(this.width, this.height, this.dpr);
   }
 
-  // v0.6.4: True 1:1 square 5x3 battle tiles shared by rendering, track hugging & hit-testing
-  getPlayerViewport(modeId) {
+  // v0.7.2: One isotropic square viewport for every mode (side = min(canvas w, h), centered).
+  // Engine arena coordinates are authored in this space, so tiles stay perfectly 1:1 square and
+  // portrait canvases gain visible temple floor above and below the square.
+  getArenaViewport() {
     const w = this.width;
     const h = this.height;
-    const soloSquareAspect = (SOLO_BOARD_BOUNDS.width / COLS) / (SOLO_BOARD_BOUNDS.height / ROWS);
-    if (modeId === "pvp") {
-      const vpTop = PVP_PLAYER_VIEWPORT.top * h;
-      const vpH = PVP_PLAYER_VIEWPORT.height * h;
-      const availW = w * 0.92;
-      const availH = vpH * 0.92;
-      const vw = Math.min(availW, availH / soloSquareAspect);
-      const vh = vw * soloSquareAspect;
-      return { x: (w - vw) * 0.5, y: vpTop + (vpH - vh) * 0.5, w: vw, h: vh };
-    }
-    if (modeId === "coop") {
-      const coopSquareAspect = (COOP_BOT_BOARD.width / COLS) / (COOP_BOT_BOARD.height / ROWS);
-      const availW = w * 0.92;
-      const availH = h * 0.92;
-      const vw = Math.min(availW, availH / coopSquareAspect);
-      const vh = vw * coopSquareAspect;
-      return { x: (w - vw) * 0.5, y: (h - vh) * 0.52, w: vw, h: vh };
-    }
-    const availW = w * 0.92;
-    const availH = h * 0.88;
-    const vw = Math.min(availW, availH / soloSquareAspect);
-    const vh = vw * soloSquareAspect;
-    return { x: (w - vw) * 0.5, y: (h - vh) * 0.5, w: vw, h: vh };
+    const s = Math.min(w, h);
+    return { x: (w - s) * 0.5, y: (h - s) * 0.5, w: s, h: s };
+  }
+
+  getPlayerViewport(modeId) {
+    void modeId;
+    return this.getArenaViewport();
   }
 
   getAiViewport() {
-    const w = this.width;
-    const h = this.height;
-    const soloSquareAspect = (SOLO_BOARD_BOUNDS.width / COLS) / (SOLO_BOARD_BOUNDS.height / ROWS);
-    const vpTop = PVP_AI_VIEWPORT.top * h;
-    const vpH = PVP_AI_VIEWPORT.height * h;
-    const availW = w * 0.90;
-    const availH = vpH * 0.90;
-    const vw = Math.min(availW, availH / soloSquareAspect);
-    const vh = vw * soloSquareAspect;
-    return { x: (w - vw) * 0.5, y: vpTop + (vpH - vh) * 0.54, w: vw, h: vh };
+    return this.getArenaViewport();
   }
 
-  getPlayerBoardPixelRect(modeId) {
-    const vp = this.getPlayerViewport(modeId);
-    const b = modeId === "coop" ? COOP_BOT_BOARD : SOLO_BOARD_BOUNDS;
+  _boardBoundsFor(modeId, isAi) {
+    if (isAi) return modeId === "pvp" ? PVP_AI_BOARD : modeId === "coop" ? COOP_TOP_BOARD : null;
+    return modeId === "coop" ? COOP_BOT_BOARD : modeId === "pvp" ? PVP_PLAYER_BOARD : SOLO_BOARD_BOUNDS;
+  }
+
+  _projectBoardPixelRect(b, vp) {
+    if (!b) return null;
+    if (this.arena3d && this.arena3d.ok) {
+      const corners = [
+        this.arena3d.worldToScreen(b.left, b.top, PEDESTAL_TOP_Y),
+        this.arena3d.worldToScreen(b.left + b.width, b.top, PEDESTAL_TOP_Y),
+        this.arena3d.worldToScreen(b.left + b.width, b.top + b.height, PEDESTAL_TOP_Y),
+        this.arena3d.worldToScreen(b.left, b.top + b.height, PEDESTAL_TOP_Y),
+      ];
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of corners) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+    }
     return {
       x: vp.x + b.left * vp.w,
       y: vp.y + b.top * vp.h,
@@ -123,62 +131,88 @@ export class GameRenderer {
     };
   }
 
+  _raycastBoardTile(px, py, b, vp) {
+    if (!b) return -1;
+    if (this.arena3d && this.arena3d.ok) {
+      const w = this.arena3d.screenToWorld(px, py, PEDESTAL_TOP_Y);
+      if (!w) return -1;
+      if (w.x < b.left || w.x > b.left + b.width || w.y < b.top || w.y > b.top + b.height) return -1;
+      const c = Math.min(COLS - 1, Math.max(0, Math.floor(((w.x - b.left) / b.width) * COLS)));
+      const r = Math.min(ROWS - 1, Math.max(0, Math.floor(((w.y - b.top) / b.height) * ROWS)));
+      return r * COLS + c;
+    }
+    const rect = { x: vp.x + b.left * vp.w, y: vp.y + b.top * vp.h, w: b.width * vp.w, h: b.height * vp.h };
+    if (px < rect.x || px > rect.x + rect.w || py < rect.y || py > rect.y + rect.h) return -1;
+    const c = Math.min(COLS - 1, Math.max(0, Math.floor(((px - rect.x) / rect.w) * COLS)));
+    const r = Math.min(ROWS - 1, Math.max(0, Math.floor(((py - rect.y) / rect.h) * ROWS)));
+    return r * COLS + c;
+  }
+
+  traceTileQuad(ctx, b, r, c, inset = 0.05, height = PEDESTAL_TOP_Y) {
+    const cw = b.width / COLS;
+    const ch = b.height / ROWS;
+    const x0 = b.left + (c + inset) * cw;
+    const x1 = b.left + (c + 1 - inset) * cw;
+    const y0 = b.top + (r + inset) * ch;
+    const y1 = b.top + (r + 1 - inset) * ch;
+    const p0 = this.vpToPx(x0, y0, this.getArenaViewport(), height);
+    const p1 = this.vpToPx(x1, y0, this.getArenaViewport(), height);
+    const p2 = this.vpToPx(x1, y1, this.getArenaViewport(), height);
+    const p3 = this.vpToPx(x0, y1, this.getArenaViewport(), height);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y);
+    ctx.closePath();
+    return { p0, p1, p2, p3, cx: (p0.x + p1.x + p2.x + p3.x) * 0.25, cy: (p0.y + p1.y + p2.y + p3.y) * 0.25 };
+  }
+
+  getPlayerBoardPixelRect(modeId) {
+    if (this.arena3d && this.arena3d.ok) this.arena3d.setMode(modeId);
+    return this._projectBoardPixelRect(this._boardBoundsFor(modeId, false), this.getPlayerViewport(modeId));
+  }
+
   hitTestTile(px, py, modeId = 'blitz') {
-    const rect = this.getPlayerBoardPixelRect(modeId);
-    if (px < rect.x || px > rect.x + rect.w || py < rect.y || py > rect.y + rect.h) return -1;
-    const c = Math.min(COLS - 1, Math.max(0, Math.floor(((px - rect.x) / rect.w) * COLS)));
-    const r = Math.min(ROWS - 1, Math.max(0, Math.floor(((py - rect.y) / rect.h) * ROWS)));
-    return r * COLS + c;
+    if (this.arena3d && this.arena3d.ok) this.arena3d.setMode(modeId);
+    return this._raycastBoardTile(px, py, this._boardBoundsFor(modeId, false), this.getPlayerViewport(modeId));
   }
 
-  // v0.6.9: Pixel rect of the Rival (PvP) / Partner (Co-op) top 5x3 board; null in Solo.
   getAiBoardPixelRect(modeId) {
-    if (modeId === "pvp") {
-      const vp = this.getAiViewport();
-      const b = SOLO_BOARD_BOUNDS;
-      return { x: vp.x + b.left * vp.w, y: vp.y + b.top * vp.h, w: b.width * vp.w, h: b.height * vp.h };
-    }
-    if (modeId === "coop") {
-      const vp = this.getPlayerViewport("coop");
-      const b = COOP_TOP_BOARD;
-      return { x: vp.x + b.left * vp.w, y: vp.y + b.top * vp.h, w: b.width * vp.w, h: b.height * vp.h };
-    }
-    return null;
+    const b = this._boardBoundsFor(modeId, true);
+    if (!b) return null;
+    if (this.arena3d && this.arena3d.ok) this.arena3d.setMode(modeId);
+    return this._projectBoardPixelRect(b, this.getAiViewport());
   }
 
-  // v0.6.9: Hit-test the read-only Rival / Partner board (returns tile index or -1).
   hitTestAiTile(px, py, modeId = 'blitz') {
-    const rect = this.getAiBoardPixelRect(modeId);
-    if (!rect) return -1;
-    if (px < rect.x || px > rect.x + rect.w || py < rect.y || py > rect.y + rect.h) return -1;
-    const c = Math.min(COLS - 1, Math.max(0, Math.floor(((px - rect.x) / rect.w) * COLS)));
-    const r = Math.min(ROWS - 1, Math.max(0, Math.floor(((py - rect.y) / rect.h) * ROWS)));
-    return r * COLS + c;
+    const b = this._boardBoundsFor(modeId, true);
+    if (!b) return -1;
+    if (this.arena3d && this.arena3d.ok) this.arena3d.setMode(modeId);
+    return this._raycastBoardTile(px, py, b, this.getAiViewport());
   }
 
-  // v0.6.9: Subtle selection ring around the inspected Rival / Partner tile.
+  // v0.7.2: 3D perspective selection quad around the inspected Rival / Partner tile.
   drawAiInspectHighlight(ctx, match, uiState) {
     if (!uiState || !(uiState.inspectAiIdx >= 0) || !match.ai) return;
-    const rect = this.getAiBoardPixelRect(match.modeId);
-    if (!rect) return;
+    const b = this._boardBoundsFor(match.modeId, true);
+    if (!b) return;
     const idx = uiState.inspectAiIdx;
-    const cw = rect.w / COLS, ch = rect.h / ROWS;
     const c = idx % COLS, rr = Math.floor(idx / COLS);
-    const x = rect.x + c * cw, y = rect.y + rr * ch;
     const coop = match.modeId === "coop";
     const col = coop ? "52, 211, 153" : "251, 113, 133";
     const pulse = 0.65 + 0.35 * Math.sin(performance.now() / 220);
     ctx.save();
     ctx.shadowColor = "rgba(" + col + ", 0.95)";
     ctx.shadowBlur = 10 + 6 * pulse;
-    ctx.strokeStyle = "rgba(" + col + ", " + (0.75 + 0.25 * pulse).toFixed(3) + ")";
+    ctx.strokeStyle = "rgba(" + col + ", " + (0.78 + 0.22 * pulse).toFixed(3) + ")";
     ctx.lineWidth = 3;
-    this.roundRect(ctx, x + 2, y + 2, cw - 4, ch - 4, 7);
+    this.traceTileQuad(ctx, b, rr, c, 0.04, PEDESTAL_TOP_Y + 0.02);
     ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
     ctx.lineWidth = 1.2;
-    this.roundRect(ctx, x + 5, y + 5, cw - 10, ch - 10, 5);
+    this.traceTileQuad(ctx, b, rr, c, 0.09, PEDESTAL_TOP_Y + 0.02);
     ctx.stroke();
     ctx.restore();
   }
@@ -188,7 +222,7 @@ export class GameRenderer {
     this.draw(match, uiState);
   }
 
-  // v0.7.1: Pre-render Matte Clay-3D sunlit meadow & sculpted outer diorama scenery to an offscreen canvas for 60fps
+  // v0.7.2: Pre-render Matte Clay-3D sunlit meadow & sculpted outer diorama scenery to an offscreen canvas for 60fps
   ensureBgCache(modeId) {
     const w = this.width;
     const h = this.height;
@@ -200,7 +234,7 @@ export class GameRenderer {
     const c = off.getContext("2d");
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    // v0.7.1: Floor-to-ceiling 3D sculpted arcane fortress arena backdrop
+    // v0.7.2: Floor-to-ceiling 3D sculpted arcane fortress arena backdrop
     if (this._arenaBgReady && this._arenaBgImg && this._arenaBgImg.naturalWidth > 0) {
       const iw = this._arenaBgImg.naturalWidth;
       const ih = this._arenaBgImg.naturalHeight;
@@ -525,14 +559,16 @@ export class GameRenderer {
         ctx.globalAlpha = 1;
       }
     }
-    // drifting golden meadow motes
-    for (let k = 0; k < 10; k++) {
+    // v0.7.2: drifting warm ember motes rising from the forge lava channels
+    for (let k = 0; k < 16; k++) {
       const sp = 0.035 + (k % 4) * 0.012;
       const fx = ((k * 0.173 + t * sp) % 1.1) - 0.05;
-      const fy = 0.08 + ((k * 0.37) % 0.86) + Math.sin(t * 0.9 + k) * 0.025;
-      const a = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.4 + k * 1.9));
+      const fy = 1.05 - (((k * 0.37) + t * (0.05 + (k % 3) * 0.02)) % 1.1);
+      const a = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(t * 2.4 + k * 1.9));
       ctx.globalAlpha = a;
-      ctx.fillStyle = "#fef9c3";
+      ctx.fillStyle = k % 3 === 0 ? "#fdba74" : "#fb923c";
+      ctx.shadowColor = "#f97316";
+      ctx.shadowBlur = 5;
       ctx.beginPath();
       ctx.arc(fx * w, fy * h, 1.6 + (k % 3) * 0.5, 0, Math.PI * 2);
       ctx.fill();
@@ -540,6 +576,145 @@ export class GameRenderer {
     ctx.globalAlpha = 1;
     ctx.restore();
     void match;
+  }
+
+
+  // Live FX layered over the painted AAA arena plates: brazier flicker, rising embers,
+  // and marching chevron pulses along the monster roads. Positions are in 390x728 plate pixels.
+  drawPaintedArenaFx(ctx, match, timeSec) {
+    const mode = match.modeId === "pvp" ? "pvp" : match.modeId === "coop" ? "coop" : "solo";
+    const sx = this.width / 390;
+    const sy = this.height / 728;
+    const t = timeSec || 0;
+    const braziers = {
+      solo: [
+        [66.8, 115.1, 11], [323.1, 113.6, 11],
+        [20.1, 223.4, 13], [368.8, 223.0, 13],
+        [12.6, 531.2, 18], [372.6, 532.5, 18],
+      ],
+      pvp: [
+        [72.6, 103.3, 9], [316.5, 103.2, 9],
+        [68.4, 148.6, 10], [321.3, 148.5, 10],
+        [19.3, 196.0, 12], [370.3, 195.8, 12],
+        [24.6, 258.6, 12], [365.2, 258.1, 12],
+        [12.5, 347.0, 14], [377.6, 346.9, 14],
+        [8.0, 496.0, 10], [382.0, 496.0, 10],
+        [18.4, 642.4, 18], [370.0, 641.6, 18],
+      ],
+      coop: [
+        [74.1, 116.9, 12], [319.0, 116.6, 12],
+        [23.4, 271.7, 14], [364.1, 278.3, 14],
+        [15.1, 361.3, 13], [372.0, 366.0, 12],
+        [16.5, 643.5, 18], [374.9, 621.8, 18],
+      ],
+    }[mode];
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < braziers.length; i++) {
+      const [bx, by, br] = braziers[i];
+      const x = bx * sx;
+      const y = by * sy;
+      const flick = 0.55 + 0.28 * Math.sin(t * 8.4 + i * 1.7) + 0.17 * Math.sin(t * 13.1 + i * 0.9);
+      const rad = br * sx * (1.15 + 0.12 * flick);
+      const g = ctx.createRadialGradient(x, y, 1, x, y, rad);
+      g.addColorStop(0, "rgba(255, 214, 140," + (0.22 * flick).toFixed(3) + ")");
+      g.addColorStop(0.35, "rgba(249, 115, 22," + (0.16 * flick).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(249, 115, 22, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+
+      // tiny sparks lifting off the flame
+      for (let s = 0; s < 3; s++) {
+        const life = (t * (0.55 + s * 0.12) + i * 0.37 + s * 0.29) % 1;
+        const px = x + Math.sin(t * 3.1 + i + s * 2.2) * (3 + s) * sx;
+        const py = y - life * (16 + br * 0.45) * sy;
+        const a = (1 - life) * 0.75 * flick;
+        ctx.fillStyle = "rgba(255, 186, 92," + a.toFixed(3) + ")";
+        ctx.beginPath();
+        ctx.arc(px, py, (1.1 + (s % 2) * 0.5) * sx, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // gently rising warm ember motes along the temple walls
+    for (let k = 0; k < 18; k++) {
+      const side = k % 2 === 0 ? 0.045 : 0.955;
+      const drift = Math.sin(t * 0.7 + k * 1.3) * 0.018;
+      const fy = 1.02 - ((k * 0.137 + t * (0.035 + (k % 4) * 0.008)) % 1.08);
+      const fx = side + drift;
+      const a = 0.18 + 0.42 * (0.5 + 0.5 * Math.sin(t * 2.2 + k * 1.7));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = k % 3 === 0 ? "#fdba74" : "#fb923c";
+      ctx.beginPath();
+      ctx.arc(fx * this.width, fy * this.height, (1.3 + (k % 3) * 0.45) * sx, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    this.drawPaintedTrackChevrons(ctx, match, t);
+  }
+
+  drawPaintedTrackChevrons(ctx, match, t) {
+    if (!this.arena3d || !this.arena3d.ok) return;
+    const mode = match.modeId === "pvp" ? "pvp" : match.modeId === "coop" ? "coop" : "solo";
+    const tracks = mode === "pvp"
+      ? [PVP_PLAYER_TRACK, PVP_AI_TRACK]
+      : mode === "coop"
+        ? [COOP_BOT_TRACK, COOP_TOP_TRACK]
+        : [TRACK_POINTS];
+    const project = (pt) => this.arena3d.worldToScreen(pt.x, pt.y, ROAD_TOP_Y);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let ti = 0; ti < tracks.length; ti++) {
+      const pts = tracks[ti].map(project);
+      const segs = [];
+      let total = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const dx = pts[i + 1].x - pts[i].x;
+        const dy = pts[i + 1].y - pts[i].y;
+        const len = Math.hypot(dx, dy);
+        segs.push({ a: pts[i], b: pts[i + 1], dx, dy, len, start: total });
+        total += len;
+      }
+      if (total < 8) continue;
+      const spacing = 34;
+      const count = Math.max(2, Math.floor(total / spacing));
+      for (let n = 0; n < count; n++) {
+        const dist = ((n + 0.5) / count) * total;
+        let seg = segs[segs.length - 1];
+        for (let i = 0; i < segs.length; i++) {
+          if (dist <= segs[i].start + segs[i].len) { seg = segs[i]; break; }
+        }
+        const u = seg.len > 0 ? (dist - seg.start) / seg.len : 0;
+        const x = seg.a.x + seg.dx * u;
+        const y = seg.a.y + seg.dy * u;
+        if (x < -8 || y < -8 || x > this.width + 8 || y > this.height + 8) continue;
+        const ang = Math.atan2(seg.dy, seg.dx);
+        const wave = 0.5 + 0.5 * Math.sin(t * 3.6 - n * 0.85 - ti * 1.4);
+        const alpha = 0.10 + 0.38 * wave;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        ctx.strokeStyle = mode === "pvp"
+          ? "rgba(125, 211, 252," + alpha.toFixed(3) + ")"
+          : "rgba(250, 204, 110," + alpha.toFixed(3) + ")";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-4.2, -3.4);
+        ctx.lineTo(2.4, 0);
+        ctx.lineTo(-4.2, 3.4);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
   }
 
   draw(match, uiState) {
@@ -553,10 +728,17 @@ export class GameRenderer {
     const h = this.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Draw cached 2.5D cartoon meadow & diorama scenery
-    const bgCanvas = this.ensureBgCache(match.modeId);
-    ctx.drawImage(bgCanvas, 0, 0, w, h);
-    this.drawLivingScenery(ctx, match); // v0.6.12: swaying leaves, bobbing flowers, twinkling crystals & drifting motes
+    if (this.arena3d && this.arena3d.ok) {
+      // Unified 3D Three.js Battleground renders behind our transparent 2D gameplay canvas
+      this.arena3d.render(match.modeId, now / 1000);
+      if (this.arena3d.plateForMode && this.arena3d.plateForMode(match.modeId)) {
+        this.drawPaintedArenaFx(ctx, match, now / 1000);
+      }
+    } else {
+      const bgCanvas = this.ensureBgCache(match.modeId);
+      ctx.drawImage(bgCanvas, 0, 0, w, h);
+      this.drawLivingScenery(ctx, match);
+    }
 
     if (match.modeId === "pvp") {
       this.drawPvp(ctx, match, uiState);
@@ -585,20 +767,45 @@ export class GameRenderer {
     const aiHearts = '❤️'.repeat(match.ai.lives) + '🖤'.repeat(Math.max(0, 3 - match.ai.lives));
     this.drawTopPill(ctx, w * 0.5, 13, match.aiLabel + '  •  SP ' + Math.floor(match.ai.sp) + '  •  ' + aiHearts, '#f43f5e');
 
-    // Split-screen VS divider
-    const divY = (PVP_AI_VIEWPORT.height + 0.01) * h;
+    // v0.7.2: center battle divider between the mirrored tracks, with live HP / wave pills
+    const divY = (this.arena3d && this.arena3d.ok) ? this.arena3d.worldToScreen(0.5, 0.3821, 0.24).y : (aiVp.y + 0.3821 * aiVp.h);
     ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(10, divY);
-    ctx.lineTo(w - 10, divY);
-    ctx.strokeStyle = "rgba(245, 185, 66, 0.55)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    const dg = ctx.createLinearGradient(10, 0, w - 10, 0);
+    dg.addColorStop(0, "rgba(184, 138, 56, 0)");
+    dg.addColorStop(0.2, "rgba(226, 184, 92, 0.85)");
+    dg.addColorStop(0.8, "rgba(226, 184, 92, 0.85)");
+    dg.addColorStop(1, "rgba(184, 138, 56, 0)");
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.fillRect(10, divY - 1, w - 20, 5);
+    ctx.fillStyle = dg;
+    ctx.fillRect(10, divY - 1.5, w - 20, 3);
+    ctx.shadowColor = "rgba(249, 115, 22, 0.8)";
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = "rgba(249, 115, 22, 0.35)";
+    ctx.fillRect(10, divY + 1.5, w - 20, 1.2);
+    ctx.shadowBlur = 0;
+    const pill = (cx, text, accent) => {
+      ctx.font = "800 9.5px sans-serif";
+      const tw = ctx.measureText(text).width + 16;
+      ctx.fillStyle = "rgba(10, 12, 18, 0.9)";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.3;
+      this.roundRect(ctx, cx - tw / 2, divY - 9, tw, 18, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, cx, divY + 0.5);
+    };
+    const hearts = (n) => "\u2665".repeat(Math.max(0, n)) + "\u2661".repeat(Math.max(0, 3 - n));
+    pill(w * 0.22, "RIVAL " + hearts(match.ai.lives), "#fb7185");
+    pill(w * 0.78, "YOU " + hearts(match.player.lives) + "  W" + match.player.wave, "#34d399");
     ctx.beginPath();
     ctx.arc(w * 0.5, divY, 13, 0, Math.PI * 2);
-    ctx.fillStyle = "#111624";
+    ctx.fillStyle = "#11141c";
     ctx.fill();
-    ctx.strokeStyle = "#f5b942";
+    ctx.strokeStyle = "#e2b85c";
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = "#fde047";
@@ -613,21 +820,13 @@ export class GameRenderer {
     const w = this.width;
     const vp = this.getPlayerViewport("coop");
 
-    // Draw top & bottom tracks converging into the Shared Center Lane
-    this.drawPolylineTrack(ctx, COOP_TOP_TRACK, vp, match.ai.time, false);
-    this.drawPolylineTrack(ctx, COOP_BOT_TRACK, vp, match.player.time, true);
+    // v0.7.2 sideways T: both lanes enter off-screen on the left, meet at the center-left junction,
+    // and share the middle corridor to the right-edge Home Base gate.
+    if (!(this.arena3d && this.arena3d.ok)) {
+      this.drawPolylineTrack(ctx, COOP_TOP_TRACK, vp, match.ai.time, false, { spawn: "top" });
+      this.drawPolylineTrack(ctx, COOP_BOT_TRACK, vp, match.player.time, true, { spawn: "bottom", homeFacing: "right" });
+    }
 
-    // Shared Center Lane label
-    ctx.save();
-    ctx.font = "800 9px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(253, 224, 71, 0.85)";
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.7)";
-    ctx.lineWidth = 2.4;
-    const laneY = vp.y + 0.455 * vp.h - 14;
-    ctx.strokeText("━━━ SHARED CO-OP BOSS LANE ━━━", w * 0.5, laneY);
-    ctx.fillText("━━━ SHARED CO-OP BOSS LANE ━━━", w * 0.5, laneY);
-    ctx.restore();
 
     // Top AI Partner board & bottom Player board
     this.drawBoard(ctx, match.ai, vp, null);
@@ -673,7 +872,13 @@ export class GameRenderer {
   }
 
   drawEngineInViewport(ctx, engine, vp, uiState, interactive) {
-    this.drawPolylineTrack(ctx, engine.trackPoints, vp, engine.time, true);
+    if (!(this.arena3d && this.arena3d.ok)) {
+      const side = engine.side || "solo";
+      const trackOpts = side === "pvp-ai"
+        ? { spawn: "top", homeFacing: "up" }
+        : { spawn: "bottom", homeFacing: "down" };
+      this.drawPolylineTrack(ctx, engine.trackPoints, vp, engine.time, true, trackOpts);
+    }
     this.drawBoard(ctx, engine, vp, interactive ? uiState : null);
     this.drawLinks(ctx, engine, vp);
     this.drawUnits(ctx, engine, vp, interactive ? uiState : null);
@@ -694,228 +899,375 @@ export class GameRenderer {
     return { bx, by, bw, bh, cellW: bw / COLS, cellH: bh / ROWS };
   }
 
-  vpToPx(nx, ny, vp) {
-    return { x: vp.x + nx * vp.w, y: vp.y + ny * vp.h };
+  vpToPx(nx, ny, vp, height = PEDESTAL_TOP_Y) {
+    if (this.arena3d && this.arena3d.ok) {
+      return this.arena3d.worldToScreen(nx, ny, height);
+    }
+    return { x: vp.x + nx * vp.w, y: vp.y + ny * vp.h, scale: 1, pxPerUnit: vp.w };
   }
 
-  // v0.7.1: Matte Clay-3D Carved Cobblestone Monster Path with Raised Stone Curbs
-  drawPolylineTrack(ctx, trackPts, vp, time, drawExit) {
+  // ==================== v0.7.2: 2.5D OBSIDIAN & ANTIQUE-BRASS TEMPLE ARENA ====================
+
+  // Build a pixel polyline with rounded corners.
+  roundedTrackPath(ctx, pts, radius) {
+    ctx.beginPath();
+    if (pts.length < 2) return;
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p = pts[i], a = pts[i - 1], b = pts[i + 1];
+      const d1 = Math.hypot(p.x - a.x, p.y - a.y), d2 = Math.hypot(b.x - p.x, b.y - p.y);
+      const r = Math.min(radius, d1 * 0.5, d2 * 0.5);
+      ctx.arcTo(p.x, p.y, b.x, b.y, r);
+    }
+    ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+  }
+
+  // Sample points evenly along a pixel polyline (for flagstones / chevrons).
+  samplePolyline(pts, spacing, offset) {
+    const out = [];
+    let carry = offset;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 1e-3) continue;
+      const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+      for (let d = carry; d < len; d += spacing) {
+        out.push({ x: a.x + ux * d, y: a.y + uy * d, ux, uy, seg: i, d, len });
+      }
+      carry = carry - len;
+      while (carry < 0) carry += spacing;
+    }
+    return out;
+  }
+
+  // v0.7.2: Sunken carved obsidian monster track with beveled antique-brass curbing.
+  // opts: { spawn: "top"|"bottom"|"none", home: "emerald"|"none", homeFacing: "down"|"up"|"right" }
+  drawPolylineTrack(ctx, trackPts, vp, time, drawExit, opts = {}) {
     const pts = trackPts.map((p) => this.vpToPx(p.x, p.y, vp));
-    const scale = Math.min(vp.w, vp.h);
-    const roadW = Math.max(16, Math.min(26, scale * 0.064));
-    const curbW = Math.max(3.5, Math.min(5.2, scale * 0.013));
-    const lipH = Math.max(3.5, Math.min(5.5, scale * 0.013));
+    if (pts.length < 2) return;
+    const roadW = 24;
+    const curbW = 4.5;
+    const cornerR = 22;
     ctx.save();
-    ctx.lineCap = "round";
+    ctx.lineCap = "butt";
     ctx.lineJoin = "round";
 
-    const tracePath = (ox, oy) => {
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x + ox, pts[0].y + oy);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x + ox, pts[i].y + oy);
-    };
-
-    // 1. Soft meadow ambient contact shadow beneath the stone curbs
-    tracePath(2, lipH + 3);
-    ctx.strokeStyle = "rgba(32, 54, 18, 0.34)";
-    ctx.lineWidth = roadW + curbW * 2 + 6;
+    // 1. Warm lava-lit outer shadow where the curb meets the temple floor
+    this.roundedTrackPath(ctx, pts, cornerR);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.lineWidth = roadW + curbW * 2 + 7;
+    ctx.stroke();
+    this.roundedTrackPath(ctx, pts, cornerR);
+    ctx.strokeStyle = "rgba(234, 88, 12, 0.16)";
+    ctx.lineWidth = roadW + curbW * 2 + 3;
     ctx.stroke();
 
-    // 2. Sculpted 3D extruded stone curb side-wall
-    tracePath(0, lipH * 0.85);
-    ctx.strokeStyle = "#5f5a52";
-    ctx.lineWidth = roadW + curbW * 2 + 2;
-    ctx.stroke();
-
-    // 3. Raised rounded matte-stone curb top surface
-    tracePath(0, 0);
-    ctx.strokeStyle = "#989186";
+    // 2. Beveled antique-brass curbing
+    const curbGrad = ctx.createLinearGradient(0, 0, this.width, 0);
+    curbGrad.addColorStop(0, "#6b4a1c");
+    curbGrad.addColorStop(0.35, "#c89a45");
+    curbGrad.addColorStop(0.6, "#f1d38a");
+    curbGrad.addColorStop(1, "#7a5520");
+    this.roundedTrackPath(ctx, pts, cornerR);
+    ctx.strokeStyle = curbGrad;
     ctx.lineWidth = roadW + curbW * 2;
     ctx.stroke();
-
-    // Subtle sunlit upper-left sheen on the raised stone curb
-    tracePath(-0.7, -1.1);
-    ctx.strokeStyle = "rgba(235, 230, 220, 0.45)";
-    ctx.lineWidth = roadW + curbW * 1.45;
+    // brass inner lip shadow
+    this.roundedTrackPath(ctx, pts, cornerR);
+    ctx.strokeStyle = "rgba(40, 24, 6, 0.75)";
+    ctx.lineWidth = roadW + 2.2;
     ctx.stroke();
 
-    // 4. Warm earthy mortar bed recessed inside the stone curbs
-    tracePath(0, 0);
-    ctx.strokeStyle = "#7a5838";
+    // 3. Sunken dark slate flagstone bed
+    this.roundedTrackPath(ctx, pts, cornerR);
+    ctx.strokeStyle = "#0c0e14";
     ctx.lineWidth = roadW;
     ctx.stroke();
-
-    // Warm sandy path core fill
-    ctx.strokeStyle = "#b88a58";
-    ctx.lineWidth = Math.max(10, roadW - 2.6);
+    this.roundedTrackPath(ctx, pts, cornerR);
+    ctx.strokeStyle = "#1b1f29";
+    ctx.lineWidth = roadW - 3;
     ctx.stroke();
 
-    // 5. Individual Matte Clay Cobblestone Pavers along each path segment
-    const cobblePalette = ["#dfba85", "#d4aa72", "#e6c693", "#caa06a", "#dbb37c"];
-    const step = Math.max(10, roadW * 0.56);
-    for (let i = 0; i < pts.length - 1; i++) {
-      const ax = pts[i].x, ay = pts[i].y;
-      const bx = pts[i + 1].x, by = pts[i + 1].y;
-      const segLen = Math.hypot(bx - ax, by - ay);
-      if (segLen < 6) continue;
-      const ux = (bx - ax) / segLen;
-      const uy = (by - ay) / segLen;
-      const nx = -uy, ny = ux;
-      const ang = Math.atan2(uy, ux);
-      const count = Math.floor(segLen / step);
-      for (let k = 0; k <= count; k++) {
-        const d = k * step + step * 0.35;
-        if (d > segLen - 4) break;
-        const cx0 = ax + ux * d;
-        const cy0 = ay + uy * d;
-        for (let row = 0; row < 2; row++) {
-          const seed = (i * 97 + k * 31 + row * 17) % 100;
-          const lateral = (row === 0 ? -0.25 : 0.25) * (roadW - 4) + ((seed % 5) - 2) * 0.45;
-          const alongShift = row === 1 ? step * 0.42 : 0;
-          const px = cx0 + nx * lateral + ux * alongShift;
-          const py = cy0 + ny * lateral + uy * alongShift;
-          const pw = step * (0.68 + (seed % 3) * 0.08);
-          const ph = (roadW - 5) * 0.42;
-          ctx.save();
-          ctx.translate(px, py);
-          ctx.rotate(ang);
-          ctx.fillStyle = "rgba(86, 56, 28, 0.42)";
-          this.roundRect(ctx, -pw * 0.5, -ph * 0.5 + 1.1, pw, ph, Math.min(3.5, ph * 0.42));
-          ctx.fill();
-          ctx.fillStyle = cobblePalette[seed % cobblePalette.length];
-          this.roundRect(ctx, -pw * 0.5, -ph * 0.5, pw, ph, Math.min(3.5, ph * 0.42));
-          ctx.fill();
-          ctx.fillStyle = "rgba(255, 248, 228, 0.36)";
-          this.roundRect(ctx, -pw * 0.42, -ph * 0.44, pw * 0.84, Math.max(1.2, ph * 0.32), 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      }
-    }
-
-    // 6. Subtle marching directional chevron pulses along the cobblestone track
-    ctx.lineWidth = 2.0;
-    const chevSpacing = 40;
-    const chevShift = (time * 18) % chevSpacing;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const ax = pts[i].x, ay = pts[i].y;
-      const bx = pts[i + 1].x, by = pts[i + 1].y;
-      const segLen = Math.hypot(bx - ax, by - ay);
-      if (segLen < 24) continue;
-      const ux = (bx - ax) / segLen;
-      const uy = (by - ay) / segLen;
-      const ang = Math.atan2(uy, ux);
-      for (let d = 14 + chevShift; d < segLen - 14; d += chevSpacing) {
-        const cx = ax + ux * d;
-        const cy = ay + uy * d;
-        const wave = 0.5 + 0.5 * Math.sin(time * 5.0 - (i * 3 + d / chevSpacing) * 1.1);
-        ctx.strokeStyle = "rgba(110, 68, 28, " + (0.28 + 0.42 * wave).toFixed(3) + ")";
+    // 4. Flagstone slabs + mortar cracks clipped to the sunken road
+    const stones = this.samplePolyline(pts, 15, 6);
+    for (let k = 0; k < stones.length; k++) {
+      const s = stones[k];
+      const ang = Math.atan2(s.uy, s.ux);
+      const nx = -s.uy, ny = s.ux;
+      for (let row = 0; row < 2; row++) {
+        const seed = (k * 53 + row * 29 + s.seg * 11) % 97;
+        const lateral = (row === 0 ? -0.24 : 0.24) * roadW + ((seed % 3) - 1) * 0.4;
+        const along = row === 1 ? 7 : 0;
+        if (s.d + along < 8 || s.len - (s.d + along) < 8) continue;
+        const px = s.x + nx * lateral + s.ux * along;
+        const py = s.y + ny * lateral + s.uy * along;
+        // keep stones inside the road band near corners: skip if too close to a corner vertex
+        const pw = 12.5 + (seed % 3);
+        const ph = roadW * 0.36;
         ctx.save();
-        ctx.translate(cx, cy);
+        ctx.translate(px, py);
         ctx.rotate(ang);
-        ctx.beginPath();
-        ctx.moveTo(-3.2, -3.2);
-        ctx.lineTo(2.4, 0);
-        ctx.lineTo(-3.2, 3.2);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+        this.roundRect(ctx, -pw / 2, -ph / 2 + 1, pw, ph, 2.2);
+        ctx.fill();
+        const g = ctx.createLinearGradient(0, -ph / 2, 0, ph / 2);
+        const tone = seed % 4;
+        g.addColorStop(0, tone === 0 ? "#343a48" : tone === 1 ? "#2d323e" : tone === 2 ? "#3a3f4d" : "#2a2f3a");
+        g.addColorStop(1, "#1a1d26");
+        ctx.fillStyle = g;
+        this.roundRect(ctx, -pw / 2, -ph / 2, pw, ph, 2.2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(120, 130, 150, 0.16)";
+        ctx.lineWidth = 0.7;
         ctx.stroke();
         ctx.restore();
       }
     }
 
-    const pRad = Math.max(12, Math.min(16, scale * 0.039));
-    this.drawPortal(ctx, pts[0].x, pts[0].y, "#38bdf8", "IN", pRad, time);
-    if (drawExit) {
+    // 5. Pulsing golden directional rune chevrons embedded in the stone
+    const chevSpacing = 38;
+    const shift = (time * 20) % chevSpacing;
+    const chevs = this.samplePolyline(pts, chevSpacing, 18 + shift);
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = "round";
+    for (let k = 0; k < chevs.length; k++) {
+      const c = chevs[k];
+      // skip chevrons that land too close to a corner
+      if (c.d < 12 || c.len - c.d < 12) continue;
+      const wave = 0.5 + 0.5 * Math.sin(time * 4.2 - (c.seg * 2 + c.d / chevSpacing) * 1.2);
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(Math.atan2(c.uy, c.ux));
+      ctx.shadowColor = "rgba(251, 191, 36, 0.9)";
+      ctx.shadowBlur = 4 + 5 * wave;
+      ctx.strokeStyle = "rgba(253, 224, 71, " + (0.45 + 0.5 * wave).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.moveTo(-3.6, -4.4);
+      ctx.lineTo(2.6, 0);
+      ctx.lineTo(-3.6, 4.4);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 6. Portals: spawn arch where the lane enters from off-screen, Home Base gate at the end
+    const spawn = opts.spawn || "none";
+    if (spawn !== "none") {
+      const x = pts[0].x;
+      const y = spawn === "top" ? 20 : this.height - 20;
+      this.drawStoneGate(ctx, x, y, "spawn", spawn === "top" ? "down" : "up", time);
+    }
+    if (drawExit && opts.home !== "none") {
       const last = pts[pts.length - 1];
-      this.drawPortal(ctx, last.x, last.y, "#fb7185", "EXIT", pRad, time);
+      this.drawStoneGate(ctx, last.x, last.y, "home", opts.homeFacing || "down", time);
+    }
+  }
+
+  // v0.7.2: Sculpted stone portal archway (spawn) / emerald-crystal Home Base gate.
+  // facing = direction monsters travel through it: "down" | "up" | "right"
+  drawStoneGate(ctx, x, y, kind, facing, time = 0) {
+    const home = kind === "home";
+    const glow = home ? "#34d399" : "#38bdf8";
+    const pulse = 0.5 + 0.5 * Math.sin(time * 3.0 + (home ? 1.3 : 0));
+    ctx.save();
+    ctx.translate(x, y);
+    if (facing === "right") ctx.rotate(Math.PI / 2);
+    else if (facing === "up") ctx.rotate(Math.PI);
+    // local space: gate faces downward travel; arch opening spans x, depth along y
+    const W = home ? 21 : 18;
+    const H = home ? 30 : 24;
+
+    // ground shadow
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.beginPath();
+    ctx.ellipse(2, H * 0.42, W * 1.35, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // outer glow
+    const og = ctx.createRadialGradient(0, 0, 2, 0, 0, W * 2.1);
+    og.addColorStop(0, home ? "rgba(52, 211, 153, " + (0.45 + 0.25 * pulse).toFixed(3) + ")" : "rgba(56, 189, 248, " + (0.38 + 0.22 * pulse).toFixed(3) + ")");
+    og.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = og;
+    ctx.beginPath();
+    ctx.arc(0, 0, W * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // stone arch body
+    const arch = () => {
+      ctx.beginPath();
+      ctx.moveTo(-W, H * 0.42);
+      ctx.lineTo(-W, -H * 0.12);
+      ctx.arc(0, -H * 0.12, W, Math.PI, 0, false);
+      ctx.lineTo(W, H * 0.42);
+      ctx.closePath();
+    };
+    const sg = ctx.createLinearGradient(-W, -H, W, H * 0.4);
+    sg.addColorStop(0, "#3b3f4b");
+    sg.addColorStop(0.5, "#252833");
+    sg.addColorStop(1, "#12141b");
+    arch();
+    ctx.fillStyle = sg;
+    ctx.fill();
+    ctx.strokeStyle = "#c89a45";
+    ctx.lineWidth = home ? 2.6 : 2.0;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 226, 150, 0.55)";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(-0.5, -H * 0.12, W - 2, Math.PI * 1.08, Math.PI * 1.6, false);
+    ctx.stroke();
+
+    // portal interior
+    const iw = W * 0.62;
+    ctx.beginPath();
+    ctx.moveTo(-iw, H * 0.36);
+    ctx.lineTo(-iw, -H * 0.1);
+    ctx.arc(0, -H * 0.1, iw, Math.PI, 0, false);
+    ctx.lineTo(iw, H * 0.36);
+    ctx.closePath();
+    const ig = ctx.createRadialGradient(0, 0, 1, 0, 0, iw * 1.6);
+    ig.addColorStop(0, "#ffffff");
+    ig.addColorStop(0.3, glow);
+    ig.addColorStop(0.8, home ? "#064e3b" : "#0c2a4a");
+    ig.addColorStop(1, "#05070c");
+    ctx.fillStyle = ig;
+    ctx.fill();
+
+    // swirling energy
+    ctx.save();
+    ctx.clip();
+    ctx.translate(0, 0);
+    ctx.rotate(time * (home ? -1.6 : 2.2));
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, iw * 0.7, iw * 0.35, 0, 0, Math.PI * 1.3);
+    ctx.stroke();
+    ctx.restore();
+
+    // brass base blocks
+    ctx.fillStyle = "#1a1c24";
+    ctx.fillRect(-W - 4, H * 0.36, 8, 7);
+    ctx.fillRect(W - 4, H * 0.36, 8, 7);
+    ctx.strokeStyle = "#b98a38";
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(-W - 4, H * 0.36, 8, 7);
+    ctx.strokeRect(W - 4, H * 0.36, 8, 7);
+
+    if (home) {
+      // faceted emerald crystal crowning the Home Base gate
+      const cy = -H * 0.12 - W - 5;
+      const cg = ctx.createRadialGradient(0, cy, 0, 0, cy, 14);
+      cg.addColorStop(0, "rgba(167, 243, 208, " + (0.7 + 0.3 * pulse).toFixed(3) + ")");
+      cg.addColorStop(1, "rgba(16, 185, 129, 0)");
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(0, cy, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, cy - 9);
+      ctx.lineTo(5, cy - 1);
+      ctx.lineTo(3, cy + 7);
+      ctx.lineTo(-3, cy + 7);
+      ctx.lineTo(-5, cy - 1);
+      ctx.closePath();
+      const kg = ctx.createLinearGradient(-5, cy - 9, 5, cy + 7);
+      kg.addColorStop(0, "#d1fae5");
+      kg.addColorStop(0.45, "#34d399");
+      kg.addColorStop(1, "#065f46");
+      ctx.fillStyle = kg;
+      ctx.fill();
+      ctx.strokeStyle = "#f1d38a";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      // small cyan crystal keystone on spawn arches
+      const cy = -H * 0.12 - W - 1;
+      ctx.beginPath();
+      ctx.moveTo(0, cy - 5);
+      ctx.lineTo(3.5, cy);
+      ctx.lineTo(0, cy + 5);
+      ctx.lineTo(-3.5, cy);
+      ctx.closePath();
+      ctx.fillStyle = "#7dd3fc";
+      ctx.fill();
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
     }
     ctx.restore();
   }
 
-  // v0.7.1: Sculpted Matte Clay-3D Stone Portal Archway
-  drawPortal(ctx, x, y, color, label, rad = 13, time = 0) {
+  drawCornerPillar(ctx, x, y, crystal, time, seed) {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.6 + seed * 1.7);
     ctx.save();
-    const bw = rad * 1.5;
-    const bh = rad * 1.38;
-
-    ctx.fillStyle = "rgba(30, 52, 18, 0.38)";
+    // shadow
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
     ctx.beginPath();
-    ctx.ellipse(x + 3, y + rad * 0.52, bw * 1.08, rad * 0.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 2, y + 8, 11, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.fillStyle = "#776e63";
-    this.roundRect(ctx, x - bw, y + rad * 0.14, bw * 2, rad * 0.44, 5);
+    // brass pillar base + shaft
+    const bg = ctx.createLinearGradient(x - 8, 0, x + 8, 0);
+    bg.addColorStop(0, "#5a3d14");
+    bg.addColorStop(0.4, "#d4a64f");
+    bg.addColorStop(0.6, "#f3d996");
+    bg.addColorStop(1, "#6b4a1c");
+    ctx.fillStyle = "#2a2118";
+    this.roundRect(ctx, x - 9, y + 1, 18, 9, 2.5);
     ctx.fill();
-    ctx.fillStyle = "#b4aa9c";
-    this.roundRect(ctx, x - bw, y + rad * 0.02, bw * 2, rad * 0.28, 5);
+    ctx.fillStyle = bg;
+    this.roundRect(ctx, x - 6.5, y - 9, 13, 14, 2.5);
     ctx.fill();
-
-    const archGrad = ctx.createLinearGradient(x - rad, y - bh, x + rad, y + rad * 0.3);
-    archGrad.addColorStop(0, "#cfc5b6");
-    archGrad.addColorStop(0.55, "#a69b8b");
-    archGrad.addColorStop(1, "#797064");
+    ctx.strokeStyle = "rgba(40, 24, 6, 0.8)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = bg;
+    this.roundRect(ctx, x - 8.5, y - 12, 17, 4.5, 1.8);
+    ctx.fill();
+    // crystal glow
+    const cols = {
+      cyan: ["#e0f2fe", "#38bdf8", "#075985", "56, 189, 248"],
+      emerald: ["#d1fae5", "#34d399", "#065f46", "52, 211, 153"],
+      amber: ["#fef3c7", "#fbbf24", "#92400e", "251, 191, 36"],
+    }[crystal] || ["#e0f2fe", "#38bdf8", "#075985", "56, 189, 248"];
+    const cy = y - 21;
+    const gg = ctx.createRadialGradient(x, cy, 0, x, cy, 16);
+    gg.addColorStop(0, "rgba(" + cols[3] + ", " + (0.55 + 0.35 * pulse).toFixed(3) + ")");
+    gg.addColorStop(1, "rgba(" + cols[3] + ", 0)");
+    ctx.fillStyle = gg;
     ctx.beginPath();
-    ctx.arc(x, y - bh * 0.16, rad * 1.18, Math.PI, 0, false);
-    ctx.lineTo(x + rad * 1.18, y + rad * 0.22);
-    ctx.lineTo(x - rad * 1.18, y + rad * 0.22);
+    ctx.arc(x, cy, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x, cy - 10);
+    ctx.lineTo(x + 5.2, cy - 2);
+    ctx.lineTo(x + 3.2, cy + 6);
+    ctx.lineTo(x - 3.2, cy + 6);
+    ctx.lineTo(x - 5.2, cy - 2);
     ctx.closePath();
-    ctx.fillStyle = archGrad;
+    const cg = ctx.createLinearGradient(x - 5, cy - 10, x + 5, cy + 6);
+    cg.addColorStop(0, cols[0]);
+    cg.addColorStop(0.5, cols[1]);
+    cg.addColorStop(1, cols[2]);
+    ctx.fillStyle = cg;
     ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(x - 0.8, y - bh * 0.19, rad * 1.02, Math.PI * 1.05, Math.PI * 1.68, false);
-    ctx.strokeStyle = "rgba(255, 250, 238, 0.58)";
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 0.8;
     ctx.stroke();
-
-    const vx = x;
-    const vy = y - bh * 0.06;
-    const vr = rad * 0.68;
-    const vg = ctx.createRadialGradient(vx, vy, 1, vx, vy, vr * 1.15);
-    vg.addColorStop(0, "#ffffff");
-    vg.addColorStop(0.32, color);
-    vg.addColorStop(0.78, "#29221c");
-    vg.addColorStop(1, "#1c1713");
     ctx.beginPath();
-    ctx.arc(vx, vy, vr, Math.PI, 0, false);
-    ctx.lineTo(vx + vr, y + rad * 0.16);
-    ctx.lineTo(vx - vr, y + rad * 0.16);
-    ctx.closePath();
-    ctx.fillStyle = vg;
-    ctx.fill();
-
-    ctx.save();
-    ctx.translate(vx, vy + 1);
-    ctx.rotate(time * 2.4);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.62)";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(0, 0, vr * 0.52, 0.2, 2.0);
+    ctx.moveTo(x, cy - 10);
+    ctx.lineTo(x, cy + 6);
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
     ctx.stroke();
-    ctx.restore();
-
-    const pillW = Math.max(24, rad * 2.1);
-    const pillH = 12.5;
-    const py = y + rad * 0.22;
-    ctx.fillStyle = "#1c2432";
-    this.roundRect(ctx, x - pillW / 2, py - pillH / 2 + 1.5, pillW, pillH, 5.5);
-    ctx.fill();
-    ctx.fillStyle = "#334155";
-    this.roundRect(ctx, x - pillW / 2, py - pillH / 2, pillW, pillH, 5.5);
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "900 7.5px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, x, py + 0.5);
     ctx.restore();
   }
 
-  // v0.7.1: Sculpted Matte Clay-3D Beveled Sandstone 5x3 Battle Board
+  // v0.7.2: Raised 2.5D 5x3 obsidian-and-brass platform carved into the temple floor.
   drawBoard(ctx, engine, vp, uiState) {
+    if (this.arena3d && this.arena3d.ok) {
+      this.drawBoard3DOverlays(ctx, engine, uiState);
+      return;
+    }
     const b = engine.boardBounds;
     const bx = vp.x + b.left * vp.w;
     const by = vp.y + b.top * vp.h;
@@ -923,106 +1275,255 @@ export class GameRenderer {
     const bh = b.height * vp.h;
     const cw = bw / COLS;
     const ch = bh / ROWS;
-    const wallH = Math.max(7, Math.min(11, Math.min(vp.w, vp.h) * 0.025));
-    const isRivalBoard = !uiState && engine.isAi && engine.isRival;
+    const isRivalBoard = engine.side === "pvp-ai";
+    const isAllyBoard = engine.side === "coop-ai";
+    const time = engine.time || 0;
+    const frame = 7;
+    const wallH = 18;
+    const fx = bx - frame, fy = by - frame, fw = bw + frame * 2, fh = bh + frame * 2;
 
     ctx.save();
-    ctx.fillStyle = "rgba(30, 50, 18, 0.36)";
-    this.roundRect(ctx, bx - 6, by + wallH + 3, bw + 16, bh + 12, 16);
+    // 1. Soft cast shadow on the temple floor
+    ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+    this.roundRect(ctx, fx - 6, fy + 10, fw + 14, fh + wallH + 8, 12);
+    ctx.fill();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+    this.roundRect(ctx, fx - 12, fy + 16, fw + 26, fh + wallH + 12, 16);
     ctx.fill();
 
-    const plinthGrad = ctx.createLinearGradient(bx, by + bh - 6, bx, by + bh + wallH + 7);
-    plinthGrad.addColorStop(0, isRivalBoard ? "#647082" : "#8d8376");
-    plinthGrad.addColorStop(0.55, isRivalBoard ? "#495363" : "#6c6358");
-    plinthGrad.addColorStop(1, isRivalBoard ? "#343c49" : "#4f4840");
-    ctx.fillStyle = plinthGrad;
-    this.roundRect(ctx, bx - 6, by + 2, bw + 12, bh + wallH + 5, 14);
+    // 2. Thick carved 3D front stone wall along the bottom edge
+    const wallTop = fy + fh - 4;
+    const wg = ctx.createLinearGradient(0, wallTop, 0, wallTop + wallH + 4);
+    wg.addColorStop(0, "#2c2f3a");
+    wg.addColorStop(0.35, "#1d2029");
+    wg.addColorStop(1, "#0b0c11");
+    ctx.fillStyle = wg;
+    ctx.beginPath();
+    ctx.moveTo(fx, wallTop);
+    ctx.lineTo(fx + fw, wallTop);
+    ctx.lineTo(fx + fw - 3, wallTop + wallH + 4);
+    ctx.lineTo(fx + 3, wallTop + wallH + 4);
+    ctx.closePath();
     ctx.fill();
+    // vertical carved block seams
+    ctx.save();
+    ctx.clip();
+    const blocks = 10;
+    for (let i = 1; i < blocks; i++) {
+      const sx = fx + (fw * i) / blocks;
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.65)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(sx, wallTop);
+      ctx.lineTo(sx - 0.6, wallTop + wallH + 4);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(150, 160, 180, 0.10)";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(sx + 1.4, wallTop + 1);
+      ctx.lineTo(sx + 0.8, wallTop + wallH + 3);
+      ctx.stroke();
+    }
+    // warm lava bounce-light along the base of the front wall
+    const lava = ctx.createLinearGradient(0, wallTop + wallH - 6, 0, wallTop + wallH + 4);
+    lava.addColorStop(0, "rgba(249, 115, 22, 0)");
+    lava.addColorStop(1, "rgba(249, 115, 22, 0.38)");
+    ctx.fillStyle = lava;
+    ctx.fillRect(fx, wallTop, fw, wallH + 4);
+    ctx.restore();
+    // antique-brass relief trim on the front wall
+    ctx.strokeStyle = "#b98a38";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(fx + 1, wallTop + 3);
+    ctx.lineTo(fx + fw - 1, wallTop + 3);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(243, 217, 150, 0.7)";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(fx + 1, wallTop + 1.8);
+    ctx.lineTo(fx + fw - 1, wallTop + 1.8);
+    ctx.stroke();
+    // brass studs
+    for (let i = 0; i < blocks; i++) {
+      const sx = fx + (fw * (i + 0.5)) / blocks;
+      ctx.fillStyle = "#e2b85c";
+      ctx.beginPath();
+      ctx.arc(sx, wallTop + wallH * 0.55, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(0,0,0,0.8)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(fx + 3, wallTop + wallH + 4);
+    ctx.lineTo(fx + fw - 3, wallTop + wallH + 4);
+    ctx.stroke();
 
-    ctx.fillStyle = isRivalBoard ? "#353e4d" : "#5e4a34";
-    this.roundRect(ctx, bx - 5, by - 5, bw + 10, bh + 10, 13);
+    // 3. Platform slab: dark obsidian frame with beveled antique-brass trim
+    const fg = ctx.createLinearGradient(fx, fy, fx, fy + fh);
+    fg.addColorStop(0, "#262a34");
+    fg.addColorStop(1, "#14161d");
+    ctx.fillStyle = fg;
+    this.roundRect(ctx, fx, fy, fw, fh, 8);
     ctx.fill();
-
-    ctx.strokeStyle = uiState ? "rgba(255, 240, 188, 0.55)" : "rgba(203, 213, 225, 0.32)";
-    ctx.lineWidth = uiState ? 2.2 : 1.6;
-    this.roundRect(ctx, bx - 5, by - 5, bw + 10, bh + 10, 13);
+    const brass = ctx.createLinearGradient(fx, fy, fx + fw, fy + fh);
+    brass.addColorStop(0, "#f1d38a");
+    brass.addColorStop(0.3, "#a8762c");
+    brass.addColorStop(0.55, "#e6c070");
+    brass.addColorStop(0.8, "#8a5f22");
+    brass.addColorStop(1, "#d9b061");
+    ctx.strokeStyle = brass;
+    ctx.lineWidth = 2.6;
+    this.roundRect(ctx, fx + 1.5, fy + 1.5, fw - 3, fh - 3, 7);
+    ctx.stroke();
+    ctx.strokeStyle = isRivalBoard ? "rgba(251, 113, 133, 0.55)" : isAllyBoard ? "rgba(52, 211, 153, 0.5)" : "rgba(0, 0, 0, 0.7)";
+    ctx.lineWidth = 1.2;
+    this.roundRect(ctx, bx - 1.5, by - 1.5, bw + 3, bh + 3, 3);
     ctx.stroke();
     ctx.restore();
 
     const activeDrag = uiState ? (uiState.dragFromIdx >= 0 ? uiState.dragFromIdx : uiState.selectedIdx) : -1;
-    const tileLip = Math.max(4.0, Math.min(6.4, ch * 0.105));
-    const tileRad = Math.max(6, Math.min(9.5, Math.min(cw, ch) * 0.15));
 
+    // 4. 15 recessed basalt tiles (exact 5x3 grid; cell boundaries == hit-test boundaries)
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const idx = r * COLS + c;
-        const pad = Math.max(2.2, Math.min(3.4, Math.min(cw, ch) * 0.052));
+        const pad = 2.4;
         const tx = bx + c * cw + pad;
         const ty = by + r * ch + pad;
         const tw = cw - pad * 2;
-        const th = ch - pad * 2 - tileLip * 0.72;
-
-        const isAlt = (r + c) % 2 === 0;
-        let topHi = isRivalBoard ? (isAlt ? "#dde3ec" : "#d0d7e3") : (isAlt ? "#f5dc95" : "#eed184");
-        let topLo = isRivalBoard ? (isAlt ? "#c0c8d6" : "#b2bccd") : (isAlt ? "#e4be6c" : "#dbb25e");
-        let lipCol = isRivalBoard ? (isAlt ? "#8691a4" : "#788396") : (isAlt ? "#b88e43" : "#aa8139");
-        let rimStroke = null;
-        let rimLw = 2.2;
-
-        if (engine.boardId === "apex-furnace" && r === 1 && c >= 1 && c <= 3) {
-          topHi = "#fed7aa"; topLo = "#f59e0b"; lipCol = "#b45309"; rimStroke = "rgba(251, 146, 60, 0.85)";
-        } else if (engine.boardId === "overclock-grid" && (r === 0 || r === 2) && (c === 0 || c === 4)) {
-          topHi = "#bae6fd"; topLo = "#38bdf8"; lipCol = "#0369a1"; rimStroke = "rgba(56, 189, 248, 0.85)";
-        }
+        const th = ch - pad * 2;
+        const unit = engine.grid[idx];
+        const occupied = !!unit;
 
         let dragAction = null;
         if (uiState) {
-          if (activeDrag >= 0) {
+          if (activeDrag >= 0 && activeDrag !== idx) {
             dragAction = engine.getMergeActionType ? engine.getMergeActionType(activeDrag, idx) : (engine.canMerge(activeDrag, idx) ? "merge" : null);
-          }
-          if (dragAction === "swap-star") {
-            topHi = "#f5d0fe"; topLo = "#c084fc"; lipCol = "#7e22ce"; rimStroke = "#e879f9"; rimLw = 2.6;
-          } else if (dragAction === "safe-up") {
-            topHi = "#fef08a"; topLo = "#f59e0b"; lipCol = "#b45309"; rimStroke = "#facc15"; rimLw = 2.6;
-          } else if (dragAction === "switch") {
-            topHi = "#a5f3fc"; topLo = "#22d3ee"; lipCol = "#0e7490"; rimStroke = "#22d3ee"; rimLw = 2.6;
-          } else if (dragAction === "copy") {
-            topHi = "#fbcfe8"; topLo = "#f472b6"; lipCol = "#be185d"; rimStroke = "#f472b6"; rimLw = 2.6;
-          } else if (dragAction === "merge") {
-            topHi = "#fef08a"; topLo = "#facc15"; lipCol = "#a16207"; rimStroke = "#fef08a"; rimLw = 2.5;
-          } else if (idx === uiState.selectedIdx || idx === uiState.swapFirstIdx) {
-            rimStroke = "#38bdf8"; rimLw = 2.6;
-          } else if (uiState.targetingMode && engine.grid[idx]) {
-            rimStroke = "#f472b6"; rimLw = 2.2;
           }
         }
 
-        ctx.fillStyle = "rgba(42, 30, 16, 0.34)";
-        this.roundRect(ctx, tx + 0.5, ty + tileLip + 1.4, tw, th, tileRad);
+        // recessed shadow lip (top inner edge) gives the carved-in look
+        ctx.fillStyle = "#07080c";
+        this.roundRect(ctx, tx - 1, ty - 1, tw + 2, th + 2, 5);
         ctx.fill();
 
-        ctx.fillStyle = lipCol;
-        this.roundRect(ctx, tx, ty + tileLip, tw, th, tileRad);
-        ctx.fill();
-
-        const tg = ctx.createLinearGradient(tx, ty, tx + tw * 0.35, ty + th);
-        tg.addColorStop(0, topHi);
-        tg.addColorStop(1, topLo);
+        const tg = ctx.createLinearGradient(tx, ty, tx + tw * 0.3, ty + th);
+        if ((r + c) % 2 === 0) { tg.addColorStop(0, "#2a2e39"); tg.addColorStop(1, "#1a1d25"); }
+        else { tg.addColorStop(0, "#262a34"); tg.addColorStop(1, "#171920"); }
         ctx.fillStyle = tg;
-        this.roundRect(ctx, tx, ty, tw, th, tileRad);
+        this.roundRect(ctx, tx, ty + 1.2, tw, th - 1.2, 4);
+        ctx.fill();
+        // top inner shadow of the recess
+        const rs = ctx.createLinearGradient(0, ty, 0, ty + 7);
+        rs.addColorStop(0, "rgba(0,0,0,0.55)");
+        rs.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rs;
+        this.roundRect(ctx, tx, ty + 1.2, tw, 7, 4);
         ctx.fill();
 
-        ctx.strokeStyle = "rgba(255, 252, 235, 0.52)";
+        // beveled antique-brass framing
+        ctx.strokeStyle = occupied ? "rgba(226, 184, 92, 0.85)" : "rgba(184, 138, 56, 0.62)";
         ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(tx + tileRad, ty + 1.1);
-        ctx.lineTo(tx + tw - tileRad, ty + 1.1);
+        this.roundRect(ctx, tx + 0.6, ty + 1.6, tw - 1.2, th - 2.2, 4);
         ctx.stroke();
+        // corner rivets
+        ctx.fillStyle = "rgba(232, 196, 112, 0.75)";
+        for (const [rx, ry] of [[tx + 3.4, ty + 4.4], [tx + tw - 3.4, ty + 4.4], [tx + 3.4, ty + th - 3.2], [tx + tw - 3.4, ty + th - 3.2]]) {
+          ctx.beginPath();
+          ctx.arc(rx, ry, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
-        ctx.strokeStyle = rimStroke || (isRivalBoard ? "rgba(71, 85, 105, 0.28)" : "rgba(138, 96, 36, 0.24)");
-        ctx.lineWidth = rimStroke ? rimLw : 1.0;
-        this.roundRect(ctx, tx + 0.5, ty + 0.5, tw - 1, th - 1, tileRad);
+        // carved center rune
+        const cxr = tx + tw / 2, cyr = ty + th / 2;
+        const rr = Math.min(tw, th) * 0.2;
+        let runeA = occupied ? 0.42 : 0.2;
+        let runeCol = "251, 191, 36";
+        if (occupied && unit.attackAnim > 0) {
+          const def = CHAMPION_MAP[unit.id];
+          runeA = 0.45 + 0.45 * Math.min(1, unit.attackAnim);
+          runeCol = "251, 191, 36";
+          if (def && def.color) {
+            ctx.save();
+            ctx.globalAlpha = 0.35 * Math.min(1, unit.attackAnim);
+            ctx.fillStyle = def.color;
+            this.roundRect(ctx, tx, ty + 1.2, tw, th - 1.2, 4);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        if (occupied) {
+          // subtle warm rim-glow so dark-toned units pop against basalt
+          const rg = ctx.createRadialGradient(cxr, cyr + th * 0.18, 2, cxr, cyr + th * 0.18, Math.min(tw, th) * 0.55);
+          rg.addColorStop(0, "rgba(251, 146, 60, 0.22)");
+          rg.addColorStop(1, "rgba(251, 146, 60, 0)");
+          ctx.fillStyle = rg;
+          this.roundRect(ctx, tx, ty + 1.2, tw, th - 1.2, 4);
+          ctx.fill();
+        }
+        ctx.save();
+        ctx.strokeStyle = "rgba(" + runeCol + ", " + runeA.toFixed(3) + ")";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(cxr, cyr - rr);
+        ctx.lineTo(cxr + rr, cyr);
+        ctx.lineTo(cxr, cyr + rr);
+        ctx.lineTo(cxr - rr, cyr);
+        ctx.closePath();
         ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cxr, cyr - rr * 0.45);
+        ctx.lineTo(cxr + rr * 0.45, cyr);
+        ctx.lineTo(cxr, cyr + rr * 0.45);
+        ctx.lineTo(cxr - rr * 0.45, cyr);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        // special board tiles (kept readable on basalt)
+        if (engine.boardId === "apex-furnace" && r === 1 && c >= 1 && c <= 3) {
+          ctx.strokeStyle = "rgba(251, 146, 60, 0.85)";
+          ctx.lineWidth = 2;
+          this.roundRect(ctx, tx + 1, ty + 2, tw - 2, th - 3, 4);
+          ctx.stroke();
+        } else if (engine.boardId === "overclock-grid" && (r === 0 || r === 2) && (c === 0 || c === 4)) {
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+          ctx.lineWidth = 2;
+          this.roundRect(ctx, tx + 1, ty + 2, tw - 2, th - 3, 4);
+          ctx.stroke();
+        }
+
+        // interaction highlights
+        let rimStroke = null;
+        if (uiState) {
+          if (dragAction === "swap-star") rimStroke = "#e879f9";
+          else if (dragAction === "safe-up") rimStroke = "#facc15";
+          else if (dragAction === "switch") rimStroke = "#22d3ee";
+          else if (dragAction === "copy") rimStroke = "#f472b6";
+          else if (dragAction === "merge") rimStroke = "#34d399";
+          else if (idx === uiState.selectedIdx || idx === uiState.swapFirstIdx) rimStroke = "#38bdf8";
+          else if (uiState.targetingMode && engine.grid[idx]) rimStroke = "#f472b6";
+        }
+        if (rimStroke) {
+          ctx.save();
+          if (dragAction === "merge") {
+            ctx.fillStyle = "rgba(52, 211, 153, 0.22)";
+            this.roundRect(ctx, tx, ty + 1.2, tw, th - 1.2, 4);
+            ctx.fill();
+          } else if (dragAction) {
+            ctx.fillStyle = this.hexA(rimStroke, 0.2);
+            this.roundRect(ctx, tx, ty + 1.2, tw, th - 1.2, 4);
+            ctx.fill();
+          }
+          ctx.shadowColor = rimStroke;
+          ctx.shadowBlur = 9;
+          ctx.strokeStyle = rimStroke;
+          ctx.lineWidth = 2.4;
+          this.roundRect(ctx, tx + 1, ty + 2, tw - 2, th - 3, 4);
+          ctx.stroke();
+          ctx.restore();
+        }
 
         if (dragAction && dragAction !== "merge") {
           const badgeMap = {
@@ -1034,7 +1535,7 @@ export class GameRenderer {
           const bm = badgeMap[dragAction];
           if (bm) {
             ctx.save();
-            ctx.fillStyle = "rgba(28, 36, 50, 0.92)";
+            ctx.fillStyle = "rgba(12, 14, 20, 0.92)";
             this.roundRect(ctx, tx + 2, ty + 2, Math.min(tw - 4, 36), 13.5, 4.5);
             ctx.fill();
             ctx.fillStyle = bm.col;
@@ -1043,6 +1544,107 @@ export class GameRenderer {
             ctx.textBaseline = "middle";
             ctx.fillText(bm.txt, tx + 2 + Math.min(tw - 4, 36) / 2, ty + 8.8);
             ctx.restore();
+          }
+        }
+      }
+    }
+
+    // 5. Four sculpted antique-brass corner pillars topped with glowing crystals
+    const crystals = isRivalBoard ? ["amber", "cyan", "amber", "cyan"] : isAllyBoard ? ["emerald", "cyan", "emerald", "cyan"] : ["cyan", "amber", "emerald", "amber"];
+    this.drawCornerPillar(ctx, fx + 1, fy + 2, crystals[0], time, 0);
+    this.drawCornerPillar(ctx, fx + fw - 1, fy + 2, crystals[1], time, 1);
+    this.drawCornerPillar(ctx, fx + 1, fy + fh + 2, crystals[2], time, 2);
+    this.drawCornerPillar(ctx, fx + fw - 1, fy + fh + 2, crystals[3], time, 3);
+  }
+
+  // v0.7.2: Perspective-projected interactive overlays on top of the real 3D stone pedestals
+  drawBoard3DOverlays(ctx, engine, uiState) {
+    const b = engine.boardBounds;
+    const activeDrag = uiState ? (uiState.dragFromIdx >= 0 ? uiState.dragFromIdx : uiState.selectedIdx) : -1;
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const idx = r * COLS + c;
+        const unit = engine.grid[idx];
+
+        // Subtle warm faction pulse on attack cast
+        if (unit && unit.attackAnim > 0) {
+          const def = CHAMPION_MAP[unit.id];
+          ctx.save();
+          ctx.globalAlpha = 0.28 * Math.min(1, unit.attackAnim);
+          ctx.fillStyle = (def && def.color) || "#fbbf24";
+          this.traceTileQuad(ctx, b, r, c, 0.06, PEDESTAL_TOP_Y + 0.015);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Special board tile outlines
+        if (engine.boardId === "apex-furnace" && r === 1 && c >= 1 && c <= 3) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(251, 146, 60, 0.85)";
+          ctx.lineWidth = 2;
+          this.traceTileQuad(ctx, b, r, c, 0.06, PEDESTAL_TOP_Y + 0.018);
+          ctx.stroke();
+          ctx.restore();
+        } else if (engine.boardId === "overclock-grid" && (r === 0 || r === 2) && (c === 0 || c === 4)) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+          ctx.lineWidth = 2;
+          this.traceTileQuad(ctx, b, r, c, 0.06, PEDESTAL_TOP_Y + 0.018);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (!uiState) continue;
+        let dragAction = null;
+        if (activeDrag >= 0 && activeDrag !== idx) {
+          dragAction = engine.getMergeActionType
+            ? engine.getMergeActionType(activeDrag, idx)
+            : (engine.canMerge(activeDrag, idx) ? "merge" : null);
+        }
+        let rimStroke = null;
+        if (dragAction === "swap-star") rimStroke = "#e879f9";
+        else if (dragAction === "safe-up") rimStroke = "#facc15";
+        else if (dragAction === "switch") rimStroke = "#22d3ee";
+        else if (dragAction === "copy") rimStroke = "#f472b6";
+        else if (dragAction === "merge") rimStroke = "#34d399";
+        else if (idx === uiState.selectedIdx || idx === uiState.swapFirstIdx) rimStroke = "#38bdf8";
+        else if (uiState.targetingMode && unit) rimStroke = "#f472b6";
+
+        if (rimStroke) {
+          ctx.save();
+          const q = this.traceTileQuad(ctx, b, r, c, 0.05, PEDESTAL_TOP_Y + 0.02);
+          if (dragAction) {
+            ctx.fillStyle = this.hexA(rimStroke, 0.24);
+            ctx.fill();
+          }
+          ctx.shadowColor = rimStroke;
+          ctx.shadowBlur = 10;
+          ctx.strokeStyle = rimStroke;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.restore();
+
+          if (dragAction && dragAction !== "merge") {
+            const badgeMap = {
+              "swap-star": { txt: "⇄ ★", col: "#e879f9" },
+              "safe-up": { txt: "⬆+1★", col: "#facc15" },
+              "switch": { txt: "⇄POS", col: "#22d3ee" },
+              "copy": { txt: "COPY", col: "#f472b6" },
+            };
+            const bm = badgeMap[dragAction];
+            if (bm) {
+              ctx.save();
+              ctx.fillStyle = "rgba(10, 12, 18, 0.92)";
+              this.roundRect(ctx, q.cx - 18, q.cy - 18, 36, 13.5, 4.5);
+              ctx.fill();
+              ctx.fillStyle = bm.col;
+              ctx.font = "900 8px sans-serif";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(bm.txt, q.cx, q.cy - 11.2);
+              ctx.restore();
+            }
           }
         }
       }
@@ -1129,8 +1731,8 @@ export class GameRenderer {
     const scale = Math.min(vp.w, vp.h);
     ctx.save();
     for (const pool of engine.acidPools) {
-      const p = this.vpToPx(pool.x, pool.y, vp);
-      const r = pool.radius * scale * 0.75;
+      const p = this.vpToPx(pool.x, pool.y, vp, ROAD_TOP_Y);
+      const r = pool.radius * (p.pxPerUnit || scale) * 0.75;
       const alpha = Math.min(0.45, pool.dur * 0.2);
       const g = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, r);
       g.addColorStop(0, "rgba(163, 230, 53, " + (alpha + 0.12) + ")");
@@ -1150,6 +1752,8 @@ export class GameRenderer {
 
     // v0.5.10: draw row-by-row top-to-bottom (row 0 -> row 2) so front-row 2.5D chibis
     // naturally overlap the tiles / units behind them.
+    const is3d = Boolean(this.arena3d && this.arena3d.ok);
+    const tileArenaW = b.width / COLS;
     for (let r = 0; r < ROWS; r++) {
       for (let cIdx = 0; cIdx < COLS; cIdx++) {
         const i = r * COLS + cIdx;
@@ -1157,8 +1761,11 @@ export class GameRenderer {
         if (!u) continue;
         if (uiState && i === uiState.dragFromIdx) continue;
         const c = engine.tileCenter(i);
-        const p = this.vpToPx(c.x, c.y, vp);
-        this.drawSingleUnit(ctx, engine, u, p.x, p.y, cw, ch, i);
+        const p = this.vpToPx(c.x, c.y, vp, PEDESTAL_TOP_Y);
+        const uW = is3d ? tileArenaW * p.pxPerUnit : cw;
+        const uH = is3d ? uW : ch;
+        const uY = is3d ? p.y - uH * 0.24 : p.y;
+        this.drawSingleUnit(ctx, engine, u, p.x, uY, uW, uH, i);
       }
     }
   }
@@ -1479,8 +2086,8 @@ export class GameRenderer {
       ctx.shadowBlur = 10 * snap;
     }
 
-    // v0.7.1: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
-    // v0.7.1: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
+    // v0.7.2: Frame-by-frame animated illustrated sprite sheets for all 25 Champions!
+    // v0.7.2: Kaelis Gearhart renders as a live stylized 3D rig (shared offscreen WebGL), sprite sheet fallback.
     let drew3d = false;
     if (has3DChampionRig(u.id)) {
       drew3d = drawChampionBattle3D(ctx, u.id, 0, feetY, spriteSize, engine.time, {
@@ -2102,8 +2709,8 @@ export class GameRenderer {
     for (const e of engine.enemies) {
       const track = e.trackPoints || engine.trackPoints;
       const np = engine.enemyPos(e);
-      const p = this.vpToPx(np.x, np.y, vp);
-      const base = Math.max(5.5, e.radius * scale);
+      const p = this.vpToPx(np.x, np.y, vp, ROAD_TOP_Y);
+      const base = Math.max(5.5, e.radius * (p.pxPerUnit || scale));
       const kind = getEnemyKind(e);
       const r = e.isBoss ? base * 1.55 : e.isMini ? base * 1.25 : kind === 'tank' ? base * 1.1 : base;
 
@@ -2653,12 +3260,23 @@ export class GameRenderer {
 
       const row = Math.floor(i / COLS);
       const col = i % COLS;
-      const x = bx + col * cellW + pad;
-      const y = by + row * cellH + pad;
-      const w = cellW - pad * 2;
-      const h = cellH - pad * 2;
-      const cx = x + w * 0.5;
-      const cy = y + h * 0.5;
+      let x = bx + col * cellW + pad;
+      let y = by + row * cellH + pad;
+      let w = cellW - pad * 2;
+      let h = cellH - pad * 2;
+      let cx = x + w * 0.5;
+      let cy = y + h * 0.5;
+      if (this.arena3d && this.arena3d.ok) {
+        const tc = engine.tileCenter(i);
+        const tp = this.vpToPx(tc.x, tc.y, vp, PEDESTAL_TOP_Y + 0.02);
+        const side = (engine.boardBounds.width / COLS) * tp.pxPerUnit * 0.88;
+        w = side;
+        h = side * 0.78;
+        cx = tp.x;
+        cy = tp.y;
+        x = cx - w * 0.5;
+        y = cy - h * 0.5;
+      }
 
       if (frz > 0) {
         ctx.save();
@@ -2782,9 +3400,16 @@ export class GameRenderer {
       for (const idx of tele.targets) {
         const row = Math.floor(idx / COLS);
         const col = idx % COLS;
-        const cx = bx + (col + 0.5) * cellW;
-        const cy = by + (row + 0.5) * cellH;
-        const r = Math.min(cellW, cellH) * 0.42;
+        let cx = bx + (col + 0.5) * cellW;
+        let cy = by + (row + 0.5) * cellH;
+        let r = Math.min(cellW, cellH) * 0.42;
+        if (this.arena3d && this.arena3d.ok) {
+          const tc = engine.tileCenter(idx);
+          const tp = this.vpToPx(tc.x, tc.y, vp, PEDESTAL_TOP_Y + 0.03);
+          cx = tp.x;
+          cy = tp.y;
+          r = (engine.boardBounds.width / COLS) * tp.pxPerUnit * 0.42;
+        }
 
         ctx.save();
         if (tele.type === "meteor") {
@@ -2992,10 +3617,10 @@ export class GameRenderer {
     for (const fx of match.crossEffects) {
       const progress = Math.min(1, fx.t / fx.dur);
       const alpha = Math.max(0, 1 - progress * 0.85);
-      const x1 = fx.x1 * this.width;
-      const y1 = fx.y1 * this.height;
-      const x2 = fx.x2 * this.width;
-      const y2 = fx.y2 * this.height;
+      const cvp = this.getArenaViewport();
+      const p1 = this.vpToPx(fx.x1, fx.y1, cvp, PEDESTAL_TOP_Y + 0.5);
+      const p2 = this.vpToPx(fx.x2, fx.y2, cvp, PEDESTAL_TOP_Y + 0.5);
+      const x1 = p1.x, y1 = p1.y, x2 = p2.x, y2 = p2.y;
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.beginPath();

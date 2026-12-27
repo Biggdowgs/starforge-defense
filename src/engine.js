@@ -24,40 +24,81 @@ import {
   supportSkillMult,
   bestStarOnBoard,
   scaledUtilityCooldown,
-} from "./data.js?v=0.7.1";
-import { AIController } from "./ai.js?v=0.7.1";
-import { computeWebBonuses } from "./skillWeb.js?v=0.7.1";
+} from "./data.js?v=0.7.2";
+import { AIController } from "./ai.js?v=0.7.2";
+import { computeWebBonuses } from "./skillWeb.js?v=0.7.2";
 
 export const ROWS = 3;
 export const COLS = 5;
 
-// Solo full-screen track & board bounds (normalized 0..1)
-export const TRACK_POINTS = [
-  { x: 0.07, y: 0.08 },
-  { x: 0.07, y: 0.90 },
-  { x: 0.93, y: 0.90 },
-  { x: 0.93, y: 0.08 },
-];
-export const SOLO_BOARD_BOUNDS = { left: 0.15, top: 0.13, width: 0.70, height: 0.66 };
+// v0.7.2: Isotropic arena coordinates. The renderer maps these through ONE square viewport
+// (side = canvas width, centered vertically), so 1 unit of x == 1 unit of y in pixels and every
+// 5x3 platform tile is a perfect 1:1 square. Values outside 0..1 are still on-canvas above/below
+// the square (portrait phones) and values < 0 / > 1 horizontally sit off-screen.
+const ARENA_TILE = 290 / 390 / 5;            // ~58px tile on a 390px-wide phone
+const ARENA_BOARD_W = ARENA_TILE * COLS;
+const ARENA_BOARD_H = ARENA_TILE * ROWS;
+const ARENA_BOARD_L = (1 - ARENA_BOARD_W) / 2;
+const LANE_L = 24 / 390;                     // left monster lane centerline
+const LANE_R = 1 - 24 / 390;                 // right monster lane centerline
+const OFF_TOP = -0.62;                       // off-screen above the canvas
+const OFF_BOT = 1.64;                        // off-screen below the canvas
 
-// PvP split-screen bounds (Top 36% AI, Bottom 62% Player)
+function arenaBoard(top) {
+  return { left: ARENA_BOARD_L, top, width: ARENA_BOARD_W, height: ARENA_BOARD_H };
+}
+
+// SOLO: centered raised 5x3 platform, 3-sided U track (open at the bottom).
+export const SOLO_BOARD_BOUNDS = arenaBoard(0.2538);
+export const TRACK_POINTS = [
+  { x: LANE_L, y: OFF_BOT },                 // enters off-screen bottom-left
+  { x: LANE_L, y: 0.1718 },                  // up the left side
+  { x: LANE_R, y: 0.1718 },                  // across the top
+  { x: LANE_R, y: 0.6692 },                  // down the right side into the Home Base gate
+];
+
+// PvP split-screen bounds (kept for legacy references; v0.7.2 uses one shared square viewport)
 export const PVP_AI_VIEWPORT = { top: 0.0, height: 0.36 };
 export const PVP_PLAYER_VIEWPORT = { top: 0.38, height: 0.62 };
 
-// Co-op shared-center bounds (Top AI Partner, Middle Shared Lane, Bottom Player)
-export const COOP_TOP_BOARD = { left: 0.16, top: 0.07, width: 0.68, height: 0.30 };
-export const COOP_BOT_BOARD = { left: 0.16, top: 0.54, width: 0.68, height: 0.36 };
+// PVP: rival platform on top, player platform on bottom. Each has its own mirrored 3-sided track
+// whose cross-run faces the opponent across the center divider ("from my pedestals to the enemy").
+export const PVP_AI_BOARD = arenaBoard(-0.3154);
+export const PVP_PLAYER_BOARD = arenaBoard(0.6333);
+export const PVP_PLAYER_TRACK = [
+  { x: LANE_L, y: OFF_BOT },                 // off-screen bottom-left
+  { x: LANE_L, y: 0.5564 },                  // up the left side
+  { x: LANE_R, y: 0.5564 },                  // across the top, facing the rival
+  { x: LANE_R, y: 1.02 },                    // down the right side to the Home Base gate
+];
+export const PVP_AI_TRACK = [
+  { x: LANE_L, y: OFF_TOP },                 // off-screen top-left
+  { x: LANE_L, y: 0.2077 },                  // down the left side
+  { x: LANE_R, y: 0.2077 },                  // across the bottom, facing the player
+  { x: LANE_R, y: -0.2564 },                 // up the right side to the rival Home Base gate
+];
+
+// CO-OP: ally platform on top, player platform on bottom, sideways T track between them.
+export const COOP_TOP_BOARD = arenaBoard(-0.2846);
+export const COOP_BOT_BOARD = arenaBoard(0.5718);
+const COOP_MID_Y = 0.3667;
 export const COOP_TOP_TRACK = [
-  { x: 0.07, y: 0.07 },
-  { x: 0.07, y: 0.455 },
-  { x: 0.93, y: 0.455 },
+  { x: LANE_L, y: OFF_TOP },                 // enters off-screen top-left
+  { x: LANE_L, y: COOP_MID_Y },              // down the left side of the ally platform to the T-junction
+  { x: LANE_R, y: COOP_MID_Y },              // shared middle corridor to the right Home Base gate
 ];
 export const COOP_BOT_TRACK = [
-  { x: 0.07, y: 0.91 },
-  { x: 0.07, y: 0.455 },
-  { x: 0.93, y: 0.455 },
+  { x: LANE_L, y: OFF_BOT },                 // enters off-screen bottom-left
+  { x: LANE_L, y: COOP_MID_Y },              // up the left side of the player platform to the T-junction
+  { x: LANE_R, y: COOP_MID_Y },              // shared middle corridor to the right Home Base gate
 ];
-export const COOP_MERGE_T = 0.31;
+// Fraction of each co-op lane's length at which it reaches the center-left T-junction.
+export const COOP_MERGE_T_TOP = (COOP_MID_Y - OFF_TOP) / ((COOP_MID_Y - OFF_TOP) + (LANE_R - LANE_L));
+export const COOP_MERGE_T_BOT = (OFF_BOT - COOP_MID_Y) / ((OFF_BOT - COOP_MID_Y) + (LANE_R - LANE_L));
+export const COOP_MERGE_T = COOP_MERGE_T_BOT;
+export const COOP_LANE_X = LANE_L;
+export const COOP_LANE_R = LANE_R;
+export const COOP_LANE_MID_Y = COOP_MID_Y;
 
 export function getPolylinePosition(points, t) {
   const clamped = Math.max(0, Math.min(1, t));
@@ -2351,6 +2392,8 @@ export class MatchController {
         commanderId,
         modeId,
         side: "pvp-player",
+        boardBounds: PVP_PLAYER_BOARD,
+        trackPoints: PVP_PLAYER_TRACK,
         bossOrder: this.bossOrder,
         cardLevels,
         skillRanks,
@@ -2369,6 +2412,8 @@ export class MatchController {
         commanderId: aiDeckDef.commander,
         modeId,
         side: "pvp-ai",
+        boardBounds: PVP_AI_BOARD,
+        trackPoints: PVP_AI_TRACK,
         bossOrder: this.bossOrder,
         hooks: {
           onKill: (eng, e) => this.handlePvpKill(eng, e),
@@ -2393,7 +2438,7 @@ export class MatchController {
         boardBounds: COOP_BOT_BOARD,
         trackPoints: COOP_BOT_TRACK,
         hooks: {
-          getExternalEnemies: () => this.ai.enemies.filter((e) => !e.dead && e.t >= COOP_MERGE_T),
+          getExternalEnemies: () => this.ai.enemies.filter((e) => !e.dead && e.t >= COOP_MERGE_T_TOP),
           onNyxaraMerge: (eng, star, idx) => this.handleCoopNyxara(eng, star, idx),
           onLeak: (_eng, loss) => this.handleCoopLeak(loss),
         },
@@ -2408,7 +2453,7 @@ export class MatchController {
         boardBounds: COOP_TOP_BOARD,
         trackPoints: COOP_TOP_TRACK,
         hooks: {
-          getExternalEnemies: () => this.player.enemies.filter((e) => !e.dead && e.t >= COOP_MERGE_T),
+          getExternalEnemies: () => this.player.enemies.filter((e) => !e.dead && e.t >= COOP_MERGE_T_BOT),
           onNyxaraMerge: (eng, star, idx) => this.handleCoopNyxara(eng, star, idx),
           onLeak: (_eng, loss) => this.handleCoopLeak(loss),
         },
@@ -2441,6 +2486,10 @@ export class MatchController {
     const send = enemy.isBoss || enemy.isMini || eng.killCounterForPressure % 2 === 0;
     if (send) {
       opp.spawnEnemy(false, true);
+      // v0.7.2: pressure-mob energy arc crossing the center divider between the two sides
+      const fromPt = eng.tileCenter(7);
+      const toPt = opp.tileCenter(7);
+      this.crossEffects.push({ x1: fromPt.x, y1: fromPt.y, x2: toPt.x, y2: toPt.y, color: "#e879f9", label: "pressure", t: 0, dur: 0.8, arc: true });
       if (eng === this.player) this.pressureSentByPlayer++;
       else this.pressureSentByAi++;
     }
@@ -2509,10 +2558,7 @@ export class MatchController {
   }
 
   toFullCanvasPt(eng, pt) {
-    if (this.modeId === "pvp") {
-      const vp = eng === this.ai ? PVP_AI_VIEWPORT : PVP_PLAYER_VIEWPORT;
-      return { x: pt.x, y: vp.top + pt.y * vp.height };
-    }
+    // v0.7.2: every mode shares one isotropic square viewport; renderer maps these coords.
     return pt;
   }
 

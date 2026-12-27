@@ -35,12 +35,12 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.7.1";
-import { MatchController } from "./engine.js?v=0.7.1";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.7.1";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.7.1";
-import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.7.1";
-import { mountChampionStage, isRig3DAvailable, has3DChampionRig } from "./rig3d.js?v=0.7.1";
+  supportSkillInfo } from "./data.js?v=0.7.2";
+import { MatchController } from "./engine.js?v=0.7.2";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.7.2";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.7.2";
+import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.7.2";
+import { mountChampionStage, isRig3DAvailable, has3DChampionRig } from "./rig3d.js?v=0.7.2";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -50,8 +50,8 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.7.1";
-import { createConstellation3DView } from "./constellation3d.js?v=0.7.1";
+} from "./skillWeb.js?v=0.7.2";
+import { createConstellation3DView } from "./constellation3d.js?v=0.7.2";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -1186,7 +1186,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.7.1";
+const INFO_ASSET_V = "?v=0.7.2";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1333,7 +1333,7 @@ function renderTierProgression(c, tier) {
 }
 
 
-// ==================== v0.7.1: COMBAT STRIP (ATK / ATK INTERVAL / TARGET) + BOARD SYNERGY ====================
+// ==================== v0.7.2: COMBAT STRIP (ATK / ATK INTERVAL / TARGET) + BOARD SYNERGY ====================
 const BOARD_SYNERGY = {
   "solenne-pyra": "Solar Overdrive ignites at exactly 1, 4, or 7 Solenne copies — pair with splash-friendly slows.",
   "mimelle-jinx": "Drag onto ANY same-★ Champion to become an exact copy — duplicate your strongest carry.",
@@ -1405,7 +1405,7 @@ function openChampionModal(c, initialStar = null) {
   let activeModeIdx = 0;
 
   const partners = getChampionSynergyPartners(c.id);
-  // v0.7.1: stylized 3D humanoid rig prototype for base Kaelis Gearhart (all Gear tiers).
+  // v0.7.2: stylized 3D humanoid rig prototype for base Kaelis Gearhart (all Gear tiers).
   const use3D = has3DChampionRig(c.id) && isRig3DAvailable();
   const perksHtml = c.perks.map((p) => "<li>" + p + "</li>").join("");
 
@@ -2565,7 +2565,16 @@ function hideFieldInspector() {
 // ==================== CANVAS POINTER & DRAG-DROP ====================
 function getCanvasCoords(ev) {
   const rect = canvas.getBoundingClientRect();
-  return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+  // The arena buffer can stay at the authored 390x728 layout while CSS stretches it
+  // to the visible arena-wrap (banners change that height). Map displayed pixels
+  // back into the logical canvas space used by worldToScreen / screenToWorld.
+  const cssX = ev.clientX - rect.left;
+  const cssY = ev.clientY - rect.top;
+  const logicalW = renderer && renderer.width ? renderer.width : rect.width;
+  const logicalH = renderer && renderer.height ? renderer.height : rect.height;
+  const sx = rect.width > 0 ? logicalW / rect.width : 1;
+  const sy = rect.height > 0 ? logicalH / rect.height : 1;
+  return { x: cssX * sx, y: cssY * sy };
 }
 
 canvas.addEventListener("pointerdown", (ev) => {
@@ -3592,7 +3601,7 @@ function renderStageHome() {
   if (dio) dio.dataset.boss = boss.id; // v0.6.12: per-Boss ambient idle FX
   const dioBg = document.getElementById("stage-diorama-bg");
   if (dioBg) {
-    const targetSrc = "assets/ui/diorama-stage" + st.num + ".jpg?v=0.7.1";
+    const targetSrc = "assets/ui/diorama-stage" + st.num + ".jpg?v=0.7.2";
     if (dioBg.getAttribute("src") !== targetSrc) dioBg.setAttribute("src", targetSrc);
   }
   const img = document.getElementById("stage-boss-img");
