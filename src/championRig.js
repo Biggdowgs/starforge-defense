@@ -7,7 +7,7 @@
 // To add a future 3D Champion: add a profile here (model url, skin function or
 // "kaelis" weights, pose function, floating flag) and register its id in rig3d.js.
 
-import { BONE_DEFS, buildSkinnedKaelis, evaluateKaelisPose } from "./kaelisRig.js?v=0.7.3";
+import { BONE_DEFS, buildSkinnedKaelis, evaluateKaelisPose } from "./kaelisRig.js?v=0.7.4";
 
 export { BONE_DEFS };
 

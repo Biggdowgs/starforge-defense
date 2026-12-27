@@ -7591,7 +7591,7 @@ body,
 #home-screen {
   background-image:
     linear-gradient(180deg, rgba(10, 14, 24, 0.48) 0%, rgba(12, 18, 28, 0.14) 38%, rgba(8, 12, 22, 0.62) 100%),
-    url("assets/ui/bg-home-citadel.jpg?v=0.7.3") !important;
+    url("assets/ui/bg-home-citadel.jpg?v=0.7.4") !important;
 }
 #home-screen .lobby-backdrop {
   opacity: 0.18 !important;
@@ -7601,13 +7601,13 @@ body,
 #loadout-screen {
   background-image:
     linear-gradient(180deg, rgba(8, 12, 30, 0.64) 0%, rgba(9, 14, 34, 0.48) 50%, rgba(6, 10, 24, 0.82) 100%),
-    url("assets/ui/bg-deck-hall.jpg?v=0.7.3") !important;
+    url("assets/ui/bg-deck-hall.jpg?v=0.7.4") !important;
 }
 
 #market-screen {
   background-image:
     linear-gradient(180deg, rgba(18, 11, 8, 0.66) 0%, rgba(20, 12, 8, 0.50) 50%, rgba(12, 7, 5, 0.82) 100%),
-    url("assets/ui/bg-market-bazaar.jpg?v=0.7.3") !important;
+    url("assets/ui/bg-market-bazaar.jpg?v=0.7.4") !important;
 }
 #market-screen .lobby-backdrop,
 #modes-screen .lobby-backdrop,
@@ -7619,13 +7619,13 @@ body,
 #modes-screen {
   background-image:
     linear-gradient(180deg, rgba(10, 14, 30, 0.64) 0%, rgba(14, 14, 30, 0.48) 50%, rgba(8, 10, 22, 0.82) 100%),
-    url("assets/ui/bg-modes-colosseum.jpg?v=0.7.3") !important;
+    url("assets/ui/bg-modes-colosseum.jpg?v=0.7.4") !important;
 }
 
 #clans-screen {
   background-image:
     linear-gradient(180deg, rgba(7, 20, 16, 0.62) 0%, rgba(8, 22, 16, 0.48) 50%, rgba(5, 14, 11, 0.82) 100%),
-    url("assets/ui/bg-clans-hall.jpg?v=0.7.3") !important;
+    url("assets/ui/bg-clans-hall.jpg?v=0.7.4") !important;
 }
 
 /* ---- Sculpted Brass Top Hub Header ---- */
@@ -7812,7 +7812,7 @@ body,
 #champ-modal .champ-modal-card {
   background:
     linear-gradient(180deg, rgba(16, 14, 14, 0.55) 0%, rgba(12, 14, 22, 0.42) 48%, rgba(10, 12, 20, 0.94) 100%),
-    url("assets/ui/bg-charinfo-workshop.jpg?v=0.7.3") center top / cover no-repeat !important;
+    url("assets/ui/bg-charinfo-workshop.jpg?v=0.7.4") center top / cover no-repeat !important;
   border: 2.5px solid #e0a93a !important;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 244, 198, 0.4) !important;
 }
@@ -8924,3 +8924,1330 @@ body,
   flex-shrink: 0 !important;
 }
 #battle-screen .battle-hud .hud-badge { flex-shrink: 0; }
+
+/* ==================== v0.7.4: GOTHIC OBSIDIAN MAIN TABS, CHARACTER INFO, MODALS & NAV ==================== */
+/* Out-of-battle only. Battle screen, arena plates, and v0.7.3 battle HUD are intentionally untouched. */
+
+/* ---- Backdrops: cool dark-blue vignettes, no warm-brown or green washes ---- */
+#home-screen {
+  background-image:
+    linear-gradient(180deg, rgba(6, 10, 22, 0.42) 0%, rgba(7, 12, 26, 0.18) 36%, rgba(5, 8, 18, 0.55) 100%),
+    url("assets/ui/bg-home-citadel.jpg?v=0.7.4") !important;
+}
+#loadout-screen {
+  background-image:
+    linear-gradient(180deg, rgba(6, 10, 24, 0.55) 0%, rgba(7, 12, 28, 0.38) 48%, rgba(4, 7, 16, 0.72) 100%),
+    url("assets/ui/bg-deck-hall.jpg?v=0.7.4") !important;
+}
+#market-screen {
+  background-image:
+    linear-gradient(180deg, rgba(6, 10, 24, 0.58) 0%, rgba(7, 12, 28, 0.40) 48%, rgba(4, 7, 16, 0.74) 100%),
+    url("assets/ui/bg-market-bazaar.jpg?v=0.7.4") !important;
+}
+#modes-screen {
+  background-image:
+    linear-gradient(180deg, rgba(6, 10, 24, 0.56) 0%, rgba(7, 12, 28, 0.38) 48%, rgba(4, 7, 16, 0.74) 100%),
+    url("assets/ui/bg-modes-colosseum.jpg?v=0.7.4") !important;
+}
+#clans-screen {
+  background-image:
+    linear-gradient(180deg, rgba(6, 10, 24, 0.56) 0%, rgba(7, 12, 28, 0.38) 48%, rgba(4, 7, 16, 0.74) 100%),
+    url("assets/ui/bg-clans-hall.jpg?v=0.7.4") !important;
+}
+
+/* ---- Top currency / profile header: carved obsidian lintel ---- */
+#hub-header.hub-header {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1a2540 0%, #141d31 42%, #0b101d 78%, #070b15 100%) !important;
+  border-bottom: 2px solid #8f6d34 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(190, 214, 255, 0.16),
+    inset 0 -1px 0 rgba(200, 157, 78, 0.5),
+    0 3px 0 #05070d,
+    0 6px 16px rgba(0, 0, 0, 0.62) !important;
+}
+#hub-header .brand-emblem {
+  background:
+    radial-gradient(circle at 50% 32%, #1d4f78 0%, #12304f 55%, #0a1729 100%) !important;
+  border: 2px solid #c89d4e !important;
+  box-shadow:
+    inset 0 1px 0 rgba(190, 230, 255, 0.28),
+    0 0 10px rgba(79, 216, 255, 0.35),
+    0 2px 0 #05070d !important;
+  color: #bff3ff !important;
+}
+#hub-header .brand h1 {
+  color: #f6ecd2 !important;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(243, 207, 122, 0.28) !important;
+}
+#hub-header .version-badge {
+  background: linear-gradient(180deg, #1a2338 0%, #0b101d 100%) !important;
+  border: 1px solid #c89d4e !important;
+  color: #f3cf7a !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 8px rgba(79, 216, 255, 0.18) !important;
+}
+#hub-header .header-right-pills > *,
+#hub-header .season-pill,
+#hub-header .prog-toggle-pill,
+#hub-header .crit-pill,
+#hub-header .gold-pill,
+#hub-header .gems-pill,
+#hub-header .sp-tree-pill {
+  background: linear-gradient(180deg, #05080f 0%, #0c1322 55%, #111a2d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  border-radius: 8px !important;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.75),
+    inset 0 -1px 0 rgba(200, 157, 78, 0.32),
+    0 1px 0 rgba(200, 157, 78, 0.4) !important;
+  color: #f6ecd2 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+/* ---- 5-tab bottom navigation: carved obsidian rail, brass lip, cyan active socket ---- */
+#bottom-nav.bottom-nav {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #141d31 0%, #0b101d 55%, #070b15 100%) !important;
+  border-top: 2px solid #8f6d34 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(240, 211, 138, 0.55),
+    inset 0 3px 8px rgba(0, 0, 0, 0.35),
+    0 -6px 18px rgba(0, 0, 0, 0.7) !important;
+}
+#bottom-nav .bottom-nav-btn {
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  border-radius: 0 !important;
+  background:
+    radial-gradient(circle at 50% 28%, #22304d 0%, #131c30 55%, #0a0f1c 100%) !important;
+  border: none !important;
+  color: #d7c9a4 !important;
+  box-shadow:
+    inset 0 0 0 1.5px #8f6d34,
+    inset 0 0 0 3px rgba(8, 12, 22, 0.92),
+    inset 0 2px 0 rgba(200, 220, 255, 0.12),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.55) !important;
+  filter: drop-shadow(0 2px 0 #03050a);
+}
+#bottom-nav .bottom-nav-btn .nav-lbl {
+  color: #e7d7ad !important;
+  text-shadow: 0 1px 2px #000;
+}
+#bottom-nav .bottom-nav-btn.active {
+  background:
+    radial-gradient(circle at 50% 32%, #1d5a86 0%, #12304f 52%, #0a1729 100%) !important;
+  color: #f6ecd2 !important;
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1.5px #f0d38a,
+    inset 0 0 0 3px rgba(8, 20, 36, 0.9),
+    inset 0 0 14px rgba(79, 216, 255, 0.55) !important;
+  filter: drop-shadow(0 2px 0 #03050a) drop-shadow(0 0 6px rgba(79, 216, 255, 0.75));
+}
+#bottom-nav .bottom-nav-btn.active .nav-lbl {
+  color: #f8e7b0 !important;
+  text-shadow: 0 0 8px rgba(79, 216, 255, 0.55), 0 1px 2px #000;
+}
+#bottom-nav .bottom-nav-btn.center-tab {
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(79, 216, 255, 0.38) 0%, rgba(22, 70, 120, 0.28) 38%, rgba(8, 16, 32, 0) 68%),
+    linear-gradient(180deg, #16345c 0%, #0e2344 48%, #081530 100%) !important;
+  box-shadow:
+    inset 0 0 0 2px #c89d4e,
+    inset 0 0 0 4px rgba(8, 14, 28, 0.9),
+    inset 0 0 16px rgba(56, 189, 248, 0.38) !important;
+  filter: drop-shadow(0 3px 0 #3a2a0e) drop-shadow(0 0 8px rgba(79, 216, 255, 0.45));
+  transform: translateY(-4px);
+}
+#bottom-nav .bottom-nav-btn.center-tab .nav-lbl {
+  color: #f6ecd2 !important;
+}
+#bottom-nav .bottom-nav-btn.center-tab.active {
+  filter: drop-shadow(0 3px 0 #3a2a0e) drop-shadow(0 0 10px rgba(79, 216, 255, 0.85));
+}
+#bottom-nav .nav-ico-orb {
+  background:
+    radial-gradient(circle at 50% 35%, #1d5f8c 0%, #0e2c4c 60%, #071526 100%) !important;
+  border: 2px solid #c89d4e !important;
+  box-shadow:
+    inset 0 1px 0 rgba(190, 230, 255, 0.35),
+    0 0 12px rgba(79, 216, 255, 0.55) !important;
+}
+
+/* ---- Shared carved panels on the five tabs ---- */
+#home-screen .panel,
+#home-screen .glass-card,
+#home-screen .stage-card,
+#home-screen .squad-strip,
+#loadout-screen .panel,
+#loadout-screen .glass-card,
+#loadout-screen .deck-panel,
+#loadout-screen .collection-panel,
+#market-screen .panel,
+#market-screen .glass-card,
+#market-screen .market-deal-card,
+#market-screen .market-hero,
+#modes-screen .panel,
+#modes-screen .glass-card,
+#modes-screen .mode-card,
+#clans-screen .panel,
+#clans-screen .glass-card,
+#clans-screen .clan-hero-card,
+#clans-screen .clan-chest-card,
+#clans-screen .clan-perks-card,
+#clans-screen .clan-members-card,
+#clans-screen .clan-banner,
+#result-modal .result-modal-card {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, rgba(29, 41, 66, 0.94) 0%, rgba(20, 29, 49, 0.95) 42%, rgba(11, 16, 29, 0.96) 100%) !important;
+  border: 2px solid #8f6d34 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(200, 220, 255, 0.14),
+    inset 0 0 0 1px rgba(200, 157, 78, 0.28),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.45),
+    0 4px 0 #05070d,
+    0 10px 22px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* Sapphire-cyan primary actions, matching + SUMMON */
+#home-screen #btn-home-battle.stage-battle-btn,
+#home-screen .pof-battle-btn,
+#modes-screen .mode-launch-btn,
+#modes-screen .btn-primary,
+#market-screen .btn-primary,
+#clans-screen .btn-primary,
+#clans-screen .clan-btn.btn-primary,
+#result-modal .btn-primary,
+#champ-modal .prog-upgrade-btn:not(.secondary) {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(79, 216, 255, 0.42) 0%, rgba(30, 120, 190, 0.22) 34%, rgba(10, 30, 60, 0) 64%),
+    linear-gradient(180deg, #16345c 0%, #0e2344 46%, #081530 100%) !important;
+  border: 2px solid #c89d4e !important;
+  color: #eaf9ff !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 211, 138, 0.5),
+    inset 0 2px 0 rgba(190, 230, 255, 0.26),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.55),
+    inset 0 0 16px rgba(56, 189, 248, 0.32),
+    0 4px 0 #3a2a0e,
+    0 5px 0 #05070d,
+    0 8px 16px rgba(0, 0, 0, 0.55),
+    0 0 14px rgba(56, 189, 248, 0.28) !important;
+  text-shadow: 0 1px 2px #000, 0 0 10px rgba(120, 220, 255, 0.65) !important;
+}
+#home-screen #btn-home-battle .pof-battle-lbl,
+#home-screen #btn-home-battle .pof-battle-sub,
+#modes-screen .mode-launch-btn {
+  color: #eaf9ff !important;
+  -webkit-text-stroke: 0 !important;
+  text-shadow: 0 1px 2px #000, 0 0 10px rgba(120, 220, 255, 0.7) !important;
+}
+#home-screen .stage-launch,
+#home-screen #home-launch-dock {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1a2540 0%, #0b101d 100%) !important;
+  border: 2px solid #8f6d34 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(240, 211, 138, 0.4),
+    0 4px 0 #05070d,
+    0 8px 18px rgba(0, 0, 0, 0.55) !important;
+}
+
+#home-screen .btn-secondary,
+#loadout-screen .btn-secondary,
+#market-screen .btn-secondary,
+#modes-screen .btn-secondary,
+#clans-screen .btn-secondary,
+#result-modal .btn-secondary,
+#champ-modal .prog-upgrade-btn.secondary {
+  background: linear-gradient(180deg, #1a2540 0%, #0b101d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  color: #f6ecd2 !important;
+  box-shadow: inset 0 1px 0 rgba(200, 220, 255, 0.12), 0 3px 0 #05070d !important;
+}
+
+/* ---- Battle Home ---- */
+#home-screen .stage-ribbon {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1a2540 0%, #0e1526 60%, #0b101d 100%) !important;
+  border-bottom: 2px solid #8f6d34 !important;
+  box-shadow: inset 0 1px 0 rgba(200, 220, 255, 0.14), inset 0 -1px 0 rgba(200, 157, 78, 0.4) !important;
+}
+#home-screen .stage-kicker,
+#home-screen .stage-title,
+#home-screen .stage-name {
+  color: #f6ecd2 !important;
+}
+#home-screen .rail-btn {
+  background:
+    radial-gradient(circle at 50% 28%, #22304d 0%, #131c30 58%, #0a0f1c 100%) !important;
+  border: 1.5px solid #c89d4e !important;
+  color: #f3e3b4 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(200, 220, 255, 0.14),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.5),
+    0 3px 0 #05070d,
+    0 0 8px rgba(79, 216, 255, 0.12) !important;
+}
+#home-screen .squad-deck-btn,
+#home-screen .squad-board-chip {
+  background: linear-gradient(180deg, #141d31 0%, #0b101d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  color: #f6ecd2 !important;
+}
+#home-screen .stage-arrow,
+#home-screen .stage-nav-btn {
+  background: linear-gradient(180deg, #1a2540, #0b101d) !important;
+  border: 1.5px solid #c89d4e !important;
+  color: #f6ecd2 !important;
+}
+
+/* ---- Deck & Collection ---- */
+#loadout-screen .v064-web-jump-btn,
+#loadout-screen .deck-seg-btn.active,
+#loadout-screen .deck-tab.active,
+#loadout-screen .collection-tab.active {
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(79, 216, 255, 0.35) 0%, rgba(18, 60, 100, 0.2) 50%, rgba(8, 16, 32, 0) 72%),
+    linear-gradient(180deg, #16345c 0%, #0e2344 50%, #081530 100%) !important;
+  border: 1.5px solid #c89d4e !important;
+  color: #eaf9ff !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 211, 138, 0.35),
+    inset 0 0 12px rgba(56, 189, 248, 0.28),
+    0 0 10px rgba(79, 216, 255, 0.28) !important;
+}
+#loadout-screen .deck-seg-btn,
+#loadout-screen .sort-btn,
+#loadout-screen .filter-chip,
+#loadout-screen .v064-sort-toggle button,
+#loadout-screen .faction-filter,
+#loadout-screen .collection-filter {
+  background: linear-gradient(180deg, #141d31 0%, #0b101d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  color: #e7d7ad !important;
+}
+#loadout-screen .deck-slot {
+  background:
+    linear-gradient(180deg, #05080f 0%, #0c1322 60%, #111a2d 100%) !important;
+  border: 2px solid #8f6d34 !important;
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.72),
+    inset 0 -1px 0 rgba(200, 157, 78, 0.35),
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 0 8px rgba(79, 216, 255, 0.12) !important;
+}
+#loadout-screen .champ-card {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1d2942 0%, #141d31 48%, #0b101d 100%) !important;
+  box-shadow:
+    0 4px 0 #05070d,
+    0 6px 12px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(200, 220, 255, 0.12) !important;
+}
+#loadout-screen .champ-card.rarity-common { border-color: #8d97a8 !important; }
+#loadout-screen .champ-card.rarity-rare { border-color: #4fd8ff !important; }
+#loadout-screen .champ-card.rarity-epic { border-color: #b58cff !important; }
+#loadout-screen .champ-card.rarity-legendary { border-color: #c89d4e !important; }
+#loadout-screen .champ-card.rarity-transcendent,
+#loadout-screen .champ-card.is-transcendent {
+  border-color: #f0d38a !important;
+  box-shadow: 0 0 14px rgba(79, 216, 255, 0.4), 0 0 8px rgba(181, 140, 255, 0.35), 0 4px 0 #05070d !important;
+}
+#loadout-screen .locked-section,
+#loadout-screen .collection-locked,
+#loadout-screen .locked-champions {
+  background: linear-gradient(180deg, rgba(11, 16, 29, 0.9), rgba(7, 11, 21, 0.94)) !important;
+  border: 1.5px solid rgba(143, 109, 52, 0.7) !important;
+}
+
+/* ---- Character Info workshop ---- */
+#champ-modal .champ-modal-card {
+  background:
+    linear-gradient(180deg, rgba(7, 12, 26, 0.28) 0%, rgba(8, 14, 28, 0.18) 42%, rgba(7, 11, 21, 0.88) 100%),
+    url("assets/ui/bg-charinfo-workshop.jpg?v=0.7.4") center top / cover no-repeat !important;
+  border: 2px solid #c89d4e !important;
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.85),
+    inset 0 0 0 1px rgba(240, 211, 138, 0.35),
+    inset 0 1px 0 rgba(200, 220, 255, 0.16) !important;
+}
+#champ-modal .modal-close,
+#champ-modal-close {
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  background: radial-gradient(circle at 50% 30%, #22304d 0%, #131c30 55%, #0a0f1c 100%) !important;
+  border: none !important;
+  color: #f3e3b4 !important;
+  box-shadow: inset 0 0 0 1.5px #c89d4e, inset 0 0 0 3px rgba(8, 12, 22, 0.9) !important;
+}
+.v070-char-title {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1a2540 0%, #0b101d 100%) !important;
+  border: 2px solid #c89d4e !important;
+  color: #f6ecd2 !important;
+  box-shadow: inset 0 1px 0 rgba(200, 220, 255, 0.14), 0 0 10px rgba(79, 216, 255, 0.16) !important;
+}
+#champ-modal .stage-pill-btn,
+#champ-modal .tier-pill {
+  background: linear-gradient(180deg, #141d31 0%, #0b101d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  color: #e7d7ad !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55) !important;
+}
+#champ-modal .stage-pill-btn.active,
+#champ-modal .tier-pill.active {
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(79, 216, 255, 0.4) 0%, rgba(18, 60, 100, 0.22) 55%, rgba(8, 16, 32, 0) 75%),
+    linear-gradient(180deg, #16345c 0%, #0e2344 100%) !important;
+  border-color: #f0d38a !important;
+  color: #eaf9ff !important;
+  box-shadow: inset 0 0 10px rgba(79, 216, 255, 0.4), 0 0 8px rgba(79, 216, 255, 0.35) !important;
+}
+#champ-modal .v070-hex-badge,
+#champ-modal .v070-power-card,
+#champ-modal .prog-upgrade-box,
+#champ-modal .milestone-section,
+#champ-modal .stat-box {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #17213a 0%, #0c1222 62%, #070b15 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(200, 220, 255, 0.12),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.45),
+    0 3px 0 #05070d !important;
+}
+#champ-modal .v070-tier-bar {
+  background: linear-gradient(180deg, rgba(11, 16, 29, 0.92), rgba(7, 11, 21, 0.95)) !important;
+  border: 1.5px solid #8f6d34 !important;
+}
+
+/* ---- Market, Modes, Clans chips and rows ---- */
+#market-screen .market-refresh-btn,
+#market-screen .deal-price,
+#market-screen .price-pill,
+#modes-screen .mode-subpicker button,
+#modes-screen .mode-chip,
+#clans-screen .clan-meta-chip,
+#clans-screen .clan-reward-chip {
+  background: linear-gradient(180deg, #05080f 0%, #0c1322 60%, #111a2d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  color: #f6ecd2 !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7) !important;
+}
+#market-screen .season-pass-card,
+#market-screen .pass-card,
+#modes-screen .blessing-card,
+#modes-screen .season-card {
+  border-color: #c89d4e !important;
+}
+#clans-screen .clan-member-row,
+#clans-screen .clan-roster-row,
+#clans-screen .member-row {
+  background: linear-gradient(180deg, #141d31 0%, #0b101d 100%) !important;
+  border: 1px solid rgba(143, 109, 52, 0.75) !important;
+  color: #f6ecd2 !important;
+}
+#market-screen .pass-tier-badge,
+#market-screen .tier-badge,
+#clans-screen .v064-tier-pill {
+  background: linear-gradient(180deg, #1a2540 0%, #0b101d 100%) !important;
+  border: 1.5px solid #c89d4e !important;
+  color: #f3cf7a !important;
+}
+.pass-progress-fill,
+.pass-progress-fill.skill-fill,
+.pass-progress-fill.chest-fill {
+  background: linear-gradient(90deg, #1d6f9a, #4fd8ff, #bff3ff) !important;
+}
+
+/* ---- Skill Tree HUD ---- */
+#skill-tree-screen .const-float-btn,
+#skill-tree-screen .const-close-btn,
+#skill-tree-screen .const-sandbox-btn,
+#skill-tree-screen .const-reset-btn {
+  background:
+    radial-gradient(circle at 50% 28%, #22304d 0%, #131c30 55%, #0a0f1c 100%) !important;
+  border: 1.5px solid #c89d4e !important;
+  color: #f3e3b4 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(200, 220, 255, 0.14),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.5),
+    0 3px 0 #05070d !important;
+}
+#skill-tree-screen .const-reset-btn {
+  border-color: #a85a48 !important;
+  color: #ffd2c4 !important;
+  box-shadow:
+    inset 0 0 10px rgba(180, 60, 40, 0.25),
+    0 3px 0 #05070d !important;
+}
+#skill-tree-screen .const-pop-card,
+#skill-tree-screen .const-stats-card,
+#skill-tree-screen .const-drawer .const-pop-card {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1d2942 0%, #141d31 45%, #0b101d 100%) !important;
+  border: 2px solid #c89d4e !important;
+  box-shadow:
+    inset 0 1px 0 rgba(200, 220, 255, 0.14),
+    inset 0 0 0 1px rgba(200, 157, 78, 0.25),
+    0 8px 24px rgba(0, 0, 0, 0.75),
+    0 0 14px rgba(79, 216, 255, 0.12) !important;
+}
+#skill-tree-screen .const-btn-upgrade {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(79, 216, 255, 0.4) 0%, rgba(30, 120, 190, 0.2) 40%, rgba(10, 30, 60, 0) 68%),
+    linear-gradient(180deg, #16345c 0%, #0e2344 50%, #081530 100%) !important;
+  border: 2px solid #c89d4e !important;
+  color: #eaf9ff !important;
+  box-shadow: 0 4px 0 #3a2a0e, 0 0 12px rgba(56, 189, 248, 0.28) !important;
+}
+#skill-tree-screen .const-btn-inspect {
+  background: linear-gradient(180deg, #1a2540 0%, #0b101d 100%) !important;
+  border: 1.5px solid #c89d4e !important;
+  color: #f6ecd2 !important;
+}
+#skill-tree-screen .const-res-pill,
+#skill-tree-screen .const-drag-hint {
+  background: linear-gradient(180deg, #05080f 0%, #0c1322 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  color: #f6ecd2 !important;
+}
+#skill-tree-screen .const-brand-title { color: #f6ecd2 !important; }
+#skill-tree-screen .web-faction-pill {
+  background: linear-gradient(180deg, #141d31 0%, #0b101d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+}
+
+/* v0.7.4 polish: leftover bright filter, crit, unlocked, and currency chips */
+#loadout-screen .filter-btn {
+  background: linear-gradient(180deg, #141d31 0%, #0b101d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  color: #e7d7ad !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45) !important;
+}
+#loadout-screen .filter-btn.active {
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(79, 216, 255, 0.38) 0%, rgba(18, 60, 100, 0.22) 55%, rgba(8, 16, 32, 0) 75%),
+    linear-gradient(180deg, #16345c 0%, #0e2344 100%) !important;
+  border-color: #f0d38a !important;
+  color: #eaf9ff !important;
+  box-shadow: inset 0 0 10px rgba(79, 216, 255, 0.35), 0 0 8px rgba(79, 216, 255, 0.28) !important;
+}
+#loadout-screen .v064-crit-pill,
+#loadout-screen .v064-count-pill {
+  background: linear-gradient(180deg, #05080f 0%, #0c1322 100%) !important;
+  border: 1px solid #c89d4e !important;
+  color: #9fecff !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7) !important;
+}
+#loadout-screen .v064-coll-section-head.unlocked-head,
+#loadout-screen .unlocked-head {
+  background: linear-gradient(90deg, rgba(14, 36, 58, 0.95), rgba(11, 16, 29, 0.95)) !important;
+  border: 1px solid rgba(143, 109, 52, 0.75) !important;
+  color: #f6ecd2 !important;
+}
+#loadout-screen .v064-sec-badge,
+#loadout-screen .v064-sec-badge.locked {
+  background: linear-gradient(180deg, #0c1322, #070b15) !important;
+  border: 1px solid #8f6d34 !important;
+  color: #9fecff !important;
+}
+#loadout-screen .v064-coll-section-head.locked-head,
+#loadout-screen .locked-section .v064-coll-section-head {
+  background: linear-gradient(90deg, rgba(18, 16, 28, 0.95), rgba(11, 16, 29, 0.95)) !important;
+  border: 1px solid rgba(143, 109, 52, 0.65) !important;
+  color: #e7d7ad !important;
+}
+#skill-tree-screen .const-res-pill.gold-pill,
+#skill-tree-screen .gold-pill {
+  background: linear-gradient(180deg, #05080f 0%, #0c1322 100%) !important;
+  border: 1.5px solid #c89d4e !important;
+  color: #f3cf7a !important;
+}
+#market-screen .deal-card,
+#market-screen .market-item,
+#market-screen .v064-deal-card,
+#market-screen .shop-card {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1d2942 0%, #141d31 48%, #0b101d 100%) !important;
+  border: 2px solid #8f6d34 !important;
+}
+#market-screen .deal-buy-btn,
+#market-screen .buy-btn,
+#market-screen .market-buy-btn,
+#market-screen button.deal-btn {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(79, 216, 255, 0.32) 0%, rgba(18, 60, 100, 0.18) 50%, rgba(8, 16, 32, 0) 72%),
+    linear-gradient(180deg, #16345c 0%, #0e2344 100%) !important;
+  border: 1.5px solid #c89d4e !important;
+  color: #eaf9ff !important;
+}
+#modes-screen .mode-sub-btn,
+#modes-screen .subpicker-btn,
+#modes-screen .mode-pick {
+  background: linear-gradient(180deg, #141d31 0%, #0b101d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  color: #e7d7ad !important;
+}
+#clans-screen .clan-perk-card,
+#clans-screen .perk-card {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1d2942 0%, #141d31 50%, #0b101d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+}
+
+
+/* v0.7.4: remaining green/pink action chips outside battle */
+#loadout-screen #btn-start-match,
+#loadout-screen .btn-primary,
+.screen:not(#battle-screen) .btn-primary {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(79, 216, 255, 0.42) 0%, rgba(30, 120, 190, 0.22) 34%, rgba(10, 30, 60, 0) 64%),
+    linear-gradient(180deg, #16345c 0%, #0e2344 46%, #081530 100%) !important;
+  border: 2px solid #c89d4e !important;
+  color: #eaf9ff !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 211, 138, 0.5),
+    inset 0 2px 0 rgba(190, 230, 255, 0.26),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.55),
+    0 4px 0 #3a2a0e,
+    0 5px 0 #05070d,
+    0 0 14px rgba(56, 189, 248, 0.28) !important;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(120, 220, 255, 0.55) !important;
+}
+#modes-screen .board-card,
+#modes-screen .board-ability-card,
+#modes-screen .arena-board-card,
+#modes-screen [class*="board"] {
+  /* keep layout; color overrides below are class-specific */
+}
+#modes-screen .v064-board-chip,
+#modes-screen .board-option,
+#loadout-screen .chip,
+#loadout-screen .compact-chip {
+  background: linear-gradient(180deg, #141d31 0%, #0b101d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  color: #e7d7ad !important;
+}
+#modes-screen .v064-board-chip.active,
+#loadout-screen .chip.active,
+#loadout-screen .compact-chip.active {
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(79, 216, 255, 0.32) 0%, rgba(18, 60, 100, 0.18) 55%, rgba(8, 16, 32, 0) 75%),
+    linear-gradient(180deg, #16345c 0%, #0b101d 100%) !important;
+  border-color: #4fd8ff !important;
+  color: #eaf9ff !important;
+  box-shadow: inset 0 0 12px rgba(79, 216, 255, 0.28), 0 0 8px rgba(79, 216, 255, 0.25) !important;
+}
+#clans-screen .clan-perk {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1d2942 0%, #141d31 50%, #0b101d 100%) !important;
+  border: 1.5px solid #8f6d34 !important;
+  box-shadow: inset 0 1px 0 rgba(200, 220, 255, 0.12), 0 3px 0 #05070d !important;
+}
+#market-screen .deal-card {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #1d2942 0%, #141d31 48%, #0b101d 100%) !important;
+  border: 2px solid #8f6d34 !important;
+  box-shadow: inset 0 1px 0 rgba(200, 220, 255, 0.12), 0 4px 0 #05070d, 0 8px 16px rgba(0,0,0,0.45) !important;
+}
+
+
+/* v0.7.4 polish: leftover green skill-web tile and pink seasonal blessing accents */
+#modes-screen .modes-skill-card {
+  border-color: #8f6d34 !important;
+}
+#modes-screen .modes-skill-art {
+  background:
+    radial-gradient(circle at 35% 30%, rgba(92, 225, 255, 0.42), rgba(14, 40, 78, 0.85) 68%, #0b101d 100%) !important;
+  border: 1.5px solid #c89d4e !important;
+  box-shadow: inset 0 1px 0 rgba(190, 230, 255, 0.28), 0 0 12px rgba(56, 232, 255, 0.28) !important;
+  color: #bff6ff !important;
+}
+#modes-screen .modes-skill-count { color: #9fe9ff !important; }
+#modes-screen .season-buff-badge {
+  background: linear-gradient(180deg, #3a2414 0%, #24160e 55%, #140e0c 100%) !important;
+  border: 1px solid #c89d4e !important;
+  color: #f3d7a0 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 214, 150, 0.22), 0 0 8px rgba(255, 140, 50, 0.18) !important;
+}
+#modes-screen .season-rotate-btn {
+  background: radial-gradient(circle at 35% 30%, #2a3d62, #121a2c 70%, #0b101d 100%) !important;
+  border: 1.5px solid #c89d4e !important;
+  color: #f0d38a !important;
+  box-shadow: inset 0 1px 0 rgba(190, 214, 255, 0.18), 0 2px 0 #05070d !important;
+}
+#modes-screen .season-champ-chip {
+  border-color: #8f6d34 !important;
+}
+#market-screen .deal-card.deal-free .deal-ribbon {
+  background: linear-gradient(180deg, #7fe9ff, #1d6f9a) !important;
+  color: #071018 !important;
+}
+#market-screen .pass-reward.free,
+#market-screen .pass-slot .free {
+  /* leave reward identity colors unless strongly green; handled below if class matches */
+}
+
+
+
+/* ==================== v0.7.4: 2.5D SCULPTURAL UI DEPTH PASS ==================== */
+/* Out-of-battle only. Battle screen and v0.7.3 battle HUD stay untouched. */
+
+/* ---- 1. Chunky raised slabs & panels ---- */
+#hub-header.hub-header {
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #2a3a5c 0%, #1a2742 36%, #10182a 72%, #080c16 100%) !important;
+  border-bottom: 3px solid #6d5224 !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.45),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.7),
+    0 5px 0 #24180a,
+    0 6px 0 #05070d,
+    0 12px 22px rgba(0, 0, 0, 0.68) !important;
+}
+
+#home-screen .panel,
+#home-screen .glass-card,
+#home-screen .stage-card,
+#home-screen .squad-strip,
+#home-screen #home-launch-dock,
+#home-screen .stage-launch,
+#loadout-screen .panel,
+#loadout-screen .glass-card,
+#loadout-screen .deck-panel,
+#loadout-screen .collection-panel,
+#loadout-screen .locked-section,
+#market-screen .panel,
+#market-screen .glass-card,
+#market-screen .tab-hero,
+#market-screen .market-hero,
+#market-screen .market-deal-card,
+#modes-screen .panel,
+#modes-screen .glass-card,
+#modes-screen .tab-hero,
+#modes-screen .mode-hero,
+#modes-screen .mode-hub-card,
+#modes-screen .mode-card,
+#clans-screen .panel,
+#clans-screen .glass-card,
+#clans-screen .tab-hero,
+#clans-screen .clan-hero-card,
+#clans-screen .clan-chest-card,
+#clans-screen .clan-perks-card,
+#clans-screen .clan-members-card,
+#clans-screen .clan-banner,
+#champ-modal .champ-modal-card,
+#result-modal .result-modal-card,
+#skill-tree-screen .const-pop-card,
+#skill-tree-screen .const-stats-card,
+#skill-tree-screen .const-drawer .const-pop-card {
+  border: 2px solid #a07c3c !important;
+  background-color: #10182a;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.48),
+    inset 0 0 0 1px rgba(200, 157, 78, 0.22),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.72),
+    inset 0 -8px 14px rgba(0, 0, 0, 0.28),
+    0 5px 0 #2a1c0c,
+    0 6px 0 #05070d,
+    0 12px 22px rgba(0, 0, 0, 0.68) !important;
+}
+
+/* Directional stone lighting + brass corner clasps on primary cards and headers */
+#home-screen .stage-card,
+#home-screen .squad-strip,
+#home-screen #home-launch-dock,
+#loadout-screen .deck-panel,
+#loadout-screen .collection-panel,
+#market-screen .tab-hero,
+#market-screen .season-pass-panel,
+#modes-screen .tab-hero,
+#modes-screen .mode-hub-card,
+#modes-screen .season-banner-panel,
+#clans-screen .tab-hero,
+#clans-screen .clan-hero-card,
+#clans-screen .clan-chest-card,
+#clans-screen .clan-members-card,
+#skill-tree-screen .const-pop-card,
+#result-modal .result-modal-card {
+  background-image:
+    linear-gradient(#f0d38a, #c89d4e) 7px 7px / 16px 2px no-repeat,
+    linear-gradient(#f0d38a, #c89d4e) 7px 7px / 2px 16px no-repeat,
+    linear-gradient(#f0d38a, #c89d4e) calc(100% - 7px) 7px / 16px 2px no-repeat,
+    linear-gradient(#f0d38a, #c89d4e) calc(100% - 7px) 7px / 2px 16px no-repeat,
+    linear-gradient(#a07c3c, #6d5224) 7px calc(100% - 7px) / 16px 2px no-repeat,
+    linear-gradient(#a07c3c, #6d5224) 7px calc(100% - 7px) / 2px 16px no-repeat,
+    linear-gradient(#a07c3c, #6d5224) calc(100% - 7px) calc(100% - 7px) / 16px 2px no-repeat,
+    linear-gradient(#a07c3c, #6d5224) calc(100% - 7px) calc(100% - 7px) / 2px 16px no-repeat,
+    var(--g73-grain),
+    linear-gradient(180deg, #314266 0%, #22304e 28%, #162038 62%, #0c1220 86%, #080c16 100%) !important;
+}
+
+#champ-modal .champ-modal-card {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.5),
+    inset 0 0 0 1px rgba(240, 211, 138, 0.28),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.75),
+    0 6px 0 #2a1c0c,
+    0 7px 0 #05070d,
+    0 18px 40px rgba(0, 0, 0, 0.78) !important;
+}
+
+#loadout-screen .champ-card {
+  background-image:
+    var(--g73-grain),
+    linear-gradient(180deg, #2c3c60 0%, #1c2944 42%, #10182a 78%, #090e18 100%) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.38),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.7),
+    0 4px 0 #24180a,
+    0 8px 14px rgba(0, 0, 0, 0.62) !important;
+}
+
+.v070-char-title,
+#champ-modal .v070-power-card,
+#champ-modal .prog-upgrade-box,
+#champ-modal .milestone-section {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.42),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.7),
+    0 4px 0 #24180a,
+    0 8px 16px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* ---- 2. Pressable 3D buttons ---- */
+#home-screen #btn-home-battle.stage-battle-btn,
+#home-screen .pof-battle-btn,
+#home-screen .squad-deck-btn,
+#modes-screen .mode-launch-btn,
+#modes-screen .btn-primary,
+#market-screen .btn-primary,
+#market-screen .btn-secondary,
+#market-screen .market-refresh-btn,
+#market-screen button.deal-btn,
+#market-screen .deal-price,
+#clans-screen .btn-primary,
+#clans-screen .btn-secondary,
+#clans-screen .clan-btn,
+#loadout-screen .deck-seg-btn,
+#loadout-screen .v064-web-jump-btn,
+#champ-modal .tier-pill,
+#champ-modal .stage-pill-btn,
+#champ-modal .prog-upgrade-btn,
+#result-modal .btn-primary,
+#result-modal .btn-secondary,
+#skill-tree-screen .const-btn-upgrade,
+#skill-tree-screen .const-btn-inspect,
+#skill-tree-screen .const-float-btn,
+.screen:not(#battle-screen) .btn-primary,
+.screen:not(#battle-screen) .btn-secondary {
+  position: relative;
+  border-radius: 12px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85), 0 2px 3px rgba(0, 0, 0, 0.7) !important;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease;
+}
+
+/* Sapphire primary face with darker sapphire/brass extrusion lip */
+#home-screen #btn-home-battle.stage-battle-btn,
+#home-screen .pof-battle-btn,
+#modes-screen .mode-launch-btn,
+#modes-screen .btn-primary,
+#market-screen .btn-primary,
+#market-screen button.deal-btn,
+#clans-screen .btn-primary,
+#clans-screen .clan-btn.btn-primary,
+#loadout-screen .deck-seg-btn.active,
+#loadout-screen .v064-web-jump-btn,
+#champ-modal .tier-pill.active,
+#champ-modal .stage-pill-btn.active,
+#champ-modal .prog-upgrade-btn:not(.secondary),
+#result-modal .btn-primary,
+#skill-tree-screen .const-btn-upgrade,
+.screen:not(#battle-screen) .btn-primary {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 28%, rgba(255, 255, 255, 0) 46%),
+    radial-gradient(ellipse at 50% 38%, rgba(79, 216, 255, 0.46) 0%, rgba(30, 120, 190, 0.22) 36%, rgba(10, 30, 60, 0) 66%),
+    linear-gradient(180deg, #24558c 0%, #16345c 38%, #0e2344 70%, #081530 100%) !important;
+  border: 2px solid #d4ae62 !important;
+  color: #f2fbff !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(220, 244, 255, 0.55),
+    inset 0 0 0 1px rgba(240, 211, 138, 0.42),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.45),
+    inset 0 0 16px rgba(56, 189, 248, 0.28),
+    0 5px 0 #0a2744,
+    0 6px 0 #3a2a0e,
+    0 10px 16px rgba(0, 0, 0, 0.62),
+    0 0 14px rgba(56, 189, 248, 0.26) !important;
+}
+
+/* Antique-brass / obsidian secondary face */
+#home-screen .squad-deck-btn,
+#market-screen .btn-secondary,
+#market-screen .market-refresh-btn,
+#clans-screen .btn-secondary,
+#clans-screen .clan-btn:not(.btn-primary),
+#loadout-screen .deck-seg-btn:not(.active),
+#champ-modal .tier-pill:not(.active),
+#champ-modal .stage-pill-btn:not(.active),
+#champ-modal .prog-upgrade-btn.secondary,
+#result-modal .btn-secondary,
+#skill-tree-screen .const-btn-inspect,
+#skill-tree-screen .const-float-btn,
+.screen:not(#battle-screen) .btn-secondary {
+  background:
+    linear-gradient(180deg, rgba(255, 236, 190, 0.16) 0%, rgba(255, 236, 190, 0.04) 30%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(180deg, #2a3a5c 0%, #1a2742 42%, #10182a 78%, #0a0f1c 100%) !important;
+  border: 1.5px solid #c89d4e !important;
+  color: #f6ecd2 !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.42),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+    0 4px 0 #2a1c0c,
+    0 5px 0 #05070d,
+    0 8px 14px rgba(0, 0, 0, 0.58) !important;
+}
+
+#home-screen #btn-home-battle.stage-battle-btn:active,
+#home-screen .pof-battle-btn:active,
+#home-screen .squad-deck-btn:active,
+#modes-screen .mode-launch-btn:active,
+#modes-screen .btn-primary:active,
+#market-screen .btn-primary:active,
+#market-screen .btn-secondary:active,
+#market-screen .market-refresh-btn:active,
+#market-screen button.deal-btn:active,
+#clans-screen .btn-primary:active,
+#clans-screen .btn-secondary:active,
+#clans-screen .clan-btn:active,
+#loadout-screen .deck-seg-btn:active,
+#loadout-screen .v064-web-jump-btn:active,
+#champ-modal .tier-pill:active,
+#champ-modal .stage-pill-btn:active,
+#champ-modal .prog-upgrade-btn:active,
+#result-modal .btn-primary:active,
+#skill-tree-screen .const-btn-upgrade:active,
+#skill-tree-screen .const-btn-inspect:active,
+.screen:not(#battle-screen) .btn-primary:active,
+.screen:not(#battle-screen) .btn-secondary:active {
+  transform: translateY(3px) !important;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 228, 165, 0.22),
+    0 2px 0 #1a1208,
+    0 3px 6px rgba(0, 0, 0, 0.5) !important;
+}
+
+#home-screen .rail-btn,
+#home-screen .stage-arrow,
+#home-screen .stage-nav-btn {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.4),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+    0 4px 0 #24180a,
+    0 7px 12px rgba(0, 0, 0, 0.55) !important;
+}
+#home-screen .rail-btn:active,
+#home-screen .stage-arrow:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.45),
+    0 1px 0 #24180a !important;
+}
+
+/* ---- 3. Carved recessed wells ---- */
+#loadout-screen .deck-slot,
+#champ-modal .v070-hex-badge,
+#champ-modal .stat-box,
+#market-screen .pass-chip,
+#market-screen .deal-card,
+#clans-screen .clan-perk,
+#hub-header .header-right-pills > *,
+#hub-header .season-pill,
+#hub-header .prog-toggle-pill,
+#hub-header .crit-pill,
+#hub-header .gold-pill,
+#hub-header .gems-pill,
+#hub-header .sp-tree-pill,
+#skill-tree-screen .const-res-pill {
+  background:
+    linear-gradient(180deg, #03050b 0%, #080e1a 58%, #121c30 100%) !important;
+  border: 1.5px solid #6d5224 !important;
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(0, 0, 0, 0.55),
+    inset 0 -1px 0 rgba(125, 215, 255, 0.22),
+    0 1px 0 rgba(214, 176, 104, 0.38) !important;
+}
+
+#loadout-screen .deck-slot:not(.empty) {
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.72),
+    inset 0 -1px 0 rgba(125, 215, 255, 0.28),
+    0 0 10px rgba(79, 216, 255, 0.28),
+    0 1px 0 rgba(214, 176, 104, 0.4) !important;
+}
+
+#market-screen .pass-col.current .pass-chip {
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.7),
+    inset 0 -1px 0 rgba(240, 211, 138, 0.35),
+    0 0 10px rgba(79, 216, 255, 0.4) !important;
+}
+
+#market-screen .deal-card {
+  border: 2px solid #8f6d34 !important;
+}
+
+/* deal price buttons stay pressable, not wells */
+#market-screen .deal-price,
+#market-screen button.deal-btn {
+  border: 1.5px solid #d4ae62 !important;
+}
+
+/* ---- 4. Sculpted bottom navigation dock ---- */
+#bottom-nav.bottom-nav {
+  padding-top: 10px !important;
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #2a3858 0%, #18233a 18%, #0e1526 55%, #070b14 100%) !important;
+  border-top: 3px solid #8f6d34 !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 228, 165, 0.55),
+    inset 0 5px 0 rgba(90, 66, 28, 0.55),
+    inset 0 10px 16px rgba(0, 0, 0, 0.45),
+    0 -8px 20px rgba(0, 0, 0, 0.72) !important;
+}
+#bottom-nav.bottom-nav::before {
+  height: 3px !important;
+  top: -3px !important;
+  background: linear-gradient(180deg, #f0d38a 0%, #c89d4e 45%, #6d5224 100%) !important;
+  box-shadow: 0 1px 0 rgba(255, 236, 190, 0.35);
+}
+
+#bottom-nav .bottom-nav-btn {
+  background:
+    linear-gradient(180deg, #05080f 0%, #0c1322 62%, #162033 100%) !important;
+  filter:
+    drop-shadow(0 2px 0 #1a1208)
+    drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55)) !important;
+  box-shadow:
+    inset 0 0 0 1.5px #6d5224,
+    inset 0 0 0 3px rgba(4, 6, 12, 0.95),
+    inset 0 4px 8px rgba(0, 0, 0, 0.72),
+    inset 0 -1px 0 rgba(214, 176, 104, 0.28) !important;
+  transform: translateY(1px);
+}
+#bottom-nav .bottom-nav-btn .nav-ico {
+  filter: grayscale(0.25) brightness(0.82);
+}
+#bottom-nav .bottom-nav-btn.active {
+  transform: translateY(-7px) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 36%),
+    radial-gradient(circle at 50% 30%, #2a78ad 0%, #16456e 46%, #0c2744 78%, #071526 100%) !important;
+  box-shadow:
+    inset 0 0 0 2px #f0d38a,
+    inset 0 0 0 4px rgba(8, 20, 36, 0.92),
+    inset 0 1.5px 0 rgba(220, 244, 255, 0.45),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.45),
+    inset 0 0 16px rgba(79, 216, 255, 0.5) !important;
+  filter:
+    drop-shadow(0 5px 0 #2a1c0c)
+    drop-shadow(0 8px 8px rgba(0, 0, 0, 0.7))
+    drop-shadow(0 0 8px rgba(79, 216, 255, 0.8)) !important;
+}
+#bottom-nav .bottom-nav-btn.center-tab {
+  transform: translateY(-8px) !important;
+  filter:
+    drop-shadow(0 5px 0 #3a2a0e)
+    drop-shadow(0 9px 10px rgba(0, 0, 0, 0.7))
+    drop-shadow(0 0 10px rgba(79, 216, 255, 0.55)) !important;
+}
+#bottom-nav .bottom-nav-btn.center-tab.active {
+  transform: translateY(-10px) !important;
+  filter:
+    drop-shadow(0 6px 0 #3a2a0e)
+    drop-shadow(0 10px 12px rgba(0, 0, 0, 0.75))
+    drop-shadow(0 0 12px rgba(79, 216, 255, 0.9)) !important;
+}
+#bottom-nav .bottom-nav-btn.center-tab .nav-ico-orb {
+  box-shadow:
+    inset 0 2px 0 rgba(220, 244, 255, 0.45),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.45),
+    0 4px 0 #2a1c0c,
+    0 0 14px rgba(79, 216, 255, 0.6) !important;
+}
+
+/* ---- 5. Stage 1 diorama as a recessed gothic viewport ---- */
+#home-screen .stage-card {
+  padding: 0 !important;
+}
+#home-screen .stage-ribbon {
+  position: relative;
+  z-index: 5;
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #3a4c72 0%, #243454 40%, #152038 78%, #0c1220 100%) !important;
+  border-bottom: 3px solid #8f6d34 !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.5),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.65),
+    0 5px 10px rgba(0, 0, 0, 0.55) !important;
+}
+#home-screen .stage-footer {
+  position: relative;
+  z-index: 5;
+  background:
+    var(--g73-grain),
+    linear-gradient(180deg, #2a3a5c 0%, #1a2742 40%, #10182a 100%) !important;
+  border-top: 3px solid #8f6d34 !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.42),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.6),
+    0 -4px 10px rgba(0, 0, 0, 0.45) !important;
+}
+#home-screen .stage-diorama {
+  box-shadow:
+    inset 0 14px 22px rgba(0, 0, 0, 0.62),
+    inset 0 -12px 20px rgba(0, 0, 0, 0.55),
+    inset 12px 0 18px rgba(0, 0, 0, 0.42),
+    inset -12px 0 18px rgba(0, 0, 0, 0.42) !important;
+}
+#home-screen .stage-diorama::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  border: 4px solid rgba(18, 12, 6, 0.72);
+  box-shadow:
+    inset 0 0 0 2px rgba(200, 157, 78, 0.55),
+    inset 0 10px 18px rgba(0, 0, 0, 0.45),
+    inset 0 -10px 16px rgba(0, 0, 0, 0.4);
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(0, 0, 0, 0) 48%, rgba(4, 6, 14, 0.38) 78%, rgba(3, 5, 12, 0.62) 100%);
+}
+
+/* ---- 6a. Modes: Selected on Home never overlaps the wave badge ---- */
+#modes-screen .mode-hub-card.stage-selected {
+  padding-top: 32px !important;
+  outline: 2px solid #d4ae62 !important;
+  outline-offset: 2px;
+}
+#modes-screen .mode-hub-card.stage-selected::after {
+  content: "✔ Selected on Home";
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  z-index: 4;
+  white-space: nowrap;
+  font-size: 0.52rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  color: #f8e7b0;
+  background: linear-gradient(180deg, #2a3a5c 0%, #121a2c 100%);
+  border: 1.5px solid #d4ae62;
+  border-radius: 999px;
+  padding: 2px 7px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 165, 0.4),
+    0 2px 0 #1a1208,
+    0 0 8px rgba(79, 216, 255, 0.25);
+}
+#modes-screen .mode-badge-top {
+  position: relative;
+  z-index: 2;
+}
+
+/* ---- 6b. Deck synergy pills: dark recessed obsidian-and-brass runes ---- */
+#loadout-screen .syn-pill,
+#loadout-screen button.syn-pill {
+  appearance: none;
+  -webkit-appearance: none;
+  background:
+    linear-gradient(180deg, #05080f 0%, #10192c 62%, #18243c 100%) !important;
+  color: #f4fbff !important;
+  border: 1.5px solid #a07c3c !important;
+  border-radius: 999px !important;
+  padding: 3px 9px !important;
+  font-weight: 800 !important;
+  font-size: 0.68rem !important;
+  line-height: 1.3;
+  text-shadow: 0 1px 2px #000, 0 0 6px rgba(125, 215, 255, 0.35);
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.78),
+    inset 0 -1px 0 rgba(125, 215, 255, 0.28),
+    0 0 8px rgba(79, 216, 255, 0.16) !important;
+}
+#loadout-screen .syn-pill.active,
+#loadout-screen button.syn-pill.active {
+  color: #fff6d8 !important;
+  border-color: #f0d38a !important;
+  background:
+    linear-gradient(180deg, #071018 0%, #12304f 70%, #1a4568 100%) !important;
+  box-shadow:
+    inset 0 3px 7px rgba(0, 0, 0, 0.72),
+    inset 0 -1px 0 rgba(240, 211, 138, 0.4),
+    0 0 10px rgba(79, 216, 255, 0.45) !important;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(125, 215, 255, 0.55);
+}
+#loadout-screen .syn-label,
+#loadout-screen .syn-detail {
+  color: #e7d7ad !important;
+}
+
+/* v0.7.4 2.5D depth: stronger forged-bronze extrusion so slab thickness reads on the dark backdrop */
+#hub-header.hub-header {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.5),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.72),
+    0 6px 0 #6a4c22,
+    0 7px 0 #1a1208,
+    0 14px 24px rgba(0, 0, 0, 0.7) !important;
+}
+#home-screen .panel,
+#home-screen .glass-card,
+#home-screen .stage-card,
+#home-screen .squad-strip,
+#home-screen #home-launch-dock,
+#home-screen .stage-launch,
+#loadout-screen .panel,
+#loadout-screen .glass-card,
+#loadout-screen .deck-panel,
+#loadout-screen .collection-panel,
+#market-screen .panel,
+#market-screen .glass-card,
+#market-screen .tab-hero,
+#market-screen .market-hero,
+#modes-screen .panel,
+#modes-screen .glass-card,
+#modes-screen .tab-hero,
+#modes-screen .mode-hub-card,
+#clans-screen .panel,
+#clans-screen .glass-card,
+#clans-screen .clan-banner,
+#champ-modal .champ-modal-card,
+#result-modal .result-modal-card,
+#skill-tree-screen .const-pop-card,
+#skill-tree-screen .const-stats-card,
+#skill-tree-screen .const-drawer .const-pop-card {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 228, 165, 0.55),
+    inset 0 0 0 1px rgba(232, 196, 120, 0.28),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.78),
+    inset 0 -10px 16px rgba(0, 0, 0, 0.32),
+    0 6px 0 #7a5826,
+    0 7px 0 #2a1c0c,
+    0 8px 0 #07090f,
+    0 16px 26px rgba(0, 0, 0, 0.72) !important;
+}
+#loadout-screen .champ-card {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 228, 165, 0.45),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.72),
+    0 5px 0 #6e5024,
+    0 6px 0 #140e08,
+    0 10px 16px rgba(0, 0, 0, 0.64) !important;
+}
+
+#home-screen #btn-home-battle.stage-battle-btn,
+#home-screen .pof-battle-btn,
+#modes-screen .mode-launch-btn,
+#modes-screen .btn-primary,
+#market-screen .btn-primary,
+#market-screen button.deal-btn,
+#clans-screen .btn-primary,
+#clans-screen .clan-btn.btn-primary,
+#loadout-screen .deck-seg-btn.active,
+#champ-modal .tier-pill.active,
+#champ-modal .stage-pill-btn.active,
+#skill-tree-screen .const-btn-upgrade,
+.screen:not(#battle-screen) .btn-primary {
+  box-shadow:
+    inset 0 2px 0 rgba(230, 248, 255, 0.62),
+    inset 0 0 0 1px rgba(240, 211, 138, 0.45),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.4),
+    0 6px 0 #1d5f96,
+    0 7px 0 #6a4c22,
+    0 8px 0 #120c06,
+    0 12px 18px rgba(0, 0, 0, 0.66),
+    0 0 14px rgba(56, 189, 248, 0.28) !important;
+}
+#home-screen .squad-deck-btn,
+#market-screen .btn-secondary,
+#market-screen .market-refresh-btn,
+#clans-screen .btn-secondary,
+#clans-screen .clan-btn:not(.btn-primary),
+#loadout-screen .deck-seg-btn:not(.active),
+#champ-modal .tier-pill:not(.active),
+#champ-modal .stage-pill-btn:not(.active),
+#skill-tree-screen .const-btn-inspect,
+.screen:not(#battle-screen) .btn-secondary {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 228, 165, 0.5),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+    0 5px 0 #7a5826,
+    0 6px 0 #1a1208,
+    0 10px 16px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Recessed diorama: thick stone lip, brass inner rim, darker edge vignette */
+#home-screen .stage-diorama {
+  margin: 7px 8px 6px !important;
+  border: 5px solid #2c2112 !important;
+  border-radius: 10px !important;
+  outline: 2px solid #c89d4e !important;
+  outline-offset: -1px;
+  box-shadow:
+    inset 0 16px 26px rgba(0, 0, 0, 0.7),
+    inset 0 -14px 22px rgba(0, 0, 0, 0.62),
+    inset 14px 0 20px rgba(0, 0, 0, 0.5),
+    inset -14px 0 20px rgba(0, 0, 0, 0.5),
+    0 2px 0 rgba(240, 211, 138, 0.35),
+    0 -1px 0 rgba(0, 0, 0, 0.8) !important;
+}
+#home-screen .stage-diorama::after {
+  border: 6px solid rgba(16, 11, 6, 0.78) !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(214, 176, 104, 0.7),
+    inset 0 14px 24px rgba(0, 0, 0, 0.55),
+    inset 0 -12px 20px rgba(0, 0, 0, 0.5) !important;
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(0, 0, 0, 0) 42%, rgba(4, 6, 14, 0.28) 70%, rgba(2, 4, 10, 0.62) 100%) !important;
+}
+#home-screen .stage-ribbon {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 228, 165, 0.55),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.7),
+    0 6px 0 #5c431c,
+    0 8px 12px rgba(0, 0, 0, 0.55) !important;
+}
+#home-screen .stage-footer {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 228, 165, 0.48),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.65),
+    0 -5px 0 #5c431c,
+    0 -8px 12px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Active side tab pops higher off the pedestal */
+#bottom-nav .bottom-nav-btn.active:not(.center-tab) {
+  transform: translateY(-11px) scale(1.04) !important;
+}

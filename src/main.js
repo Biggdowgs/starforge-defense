@@ -35,12 +35,12 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.7.3";
-import { MatchController } from "./engine.js?v=0.7.3";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.7.3";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.7.3";
-import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.7.3";
-import { mountChampionStage, isRig3DAvailable, has3DChampionRig } from "./rig3d.js?v=0.7.3";
+  supportSkillInfo } from "./data.js?v=0.7.4";
+import { MatchController } from "./engine.js?v=0.7.4";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.7.4";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.7.4";
+import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.7.4";
+import { mountChampionStage, isRig3DAvailable, has3DChampionRig } from "./rig3d.js?v=0.7.4";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -50,8 +50,8 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.7.3";
-import { createConstellation3DView } from "./constellation3d.js?v=0.7.3";
+} from "./skillWeb.js?v=0.7.4";
+import { createConstellation3DView } from "./constellation3d.js?v=0.7.4";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -1186,7 +1186,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.7.3";
+const INFO_ASSET_V = "?v=0.7.4";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -3601,7 +3601,7 @@ function renderStageHome() {
   if (dio) dio.dataset.boss = boss.id; // v0.6.12: per-Boss ambient idle FX
   const dioBg = document.getElementById("stage-diorama-bg");
   if (dioBg) {
-    const targetSrc = "assets/ui/diorama-stage" + st.num + ".jpg?v=0.7.3";
+    const targetSrc = "assets/ui/diorama-stage" + st.num + ".jpg?v=0.7.4";
     if (dioBg.getAttribute("src") !== targetSrc) dioBg.setAttribute("src", targetSrc);
   }
   const img = document.getElementById("stage-boss-img");

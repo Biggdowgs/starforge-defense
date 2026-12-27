@@ -1,4 +1,4 @@
-import { drawSpriteSheetFrame, hasSpriteSheet } from "./spritesheets.js?v=0.7.3";
+import { drawSpriteSheetFrame, hasSpriteSheet } from "./spritesheets.js?v=0.7.4";
 // Starforge Defense — Stylized etched enemy creature designs (offscreen-cached silhouettes + live animation).
 
 const SPRITE_CACHE = new Map();
@@ -433,7 +433,7 @@ export function drawEnemyCreature(ctx, e, p, r, time, angle) {
 // ---------------------------------------------------------------------------
 // v0.6.1: Cartoon battle monster & boss cutouts (assets/enemies/*.png)
 // ---------------------------------------------------------------------------
-const MOB_V = '?v=0.7.3';
+const MOB_V = '?v=0.7.4';
 const MOB_SPRITES = {
   imp: 'mob-imp', runner: 'mob-runner', tank: 'mob-tank', swarm: 'mob-swarm', elite: 'mob-elite', boss: 'mob-boss',
   'boss-king-chomper': 'mob-boss',

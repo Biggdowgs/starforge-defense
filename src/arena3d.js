@@ -19,14 +19,14 @@ import {
   COOP_LANE_X,
   COOP_LANE_R,
   COOP_LANE_MID_Y,
-} from "./engine.js?v=0.7.3";
+} from "./engine.js?v=0.7.4";
 
 export const WORLD_SCALE = 10;
 export const WORLD_ORIGIN_Y = 0.42;
 export const PEDESTAL_TOP_Y = 0.82;
 export const ROAD_TOP_Y = 0.045;
 
-const TEX_V = "?v=0.7.3";
+const TEX_V = "?v=0.7.4";
 
 function getTHREE() {
   return typeof window !== "undefined" ? window.THREE : null;
