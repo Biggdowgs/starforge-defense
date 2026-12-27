@@ -35,12 +35,12 @@ import {
   roleBattleLevelAtkMult,
   championCoreAtk,
   supportSkillMult,
-  supportSkillInfo } from "./data.js?v=0.6.19";
-import { MatchController } from "./engine.js?v=0.6.19";
-import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.6.19";
-import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.6.19";
-import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.6.19";
-import { mountKaelisStage, isRig3DAvailable } from "./rig3d.js?v=0.6.19";
+  supportSkillInfo } from "./data.js?v=0.7.0";
+import { MatchController } from "./engine.js?v=0.7.0";
+import { GameRenderer, preloadDeckSprites } from "./renderer.js?v=0.7.0";
+import { attachLiveStage, setStageChampion, popLiveStage, initMotionSensors, addBattleMotionImpulse } from "./live25d.js?v=0.7.0";
+import { drawSpriteSheetFrame, hasSpriteSheet, preloadSpriteSheets } from "./spritesheets.js?v=0.7.0";
+import { mountKaelisStage, isRig3DAvailable } from "./rig3d.js?v=0.7.0";
 import {
   SKILL_WEB_NODES,
   SKILL_WEB_NODE_MAP,
@@ -50,7 +50,8 @@ import {
   isWebNodeAvailable,
   computeWebBonuses,
   createSkillWebView,
-} from "./skillWeb.js?v=0.6.19";
+} from "./skillWeb.js?v=0.7.0";
+import { createConstellation3DView } from "./constellation3d.js?v=0.7.0";
 
 const STORAGE_BEST_WAVE = "starforge_best_endless_wave";
 const STORAGE_BEST_COOP = "starforge_best_coop_wave";
@@ -323,8 +324,8 @@ function showScreen(name) {
   if (marketScreen) marketScreen.classList.toggle("active", name === "market");
   if (modesScreen) modesScreen.classList.toggle("active", name === "modes");
   if (clansScreen) clansScreen.classList.toggle("active", name === "clans");
-  hubHeader.classList.toggle("hidden", name === "battle");
-  if (bottomNav) bottomNav.classList.toggle("hidden", name === "battle");
+  hubHeader.classList.toggle("hidden", name === "battle" || name === "skills");
+  if (bottomNav) bottomNav.classList.toggle("hidden", name === "battle" || name === "skills");
   document.body.classList.toggle("in-battle", name === "battle");
   document.body.classList.toggle("home-active", name === "home");
 
@@ -528,7 +529,7 @@ let skillWebView = null;
 
 function initSkillWeb() {
   if (skillWebView || !skillTreeScreen) return;
-  skillWebView = createSkillWebView(skillTreeScreen, {
+  skillWebView = createConstellation3DView(skillTreeScreen, {
     getState: () => ({
       webRanks: progression.webRanks,
       sandbox: progression.sandbox,
@@ -597,6 +598,8 @@ function initSkillWeb() {
       const c = CHAMPION_MAP[champId];
       if (c) openChampionModal(c);
     },
+    onBackToDeck: () => showScreen("deck"),
+    onClose: () => showScreen("home"),
   });
 }
 
@@ -1183,7 +1186,7 @@ function startStageParticles(backCanvas, frontCanvas, theme) {
 
 
 // ==================== CHARACTER INFO PAGE ====================
-const INFO_ASSET_V = "?v=0.6.19";
+const INFO_ASSET_V = "?v=0.7.0";
 
 function isKaelisGearChamp(c) {
   return c.id === "kaelis-gearhart";
@@ -1330,7 +1333,7 @@ function renderTierProgression(c, tier) {
 }
 
 
-// ==================== v0.6.19: COMBAT STRIP (ATK / ATK INTERVAL / TARGET) + BOARD SYNERGY ====================
+// ==================== v0.7.0: COMBAT STRIP (ATK / ATK INTERVAL / TARGET) + BOARD SYNERGY ====================
 const BOARD_SYNERGY = {
   "solenne-pyra": "Solar Overdrive ignites at exactly 1, 4, or 7 Solenne copies — pair with splash-friendly slows.",
   "mimelle-jinx": "Drag onto ANY same-★ Champion to become an exact copy — duplicate your strongest carry.",
@@ -1402,7 +1405,7 @@ function openChampionModal(c, initialStar = null) {
   let activeModeIdx = 0;
 
   const partners = getChampionSynergyPartners(c.id);
-  // v0.6.19: stylized 3D humanoid rig prototype for base Kaelis Gearhart (all Gear tiers).
+  // v0.7.0: stylized 3D humanoid rig prototype for base Kaelis Gearhart (all Gear tiers).
   const use3D = c.id === "kaelis-gearhart" && isRig3DAvailable();
   const perksHtml = c.perks.map((p) => "<li>" + p + "</li>").join("");
 
@@ -1505,21 +1508,39 @@ function openChampionModal(c, initialStar = null) {
   const fDef = FACTION_MAP[c.factionId];
   const inDeck = loadoutState.deck.includes(c.id);
 
+  const renderV070StatHexes = (ch, tObj, lv) => {
+    const starNum = tObj && tObj.statStar ? tObj.statStar : 1;
+    const lvMult = 1 + Math.max(0, (lv || 1) - 1) * 0.03;
+    const starMult = 1 + Math.max(0, starNum - 1) * 0.35;
+    const atkVal = Math.round((ch.baseDmg || 40) * lvMult * starMult);
+    const spdVal = ((ch.attackSpeed || 1.0) * (1 + Math.max(0, starNum - 1) * 0.08)).toFixed(1) + "/s";
+    const critVal = Math.round(((ch.critChance || 0.12) + Math.max(0, starNum - 1) * 0.01) * 100) + "%";
+    return (
+      '<div class="v070-stat-hexes" id="v070-stat-hexes">' +
+      '<div class="v070-hex-badge"><span class="hex-ico">⚔️</span><span class="hex-lbl">ATK</span><strong class="hex-val">' + atkVal + '</strong></div>' +
+      '<div class="v070-hex-badge"><span class="hex-ico">⚡</span><span class="hex-lbl">SPD</span><strong class="hex-val">' + spdVal + '</strong></div>' +
+      '<div class="v070-hex-badge"><span class="hex-ico">🎯</span><span class="hex-lbl">CRIT</span><strong class="hex-val">' + critVal + '</strong></div>' +
+      '</div>'
+    );
+  };
+  const shortPowerLine = (c.summary || "").split(/(?<=[.!?])\s+/)[0] || c.role || "Tactical Champion";
+  const mergePerkLine = (c.perks && c.perks[0]) ? c.perks[0] : "Merging boosts attack speed and star power.";
+
   champModalBody.innerHTML =
-    '<div class="info-title-row">' +
+    '<div class="v070-char-banner">' +
+    '<h2 class="info-name v070-char-title">' + c.name + "</h2>" +
+    '<div class="v070-char-subrow">' +
     '<span class="rarity-tag ' + c.rarity + '">' + (isTrans ? "✦ TRANSCENDENT" : (fDef ? fDef.icon + " " + fDef.name : c.faction)) + "</span>" +
     '<span class="info-role">' + c.role + "</span>" +
     (inDeck ? '<span class="in-deck-badge inline">IN DECK</span>' : "") +
-    "</div>" +
-    '<h2 class="info-name">' + c.name + "</h2>" +
-    '<div class="info-role-row">' + rolePillHtml(c) + scalingTagHtml(c) + "</div>" +
-    '<div class="stage-25d-wrap info-stage-wrap">' +
+    "</div></div>" +
+    '<div class="stage-25d-wrap info-stage-wrap v070-workshop-stage">' +
     '<div class="stage-25d-card' + (isTrans ? " is-trans" : "") + (hasSpriteSheet(c.id) ? " is-puppet-stage" : "") + '" id="stage-25d-card" style="--stage-accent:' + accentColor + ";--stage-glow:" + accentColor + '66;">' +
     '<canvas class="stage-particles back" id="stage-p-back"></canvas>' +
     (use3D
       ? '<img class="stage-25d-img puppet-hidden" id="stage-25d-img" src="' + getInfoPortrait(c, tier) + '" alt="' + c.name + '" />' +
         '<canvas class="stage-3d-canvas" id="stage-3d-canvas" aria-label="' + c.name + ' interactive 3D model"></canvas>' +
-        '<div class="rig3d-pill" id="rig3d-pill">✨ 3D Rig Prototype • Drag to Spin</div>'
+        '<div class="rig3d-pill" id="rig3d-pill">✨ 3D Rig • Drag to Spin</div>'
       : hasSpriteSheet(c.id)
       ? '<img class="stage-25d-img puppet-hidden" id="stage-25d-img" src="' + getInfoPortrait(c, tier) + '" alt="' + c.name + '" />' +
         '<canvas class="stage-puppet-canvas" id="stage-puppet-canvas" aria-label="' + c.name + ' animated sprite"></canvas>'
@@ -1529,18 +1550,23 @@ function openChampionModal(c, initialStar = null) {
     '<div class="stage-badge-bottom" id="stage-badge-bottom">' + tierBadgeText(c, tier) + "</div>" +
     "</div>" +
     "</div>" +
-    '<div id="combat-strip-wrap">' + renderCombatStrip(c, tier, cardLv) + "</div>" +
-    '<div class="stage-pills tier-pills" id="tier-pills" role="tablist" aria-label="Star / merge tier">' + stageButtonsHtml + "</div>" +
+    '<div class="stage-pills tier-pills v070-tier-bar" id="tier-pills" role="tablist" aria-label="Star / merge tier">' + stageButtonsHtml + "</div>" +
     modeButtonsHtml +
+    '<div id="combat-strip-wrap">' + renderV070StatHexes(c, tier, cardLv) + "</div>" +
+    '<div class="v070-power-card">' +
+    '<div class="v070-power-ico">' + (fDef ? fDef.icon : "⚙️") + "</div>" +
+    '<div class="v070-power-lines">' +
+    '<div class="v070-power-line"><strong>' + c.role + ":</strong> " + shortPowerLine + "</div>" +
+    '<div class="v070-power-line sub"><strong>Merge perk:</strong> ' + mergePerkLine + "</div>" +
+    "</div></div>" +
+    '<div class="info-deck-actions" id="info-deck-actions"></div>' +
+    progHtml +
+    dualModeHtml +
+    '<details class="info-sp-perks v070-more-details"><summary>More Details, Milestones &amp; Synergies ▾</summary>' +
     '<div class="tier-readout" id="tier-readout">' + renderTierReadout(c, tier, cardLv) + "</div>" +
     '<div id="tier-progression">' + renderTierProgression(c, tier) + "</div>" +
-    '<div class="info-deck-actions" id="info-deck-actions"></div>' +
-    dualModeHtml +
-    '<p class="info-summary">' + c.summary + "</p>" +
-    progHtml +
     milestonesHtml +
     partnerHtml +
-    '<details class="info-sp-perks"><summary>In-Match SP Upgrade Perks (Lv.1–Lv.5)</summary>' +
     '<ul class="perk-list">' + perksHtml + "</ul></details>";
 
   const stageCard = champModalBody.querySelector("#stage-25d-card");
@@ -1571,7 +1597,7 @@ function openChampionModal(c, initialStar = null) {
     champModalBody.querySelector("#tier-readout").innerHTML = renderTierReadout(c, tier, cardLv);
     champModalBody.querySelector("#tier-progression").innerHTML = renderTierProgression(c, tier);
     const stripWrap = champModalBody.querySelector("#combat-strip-wrap");
-    if (stripWrap) stripWrap.innerHTML = renderCombatStrip(c, tier, cardLv);
+    if (stripWrap) stripWrap.innerHTML = renderV070StatHexes(c, tier, cardLv);
     champModalBody.querySelectorAll(".tier-pill").forEach((b) => b.classList.toggle("active", b.dataset.tier === tier.key));
     stageCard.classList.toggle("is-trans", isTrans || tier.key === "T");
     champModalBody.dataset.tier = tier.key;
@@ -3566,7 +3592,7 @@ function renderStageHome() {
   if (dio) dio.dataset.boss = boss.id; // v0.6.12: per-Boss ambient idle FX
   const dioBg = document.getElementById("stage-diorama-bg");
   if (dioBg) {
-    const targetSrc = "assets/ui/diorama-stage" + st.num + ".jpg?v=0.6.19";
+    const targetSrc = "assets/ui/diorama-stage" + st.num + ".jpg?v=0.7.0";
     if (dioBg.getAttribute("src") !== targetSrc) dioBg.setAttribute("src", targetSrc);
   }
   const img = document.getElementById("stage-boss-img");

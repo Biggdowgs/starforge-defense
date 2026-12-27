@@ -484,7 +484,7 @@ export function evaluateKaelisPose(rig, t, opts = {}) {
   b.shoulderL.rotation.set(shLX, shLY, shLZ);
   b.elbowL.rotation.set(elLX, 0, elLZ);
 
-  // ---- 6. v0.6.19 Battle attack: crisp upper-body + wrench throw overlay ----
+  // ---- 6. v0.7.0 Battle attack: crisp upper-body + wrench throw overlay ----
   // throwProgress 0..1 (wind-up -> snap forward -> settle). Upper body only, feet stay planted.
   let throwAmt = 0;
   if (throwProgress >= 0 && throwProgress <= 1) {

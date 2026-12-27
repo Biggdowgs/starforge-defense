@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#232c3d" />
   <link rel="icon" href="data:," />
   <title>Starforge Defense — Tactical Cartoon Tower Defense</title>
-  <link rel="stylesheet" href="styles.css?v=0.6.19" />
+  <link rel="stylesheet" href="styles.css?v=0.7.0" />
 </head>
 <body>
   <div id="app">
@@ -15,7 +15,7 @@
       <div class="brand">
         <div class="brand-emblem" id="hub-rank-badge" title="Player Rank">✦<span class="rank-lv" id="hub-rank-lv">Lv.1</span></div>
         <div>
-          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.6.19</span></div>
+          <div class="brand-title-row"><h1>STARFORGE DEFENSE</h1><span class="version-badge" id="version-badge">v0.7.0</span></div>
           <p class="subtitle">Tactical Synergy • 5 Factions • Transcendents</p>
         </div>
       </div>
@@ -214,16 +214,16 @@
 
           <!-- RADIAL SKILL WEB SHORTCUT -->
           <div class="panel modes-skill-card glass-card">
-            <div class="modes-skill-art" aria-hidden="true">🕸️</div>
+            <div class="modes-skill-art" aria-hidden="true">✦</div>
             <div class="modes-skill-body">
-              <span class="tab-kicker">🕸️ RADIAL SKILL WEB</span>
-              <h3>5-Spoke Spider-Web Skill Tree</h3>
+              <span class="tab-kicker">✦ RADIAL SKILL WEB</span>
+              <h3>5-Spoke Starforge Constellations</h3>
               <div class="modes-skill-progress">
                 <div class="pass-progress-bar"><div class="pass-progress-fill skill-fill" id="modes-skill-fill" style="width:0%"></div></div>
                 <span class="modes-skill-count" id="home-skill-summary">0 / 95 Ranks</span>
               </div>
             </div>
-            <button id="btn-modes-skilltree" class="btn-secondary modes-skill-btn">🕸️ Open Web</button>
+            <button id="btn-modes-skilltree" class="btn-secondary modes-skill-btn">✦ Constellations</button>
           </div>
         </div>
       </div>
@@ -251,8 +251,8 @@
         </button>
       </div>
       <div class="pof-rail pof-rail-right" aria-label="Skill Web, Modes and settings">
-        <button type="button" class="rail-btn rail-skill" id="btn-rail-skilltree" title="Spider-Web Skill Tree" aria-label="Spider-Web Skill Tree">
-          <span class="rail-ico">🕸️</span><span class="rail-badge" id="rail-skill-count">0</span><span class="rail-lbl">Skill Web</span>
+        <button type="button" class="rail-btn rail-skill" id="btn-rail-skilltree" title="Starforge Constellations" aria-label="Starforge Constellations">
+          <span class="rail-ico">✦</span><span class="rail-badge" id="rail-skill-count">0</span><span class="rail-lbl">Star Tree</span>
         </button>
         <button type="button" class="rail-btn rail-modes" id="btn-rail-modes" title="Battle Modes" aria-label="Battle Modes">
           <span class="rail-ico">✨</span><span class="rail-lbl">Modes</span>
@@ -275,7 +275,7 @@
           </div>
 
           <div class="stage-diorama" id="stage-diorama" data-boss="king-chomper" aria-label="Stage preview">
-            <img id="stage-diorama-bg" class="dio-bg-img" src="assets/ui/diorama-stage1.jpg?v=0.6.19" alt="" aria-hidden="true" />
+            <img id="stage-diorama-bg" class="dio-bg-img" src="assets/ui/diorama-stage1.jpg?v=0.7.0" alt="" aria-hidden="true" />
             <div class="dio-sunrays" aria-hidden="true"></div>
             <div class="dio-sun" aria-hidden="true"></div>
             <div class="dio-cloud c3" aria-hidden="true"></div>
@@ -296,7 +296,7 @@
             <div class="dio-aura" id="stage-boss-aura" aria-hidden="true"></div>
             <div class="dio-pedestal" aria-hidden="true"></div>
             <div class="dio-boss-shadow" aria-hidden="true"></div>
-            <img id="stage-boss-img" class="dio-boss" src="assets/enemies/mob-boss.png?v=0.6.19" alt="Featured Boss" />
+            <img id="stage-boss-img" class="dio-boss" src="assets/enemies/mob-boss.png?v=0.7.0" alt="Featured Boss" />
             <canvas id="stage-boss-canvas" class="dio-boss-canvas hidden" aria-label="Featured Stage Boss animated sprite"></canvas>
             <div class="dio-boss-fx" id="stage-boss-fx" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i></div>
             <div class="dio-boss-chip" id="stage-boss-chip"><span id="stage-boss-name">King Chomper</span><small id="stage-boss-ability">🌋 Meteor Stomp</small></div>
@@ -348,7 +348,7 @@
             <div class="hero-energy-ring" aria-hidden="true"></div>
             <div class="hero-stage-wrap" id="home-hero-stage" title="Tap to bounce or tilt to sway • tap name for Champion details">
               <div class="hero-glow"></div>
-              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg?v=0.6.19" alt="Featured Champion" />
+              <img id="home-hero-img" class="hero-portrait" src="assets/champions/kaelis-gearhart_s7.jpg?v=0.7.0" alt="Featured Champion" />
               <div class="hero-sheen"></div>
               <div class="hero-badge-row">
                 <span class="hero-faction-pill" id="home-hero-faction">⚙️ Engineer</span>
@@ -543,7 +543,7 @@
     <section id="loadout-screen" class="screen">
       <div class="deck-seg" role="tablist" aria-label="Deck section">
         <button class="deck-seg-btn active" data-deck-view="deck">🃏 Collection &amp; Deck</button>
-        <button class="deck-seg-btn" data-deck-view="skills">🕸️ Spider-Web Skill Tree</button>
+        <button class="deck-seg-btn" data-deck-view="skills">✦ Starforge Constellations</button>
       </div>
       <div class="loadout-scroll">
         <!-- Active 5-Champion Deck Tray -->
@@ -553,7 +553,7 @@
               <h2>🃏 Active Deck <span class="v064-count-pill"><span id="deck-count">5</span>/5</span></h2>
               <span class="v064-crit-pill" id="deck-crit-pill">💥 150% Crit</span>
             </div>
-            <button id="btn-deck-open-web" class="v064-web-jump-btn">🕸️ Skill Web</button>
+            <button id="btn-deck-open-web" class="v064-web-jump-btn">✦ Constellations</button>
           </div>
           <div id="active-deck-slots" class="deck-slots"></div>
           <div id="deck-role-mix" class="deck-role-mix" aria-live="polite"></div>
@@ -623,42 +623,52 @@
       </div>
     </section>
 
-    <section id="skill-tree-screen" class="screen">
-      <div class="deck-seg" role="tablist" aria-label="Deck section">
-        <button class="deck-seg-btn" data-deck-view="deck">📚 Collection &amp; Deck</button>
-        <button class="deck-seg-btn active" data-deck-view="skills">🕸️ Radial Skill Web</button>
-      </div>
-      <div class="skill-web-shell">
-        <div class="web-top-bar">
-          <div class="web-top-title">
-            <span class="web-kicker">🕸️ STARFORGE SKILL WEB</span>
-            <span class="web-summary" id="skill-web-summary">0 / 224 Ranks • 5/25 Champions</span>
+    <section id="skill-tree-screen" class="screen constellation-screen">
+      <div class="const-viewport" id="skill-web-viewport">
+        <canvas id="constellation-3d-canvas" class="const-3d-canvas" aria-label="Interactive 3D Starforge Constellations"></canvas>
+
+        <div class="const-top-hud">
+          <div class="const-brand-block">
+            <div class="const-brand-title">STARFORGE DEFENSE</div>
+            <div class="const-brand-sub">✦ STARFORGE CONSTELLATIONS • <span id="skill-web-summary">0 / 224 Ranks</span></div>
           </div>
-          <div class="web-top-actions">
-            <button id="btn-skill-max-all" class="btn-secondary btn-sm web-action-btn">✨ Unlock All (Sandbox)</button>
-            <button id="btn-skill-reset" class="btn-secondary btn-sm web-action-btn">↻ Reset</button>
+          <div class="const-currency-pills">
+            <div class="const-res-pill sp-pill"><span class="ico">✦</span><span id="const-sp-val">0</span></div>
+            <div class="const-res-pill gold-pill"><span class="ico">🪙</span><span id="const-gold-val">1,200</span></div>
           </div>
         </div>
-        <div class="web-faction-pills" role="tablist" aria-label="Jump to Faction Spoke">
+
+        <div class="const-faction-bar" role="tablist" aria-label="Jump to Faction Constellation">
           <button type="button" class="web-faction-pill" data-faction="engineer" style="--fp-col:#38bdf8;">⚙️ Engineer</button>
           <button type="button" class="web-faction-pill" data-faction="magic" style="--fp-col:#c084fc;">✨ Magic</button>
           <button type="button" class="web-faction-pill" data-faction="nature" style="--fp-col:#4ade80;">🌿 Nature</button>
           <button type="button" class="web-faction-pill" data-faction="order" style="--fp-col:#facc15;">☀️ Order</button>
           <button type="button" class="web-faction-pill" data-faction="chaos" style="--fp-col:#fb7185;">🔥 Chaos</button>
         </div>
-        <div class="web-global-strip" id="skill-web-global-strip"></div>
-        <div class="skill-web-viewport" id="skill-web-viewport">
-          <div class="skill-web-stage" id="skill-web-stage">
-            <svg id="skill-web-svg" class="skill-web-svg" viewBox="0 0 2400 2400" width="2400" height="2400" aria-hidden="true"></svg>
-            <div id="skill-web-nodes" class="skill-web-nodes"></div>
-          </div>
-          <div class="web-controls" aria-label="Map controls">
-            <button type="button" class="web-ctrl-btn" id="btn-web-zoom-in" title="Zoom In" aria-label="Zoom In">+</button>
-            <button type="button" class="web-ctrl-btn" id="btn-web-zoom-out" title="Zoom Out" aria-label="Zoom Out">−</button>
-            <button type="button" class="web-ctrl-btn" id="btn-web-center" title="Center on Core" aria-label="Center on Core"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg></button>
-          </div>
-          <div id="skill-web-drawer" class="web-drawer hidden" role="dialog" aria-label="Node Inspector"></div>
+
+        <div class="const-right-rail" aria-label="Constellation controls">
+          <button type="button" class="const-float-btn" id="btn-const-stats" title="Total Constellation Bonuses">
+            <span class="ico">📊</span><span class="lbl">STATS</span>
+          </button>
+          <button type="button" class="const-float-btn" id="btn-const-deck" title="Open Deck">
+            <span class="ico">🃏</span><span class="lbl">DECK</span>
+          </button>
+          <button type="button" class="const-float-btn sm" id="btn-web-zoom-in" title="Zoom In">+</button>
+          <button type="button" class="const-float-btn sm" id="btn-web-zoom-out" title="Zoom Out">−</button>
+          <button type="button" class="const-float-btn sm" id="btn-web-center" title="Center on Core">◎</button>
         </div>
+
+        <div class="const-bottom-bar">
+          <button type="button" class="const-close-btn" id="btn-const-close" aria-label="Close Constellations">✕</button>
+          <div class="const-drag-hint">Drag to fly through 3D constellations • Tap any star</div>
+          <div class="const-bottom-right">
+            <button type="button" id="btn-skill-max-all" class="const-sandbox-btn">✨ Max</button>
+            <button type="button" id="btn-skill-reset" class="const-reset-btn"><span class="ico">↻</span><span>RESET TREE</span></button>
+          </div>
+        </div>
+
+        <div id="skill-web-drawer" class="const-drawer hidden" role="dialog" aria-label="Constellation Node Inspector"></div>
+        <div id="constellation-stats-modal" class="const-stats-overlay hidden" role="dialog" aria-label="Constellation Bonuses"></div>
       </div>
     </section>
 
@@ -776,7 +786,7 @@
         <canvas id="game-canvas"></canvas>
         <!-- v0.6.5: Non-blocking BOSS ROUND intro banner -->
         <div id="boss-round-banner" class="boss-round-banner hidden" aria-live="polite">
-          <img id="boss-banner-img" class="boss-banner-img" src="assets/enemies/mob-boss.png?v=0.6.19" alt="Boss" />
+          <img id="boss-banner-img" class="boss-banner-img" src="assets/enemies/mob-boss.png?v=0.7.0" alt="Boss" />
           <div class="boss-banner-copy">
             <div class="boss-banner-kicker" id="boss-banner-kicker">👑 BOSS ROUND • WAVE 3</div>
             <div class="boss-banner-name" id="boss-banner-name">King Chomper</div>
@@ -859,8 +869,8 @@
       <div class="blf-squad" id="blf-squad"></div>
     </div>
   </div>
-  <script src="src/vendor/three.min.js?v=0.6.19"></script>
-  <script src="src/vendor/GLTFLoader.js?v=0.6.19"></script>
-  <script type="module" src="src/main.js?v=0.6.19"></script>
+  <script src="src/vendor/three.min.js?v=0.7.0"></script>
+  <script src="src/vendor/GLTFLoader.js?v=0.7.0"></script>
+  <script type="module" src="src/main.js?v=0.7.0"></script>
 </body>
 </html>
